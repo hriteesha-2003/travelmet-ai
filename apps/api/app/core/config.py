@@ -49,6 +49,18 @@ class Settings(BaseSettings):
     # Secure cookies work on http://localhost too (browsers treat it as secure).
     cookie_secure: bool = True
 
+    # --- External data adapters (§8.3, §13.3, DATA-08, DATA-12) ---
+    # Sent in every adapter's User-Agent so providers can reach the operator.
+    # Public services ask for this; set it before any shared deployment.
+    contact_email: str | None = None
+    adapter_retries: int = 2  # retries after the first attempt
+    adapter_backoff_s: float = 0.5  # first retry waits this long, then doubles
+    # Geocoding: Photon's public instance allows "very occasional searches".
+    photon_base_url: str = "https://photon.komoot.io"
+    photon_timeout_s: float = 8.0
+    photon_min_interval_s: float = 1.0  # at most one request a second per process
+    geocoding_cache_ttl_days: int = 30
+
     @field_validator("jwt_secret", mode="before")
     @classmethod
     def _empty_is_unset(cls, value: object) -> object:

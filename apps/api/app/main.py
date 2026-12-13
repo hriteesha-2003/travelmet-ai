@@ -15,6 +15,8 @@ from app.core.db import ensure_indexes, make_client
 from app.core.errors import ErrorEnvelope, register_error_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
+from app.integrations import cache
+from app.integrations.base import Throttle, make_http_client
 from app.modules.auth import repository as users_repository
 from app.modules.auth import router as auth
 from app.modules.auth import sessions_repository
@@ -23,6 +25,7 @@ from app.modules.auth import sessions_repository
 INDEXES: dict[str, list[IndexModel]] = {
     users_repository.COLLECTION: users_repository.INDEXES,
     sessions_repository.COLLECTION: sessions_repository.INDEXES,
+    cache.COLLECTION: cache.INDEXES,
 }
 
 # All API routes live under /api/v1 (§16.1 scopes the refresh cookie to
@@ -44,8 +47,12 @@ def create_app(
         client = make_client(settings)
         app.state.db = client[settings.mongodb_db]
         await ensure_indexes(app.state.db, INDEXES if indexes is None else indexes)
+        # One HTTP client and one Photon throttle per process, shared by every request.
+        app.state.http = make_http_client(settings)
+        app.state.photon_throttle = Throttle(settings.photon_min_interval_s)
         yield
         # Shutdown.
+        await app.state.http.aclose()
         await client.close()
 
     app = FastAPI(

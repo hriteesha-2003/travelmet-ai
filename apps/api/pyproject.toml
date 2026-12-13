@@ -16,12 +16,14 @@ dependencies = [
     "argon2-cffi>=25.1,<26",  # argon2id password hashing (§16); see docs/adr/0002
     "email-validator>=2.4,<3",  # backs Pydantic's EmailStr
     "pyjwt>=2.15,<3",  # access tokens (HS256, §16.1); see docs/adr/0003
+    "httpx>=0.29,<1",  # HTTP client for every integration adapter (§9)
+    "timezonefinder>=9.2,<10",  # offline time zone from coordinates (DATA-01); data is ODbL
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=9.2,<10",
-    "httpx>=0.29,<1",
+    "respx>=0.23,<0.24",  # mocks httpx in adapter tests (§18)
     "ruff>=0.17,<1",
     "mypy>=2.4,<3",
 ]
