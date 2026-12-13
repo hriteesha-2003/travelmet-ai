@@ -39,7 +39,7 @@ def live() -> Iterator[tuple[TestClient, Database]]:
 def test_register_stores_a_verifiable_argon2id_hash(live: tuple[TestClient, Database]) -> None:
     client, db = live
 
-    response = client.post("/auth/register", json=VALID)
+    response = client.post("/api/v1/auth/register", json=VALID)
 
     assert response.status_code == 201
     stored = run(client, lambda: db.users.find_one({"email": "asha@example.com"}))
@@ -52,9 +52,9 @@ def test_register_stores_a_verifiable_argon2id_hash(live: tuple[TestClient, Data
 
 def test_duplicate_email_in_any_case_returns_409(live: tuple[TestClient, Database]) -> None:
     client, db = live
-    assert client.post("/auth/register", json=VALID).status_code == 201
+    assert client.post("/api/v1/auth/register", json=VALID).status_code == 201
 
-    response = client.post("/auth/register", json={**VALID, "email": "Asha@EXAMPLE.com"})
+    response = client.post("/api/v1/auth/register", json={**VALID, "email": "Asha@EXAMPLE.com"})
 
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "email_taken"

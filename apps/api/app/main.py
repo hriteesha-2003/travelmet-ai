@@ -6,7 +6,7 @@ Run from apps/api:  .venv\\Scripts\\python -m uvicorn app.main:app --reload
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from pymongo import IndexModel
 
 from app.core import health
@@ -17,11 +17,17 @@ from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
 from app.modules.auth import repository as users_repository
 from app.modules.auth import router as auth
+from app.modules.auth import sessions_repository
 
 # Every collection's indexes, created at startup. Add each new module's here.
 INDEXES: dict[str, list[IndexModel]] = {
     users_repository.COLLECTION: users_repository.INDEXES,
+    sessions_repository.COLLECTION: sessions_repository.INDEXES,
 }
+
+# All API routes live under /api/v1 (§16.1 scopes the refresh cookie to
+# /api/v1/auth). The browser, Vite and nginx all use the same paths.
+API_PREFIX = "/api/v1"
 
 
 def create_app(
@@ -53,8 +59,12 @@ def create_app(
 
     register_error_handlers(app)
     app.add_middleware(RequestContextMiddleware)
-    app.include_router(health.router)
-    app.include_router(auth.router)
+    api = APIRouter(prefix=API_PREFIX)
+    api.include_router(health.router)
+    api.include_router(auth.router)
+    app.include_router(api)
+    # Plain /health as well, for container health checks and quick curl checks.
+    app.include_router(health.router, include_in_schema=False)
 
     return app
 

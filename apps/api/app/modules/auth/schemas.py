@@ -5,7 +5,7 @@ before the handler runs, and failures become a 422 `validation_error` envelope.
 """
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import (
     BaseModel,
@@ -54,6 +54,27 @@ class RegisterRequest(BaseModel):
         return value
 
 
+class LoginRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
+    # No policy checks at login: only "does it match". The cap stops someone
+    # making the server hash megabytes of input.
+    password: SecretStr = Field(json_schema_extra={"maxLength": 1024})
+
+    @field_validator("email")
+    @classmethod
+    def lowercase_email(cls, value: str) -> str:
+        return value.strip().lower()
+
+    @field_validator("password")
+    @classmethod
+    def cap_length(cls, value: SecretStr) -> SecretStr:
+        if len(value.get_secret_value()) > 1024:
+            raise ValueError("Password is too long.")
+        return value
+
+
 class UserPublic(BaseModel):
     """A user as the API returns it. Never includes the password hash."""
 
@@ -61,3 +82,13 @@ class UserPublic(BaseModel):
     name: str
     email: str
     created_at: datetime
+
+
+class SessionResponse(BaseModel):
+    """Returned by login and refresh. The refresh token is not here: it travels
+    only in the httpOnly cookie, out of reach of page JavaScript."""
+
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+    expires_in: int  # seconds until the access token expires
+    user: UserPublic

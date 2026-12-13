@@ -21,6 +21,24 @@ from app.core.request_context import new_request_id, reset_request_id, set_reque
 logger = logging.getLogger("app.request")
 
 
+def route_template(scope: Scope) -> str:
+    """The matched route's full template, e.g. /api/v1/trips/{trip_id}.
+
+    A route inside nested routers only knows its own part ("/trips/{trip_id}").
+    Router prefixes are fixed text, so the missing front part is the same number
+    of leading segments of the real path. Unmatched requests (404) log the path.
+    """
+    path: str = scope["path"]
+    own = getattr(scope.get("route"), "path", None)
+    if not own:
+        return path
+    missing = path.rstrip("/").count("/") - own.rstrip("/").count("/")
+    if missing <= 0:
+        return str(own)
+    prefix = "/".join(path.split("/")[: missing + 1])
+    return f"{prefix}{own}"
+
+
 class RequestContextMiddleware:
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -55,13 +73,12 @@ class RequestContextMiddleware:
             response = error_response(500, "internal_error", "Something went wrong on our side.")
             await response(scope, receive, send_with_id)
         finally:
-            route = scope.get("route")
             logger.info(
                 "request",
                 extra={
                     "method": scope["method"],
-                    # Route template (e.g. /trips/{trip_id}), never the query string.
-                    "route": getattr(route, "path", None) or scope["path"],
+                    # Route template (e.g. /api/v1/trips/{trip_id}), never the query string.
+                    "route": route_template(scope),
                     "status": status,
                     "duration_ms": round((time.perf_counter() - started) * 1000, 1),
                 },

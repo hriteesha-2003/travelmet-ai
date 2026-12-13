@@ -56,10 +56,10 @@ function isErrorEnvelope(body: unknown): body is ErrorEnvelope {
 }
 
 /**
- * Every API call goes to /api + the path from blueprint §12.2 (e.g. "/auth/register").
- * The dev proxy (vite.config.ts) and nginx (nginx.conf) strip /api before FastAPI.
+ * Every API call goes to /api/v1 + the path from blueprint §12.2 (e.g. "/auth/register").
+ * The dev proxy (vite.config.ts) and nginx (nginx.conf) forward it unchanged.
  */
-export const API_BASE = "/api";
+export const API_BASE = "/api/v1";
 
 async function send(path: string, init: RequestInit): Promise<Response> {
   const headers = new Headers(init.headers);

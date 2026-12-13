@@ -17,9 +17,7 @@ async def register(repo: UserRepository, data: RegisterRequest) -> UserPublic:
     except EmailTakenError:
         # §16.8: no email in logs.
         logger.info("register_email_taken")
-        raise AppError(
-            409, "email_taken", "An account with this email already exists."
-        ) from None
+        raise AppError(409, "email_taken", "An account with this email already exists.") from None
 
     logger.info("user_registered", extra={"user_id": user.id})
     return UserPublic(id=user.id, name=user.name, email=user.email, created_at=user.created_at)

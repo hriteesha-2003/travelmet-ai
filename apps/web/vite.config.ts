@@ -17,12 +17,13 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    // Same-origin requests in development, so no CORS setup is needed.
-    // The browser calls /api/auth/register; Vite strips /api and forwards
-    // /auth/register to FastAPI (paths as in blueprint §12.2). The /api prefix
-    // keeps API calls apart from page URLs such as /trips/123. nginx does the same.
+    // Same-origin requests in development, so no CORS setup is needed. The API
+    // serves everything under /api/v1 (the refresh cookie is scoped to
+    // /api/v1/auth, §16.1), so Vite forwards /api/* unchanged. nginx does the same.
+    // The /api prefix keeps API calls apart from page URLs such as /trips/123.
     proxy: {
-      "/api": { target: apiTarget, rewrite: (path) => path.replace(/^\/api/, "") },
+      "/api": apiTarget,
+      "/health": apiTarget,
     },
   },
   test: {

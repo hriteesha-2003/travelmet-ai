@@ -50,6 +50,16 @@ export type HealthResponse = {
 };
 
 /**
+ * LoginRequest
+ */
+export type LoginRequest = {
+    /**
+     * Email
+     */
+    email: string;
+};
+
+/**
  * RegisterRequest
  */
 export type RegisterRequest = {
@@ -61,6 +71,28 @@ export type RegisterRequest = {
      * Name
      */
     name: string;
+};
+
+/**
+ * SessionResponse
+ *
+ * Returned by login and refresh. The refresh token is not here: it travels
+ * only in the httpOnly cookie, out of reach of page JavaScript.
+ */
+export type SessionResponse = {
+    /**
+     * Access Token
+     */
+    access_token: string;
+    /**
+     * Expires In
+     */
+    expires_in: number;
+    /**
+     * Token Type
+     */
+    token_type?: 'bearer';
+    user: UserPublic;
 };
 
 /**
@@ -88,6 +120,20 @@ export type UserPublic = {
 };
 
 /**
+ * LoginRequest
+ */
+export type LoginRequestWritable = {
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Password
+     */
+    password: string;
+};
+
+/**
  * RegisterRequest
  */
 export type RegisterRequestWritable = {
@@ -105,52 +151,139 @@ export type RegisterRequestWritable = {
     password: string;
 };
 
-export type RegisterAuthRegisterPostData = {
-    body: RegisterRequestWritable;
+export type LoginApiV1AuthLoginPostData = {
+    body: LoginRequestWritable;
     path?: never;
     query?: never;
-    url: '/auth/register';
+    url: '/api/v1/auth/login';
 };
 
-export type RegisterAuthRegisterPostErrors = {
+export type LoginApiV1AuthLoginPostErrors = {
     /**
      * Error
      */
     default: ErrorEnvelope;
 };
 
-export type RegisterAuthRegisterPostError = RegisterAuthRegisterPostErrors[keyof RegisterAuthRegisterPostErrors];
+export type LoginApiV1AuthLoginPostError = LoginApiV1AuthLoginPostErrors[keyof LoginApiV1AuthLoginPostErrors];
 
-export type RegisterAuthRegisterPostResponses = {
+export type LoginApiV1AuthLoginPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: SessionResponse;
+};
+
+export type LoginApiV1AuthLoginPostResponse = LoginApiV1AuthLoginPostResponses[keyof LoginApiV1AuthLoginPostResponses];
+
+export type LogoutApiV1AuthLogoutPostData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Travelmet-Csrf
+         */
+        'X-Travelmet-CSRF'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/logout';
+};
+
+export type LogoutApiV1AuthLogoutPostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type LogoutApiV1AuthLogoutPostError = LogoutApiV1AuthLogoutPostErrors[keyof LogoutApiV1AuthLogoutPostErrors];
+
+export type LogoutApiV1AuthLogoutPostResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type LogoutApiV1AuthLogoutPostResponse = LogoutApiV1AuthLogoutPostResponses[keyof LogoutApiV1AuthLogoutPostResponses];
+
+export type RefreshApiV1AuthRefreshPostData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Travelmet-Csrf
+         */
+        'X-Travelmet-CSRF'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/refresh';
+};
+
+export type RefreshApiV1AuthRefreshPostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type RefreshApiV1AuthRefreshPostError = RefreshApiV1AuthRefreshPostErrors[keyof RefreshApiV1AuthRefreshPostErrors];
+
+export type RefreshApiV1AuthRefreshPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: SessionResponse;
+};
+
+export type RefreshApiV1AuthRefreshPostResponse = RefreshApiV1AuthRefreshPostResponses[keyof RefreshApiV1AuthRefreshPostResponses];
+
+export type RegisterApiV1AuthRegisterPostData = {
+    body: RegisterRequestWritable;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/register';
+};
+
+export type RegisterApiV1AuthRegisterPostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type RegisterApiV1AuthRegisterPostError = RegisterApiV1AuthRegisterPostErrors[keyof RegisterApiV1AuthRegisterPostErrors];
+
+export type RegisterApiV1AuthRegisterPostResponses = {
     /**
      * Successful Response
      */
     201: UserPublic;
 };
 
-export type RegisterAuthRegisterPostResponse = RegisterAuthRegisterPostResponses[keyof RegisterAuthRegisterPostResponses];
+export type RegisterApiV1AuthRegisterPostResponse = RegisterApiV1AuthRegisterPostResponses[keyof RegisterApiV1AuthRegisterPostResponses];
 
-export type HealthHealthGetData = {
+export type HealthApiV1HealthGetData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/health';
+    url: '/api/v1/health';
 };
 
-export type HealthHealthGetErrors = {
+export type HealthApiV1HealthGetErrors = {
     /**
      * Error
      */
     default: ErrorEnvelope;
 };
 
-export type HealthHealthGetError = HealthHealthGetErrors[keyof HealthHealthGetErrors];
+export type HealthApiV1HealthGetError = HealthApiV1HealthGetErrors[keyof HealthApiV1HealthGetErrors];
 
-export type HealthHealthGetResponses = {
+export type HealthApiV1HealthGetResponses = {
     /**
      * Successful Response
      */
     200: HealthResponse;
 };
 
-export type HealthHealthGetResponse = HealthHealthGetResponses[keyof HealthHealthGetResponses];
+export type HealthApiV1HealthGetResponse = HealthApiV1HealthGetResponses[keyof HealthApiV1HealthGetResponses];

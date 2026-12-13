@@ -14,6 +14,7 @@ from pymongo import ASCENDING, IndexModel
 from pymongo.errors import DuplicateKeyError
 
 from app.core.db import Database, DbDep, Document
+from app.modules.auth.tokens import Role
 
 COLLECTION = "users"
 
@@ -31,6 +32,7 @@ class UserRecord:
     email: str
     password_hash: str
     created_at: datetime
+    role: Role = "user"  # "demo" arrives with the demo account (T-131)
 
 
 def _to_record(doc: Document) -> UserRecord:
@@ -40,6 +42,7 @@ def _to_record(doc: Document) -> UserRecord:
         email=doc["email"],
         password_hash=doc["password_hash"],
         created_at=doc["created_at"],
+        role=doc.get("role", "user"),
     )
 
 
@@ -58,6 +61,7 @@ class UserRepository:
             "name": name,
             "email": email,
             "password_hash": password_hash,
+            "role": "user",
             # MongoDB stores milliseconds; trim now so the returned value matches the stored one.
             "created_at": datetime.now(UTC).replace(microsecond=0),
         }
@@ -66,6 +70,17 @@ class UserRepository:
         except DuplicateKeyError:
             raise EmailTakenError from None
         return _to_record(doc)
+
+    async def get_by_email(self, email: str) -> UserRecord | None:
+        """`email` must already be lowercased (as stored)."""
+        doc = await self._users.find_one({"email": email})
+        return _to_record(doc) if doc else None
+
+    async def get_by_id(self, user_id: str) -> UserRecord | None:
+        if not ObjectId.is_valid(user_id):
+            return None
+        doc = await self._users.find_one({"_id": ObjectId(user_id)})
+        return _to_record(doc) if doc else None
 
 
 def get_user_repository(db: DbDep) -> UserRepository:

@@ -36,7 +36,7 @@ describe("HealthStatus", () => {
     expect(await screen.findByText("API")).toBeInTheDocument();
     expect(screen.getByText("Database")).toBeInTheDocument();
     expect(screen.getAllByText("ok")).toHaveLength(2);
-    expect(fetchMock).toHaveBeenCalledWith("/api/health", expect.anything());
+    expect(fetchMock).toHaveBeenCalledWith("/api/v1/health", expect.anything());
   });
 
   it("shows the error envelope message and request ID when the API fails", async () => {

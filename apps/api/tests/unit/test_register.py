@@ -46,7 +46,7 @@ def client(app: FastAPI, repo: FakeUserRepository) -> TestClient:
 
 
 def register(client: TestClient, **overrides: Any) -> Any:
-    return client.post("/auth/register", json={**VALID, **overrides})
+    return client.post("/api/v1/auth/register", json={**VALID, **overrides})
 
 
 def test_register_returns_201_with_the_public_user(client: TestClient) -> None:

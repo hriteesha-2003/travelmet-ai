@@ -4,9 +4,12 @@ Every variable is documented in the repository's `.env.example`. Values come
 from the process environment or a local, git-ignored `.env` file.
 """
 
+import secrets
 from functools import lru_cache
-from typing import Literal
+from typing import Annotated, Literal
 
+from fastapi import Depends, Request
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -32,8 +35,52 @@ class Settings(BaseSettings):
     llm_base_url: str = "http://localhost:11434"
     llm_timeout_s: float = 300.0
 
+    # --- Auth (§16.1) ---
+    # HS256 signing key for access tokens: at least 32 random bytes. Required in
+    # production. In development and test, a random key is made per process if
+    # unset (everyone is signed out when the API restarts).
+    # Generate one with:  python -c "import secrets; print(secrets.token_urlsafe(48))"
+    jwt_secret: SecretStr | None = None
+    access_token_ttl_s: int = 15 * 60
+    refresh_token_ttl_days: int = 7
+    # Origins allowed to call the cookie-bearing endpoints (CSRF check, §16.1).
+    # Env var takes a JSON list: WEB_ORIGINS='["https://travelmet.example"]'
+    web_origins: list[str] = ["http://localhost:5173", "http://localhost:8080"]
+    # Secure cookies work on http://localhost too (browsers treat it as secure).
+    cookie_secure: bool = True
+
+    @field_validator("jwt_secret", mode="before")
+    @classmethod
+    def _empty_is_unset(cls, value: object) -> object:
+        # JWT_SECRET= (empty, as docker compose passes it through) means "not set".
+        return None if value == "" else value
+
+    @model_validator(mode="after")
+    def _jwt_secret_ready(self) -> "Settings":
+        if self.jwt_secret is None:
+            if self.app_env == "production":
+                raise ValueError("JWT_SECRET must be set in production")
+            self.jwt_secret = SecretStr(secrets.token_urlsafe(48))
+        if len(self.jwt_secret.get_secret_value().encode()) < 32:
+            raise ValueError("JWT_SECRET must be at least 32 bytes")
+        return self
+
+    @property
+    def jwt_key(self) -> str:
+        assert self.jwt_secret is not None  # set by the validator above
+        return self.jwt_secret.get_secret_value()
+
 
 @lru_cache
 def get_settings() -> Settings:
     """One Settings instance per process; tests pass their own to create_app()."""
     return Settings()
+
+
+def get_app_settings(request: Request) -> Settings:
+    """FastAPI dependency: the Settings the running app was created with."""
+    settings: Settings = request.app.state.settings
+    return settings
+
+
+SettingsDep = Annotated[Settings, Depends(get_app_settings)]
