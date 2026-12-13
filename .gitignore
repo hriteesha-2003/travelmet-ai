@@ -28,3 +28,22 @@ coverage/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Extra Python tooling (from GitHub's Python template; `lib/` and other
+# unanchored build-folder names left out because they would hide apps/web/src/lib)
+.coverage.*
+coverage.xml
+*.cover
+.hypothesis/
+.tox/
+.nox/
+.dmypy.json
+dmypy.json
+.eggs/
+*.egg
+.pypirc
+.envrc
+.ipynb_checkpoints
+
+# Logs
+*.log
