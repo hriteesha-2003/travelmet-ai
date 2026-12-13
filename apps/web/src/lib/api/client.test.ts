@@ -39,7 +39,7 @@ describe("apiFetch", () => {
   it("throws ApiError carrying the envelope's code and request ID", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(401, unauthorized)));
 
-    const error = await apiFetch("/api/v1/me").catch((e: unknown) => e);
+    const error = await apiFetch("/users/me").catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ status: 401, code: "auth_required", requestId: "r1" });
@@ -53,7 +53,7 @@ describe("apiFetch", () => {
     vi.stubGlobal("fetch", fetchMock);
     setRefreshHandler(async () => "new-token");
 
-    await expect(apiFetch("/api/v1/me")).resolves.toEqual({ id: "u1" });
+    await expect(apiFetch("/users/me")).resolves.toEqual({ id: "u1" });
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const retryHeaders = new Headers(fetchMock.mock.calls[1]?.[1]?.headers);

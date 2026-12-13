@@ -83,12 +83,22 @@ async def _http_error_handler(_: Request, exc: Exception) -> JSONResponse:
     return error_response(exc.status_code, code, message, headers=headers)
 
 
+def _clean_msg(msg: str) -> str:
+    # Our own validators raise ValueError("Use at least 8 characters."); Pydantic
+    # prefixes that with "Value error, ", which the UI should not show.
+    return msg.removeprefix("Value error, ")
+
+
 async def _validation_error_handler(_: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, RequestValidationError)
     # Keep only where and what. Pydantic's "input" echoes the user's data, which may be
     # personal, and "ctx" can hold objects that are not JSON-serialisable.
     fields = [
-        {"loc": [str(part) for part in err["loc"]], "msg": err["msg"], "type": err["type"]}
+        {
+            "loc": [str(part) for part in err["loc"]],
+            "msg": _clean_msg(err["msg"]),
+            "type": err["type"],
+        }
         for err in exc.errors()
     ]
     return error_response(

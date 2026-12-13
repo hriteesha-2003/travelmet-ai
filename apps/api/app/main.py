@@ -11,10 +11,17 @@ from pymongo import IndexModel
 
 from app.core import health
 from app.core.config import Settings, get_settings
-from app.core.db import INDEXES, ensure_indexes, make_client
+from app.core.db import ensure_indexes, make_client
 from app.core.errors import ErrorEnvelope, register_error_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
+from app.modules.auth import repository as users_repository
+from app.modules.auth import router as auth
+
+# Every collection's indexes, created at startup. Add each new module's here.
+INDEXES: dict[str, list[IndexModel]] = {
+    users_repository.COLLECTION: users_repository.INDEXES,
+}
 
 
 def create_app(
@@ -47,6 +54,7 @@ def create_app(
     register_error_handlers(app)
     app.add_middleware(RequestContextMiddleware)
     app.include_router(health.router)
+    app.include_router(auth.router)
 
     return app
 

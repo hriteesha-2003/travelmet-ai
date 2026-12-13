@@ -55,7 +55,8 @@ npm run dev
 ```
 
 Open http://localhost:5173: the System status card shows API and database health,
-fetched through Vite's proxy (`/health`, `/api` → `http://localhost:8000`).
+fetched through Vite's proxy: the browser calls `/api/<path>`, Vite strips `/api` and
+forwards `<path>` to `http://localhost:8000` (API paths as in blueprint §12.2, e.g. `/auth/register`).
 http://localhost:5173/styleguide shows the design tokens and every primitive (blueprint §14).
 
 Design system: tokens live in `src/index.css`; primitives in `src/design-system/primitives/`
@@ -74,7 +75,7 @@ docker compose up -d --build --wait
 
 This starts the web app (http://localhost:8080), the API (http://localhost:8000), the arq worker,
 MongoDB (`localhost:27017`) and Redis (`localhost:6380`). The web container is the production
-build served by nginx, which forwards `/api` and `/health` to the API; for hot reload while
+build served by nginx, which forwards `/api/<path>` to the API as `<path>`; for hot reload while
 coding, run `npm run dev` in `apps/web` instead (http://localhost:5173).
 The API and worker reach Ollama on the host at `host.docker.internal:11434`.
 Check them:

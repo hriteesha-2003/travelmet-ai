@@ -22,9 +22,9 @@ logger = logging.getLogger(__name__)
 Document = dict[str, Any]
 Database = AsyncDatabase[Document]
 
-# Collection name -> indexes it needs. Modules add theirs here as they arrive
-# (users, trips, versions, jobs, ... in M1). Empty in M0: no domain models yet.
-INDEXES: dict[str, list[IndexModel]] = {}
+# Each module's repository declares its collection's indexes; app/main.py collects
+# them into one {collection: [IndexModel, ...]} map and passes it to ensure_indexes.
+# (core never imports modules, so the registry lives in main, not here.)
 
 
 def make_client(settings: Settings) -> AsyncMongoClient[Document]:
