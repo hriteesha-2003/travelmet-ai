@@ -21,3 +21,12 @@ async def register(repo: UserRepository, data: RegisterRequest) -> UserPublic:
 
     logger.info("user_registered", extra={"user_id": user.id})
     return UserPublic(id=user.id, name=user.name, email=user.email, created_at=user.created_at)
+
+
+async def get_me(repo: UserRepository, user_id: str) -> UserPublic:
+    """The signed-in user (GET /auth/me). 401 if the account no longer exists."""
+    user = await repo.get_by_id(user_id)
+    if user is None:
+        # Valid token, deleted account (P1): treat as signed out, not as a 404.
+        raise AppError(401, "auth_required", "Please sign in again.")
+    return UserPublic(id=user.id, name=user.name, email=user.email, created_at=user.created_at)

@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 from app.core.config import Settings, SettingsDep
 from app.core.errors import AppError, error_response
 from app.modules.auth import service, sessions
+from app.modules.auth.dependencies import CurrentUserDep
 from app.modules.auth.repository import UserRepoDep
 from app.modules.auth.schemas import LoginRequest, RegisterRequest, SessionResponse, UserPublic
 from app.modules.auth.sessions_repository import RefreshTokenRepoDep
@@ -75,6 +76,12 @@ def _session_body(session: sessions.IssuedSession) -> SessionResponse:
 async def register(body: RegisterRequest, repo: UserRepoDep) -> UserPublic:
     """Create an account (AUTH-01). 409 `email_taken` if the email is already registered."""
     return await service.register(repo, body)
+
+
+@router.get("/me")
+async def me(user: CurrentUserDep, users: UserRepoDep) -> UserPublic:
+    """The signed-in user (§12.2). Needs `Authorization: Bearer <access token>`."""
+    return await service.get_me(users, user.id)
 
 
 @router.post("/login")

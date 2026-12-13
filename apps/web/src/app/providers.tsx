@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 
 import { Toaster } from "@/design-system/primitives/toast";
 import { TooltipProvider } from "@/design-system/primitives/tooltip";
+import { AuthProvider } from "@/features/auth/AuthProvider";
 
 import { makeQueryClient } from "./query-client";
 
@@ -11,10 +12,12 @@ export function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(makeQueryClient);
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider delayDuration={300}>
-        {children}
-        <Toaster />
-      </TooltipProvider>
+      <AuthProvider>
+        <TooltipProvider delayDuration={300}>
+          {children}
+          <Toaster />
+        </TooltipProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

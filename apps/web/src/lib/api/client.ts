@@ -5,7 +5,7 @@
  *   (PLAT-03) and are thrown as ApiError.
  * - The access token lives in memory only, never localStorage (blueprint §16.1).
  * - On a 401 the client asks the refresh handler for a new token once, then retries.
- *   The handler is a stub until login exists (T-102).
+ *   The auth feature installs the handler (features/auth/session.ts, T-104).
  */
 
 import type { ErrorBody, ErrorEnvelope } from "./generated";
@@ -38,8 +38,7 @@ export function setAccessToken(token: string | null): void {
 
 export type RefreshHandler = () => Promise<string | null>;
 
-// Stub: no login yet, so there is never a token to refresh. T-102 replaces this with a
-// call to POST /api/v1/auth/refresh (refresh token in an httpOnly cookie).
+// Replaced at startup by the auth feature; until then there is nothing to refresh.
 let refreshHandler: RefreshHandler = async () => null;
 
 export function setRefreshHandler(handler: RefreshHandler): void {
@@ -74,7 +73,9 @@ async function send(path: string, init: RequestInit): Promise<Response> {
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response = await send(path, init);
 
-  if (response.status === 401) {
+  // /auth/* calls never trigger a refresh: a wrong password must not cause a
+  // refresh-and-retry, and the refresh call itself must not recurse.
+  if (response.status === 401 && !path.startsWith("/auth/")) {
     const newToken = await refreshHandler();
     if (newToken) {
       setAccessToken(newToken);
@@ -98,3 +99,9 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
 
   return body as T;
 }
+
+/**
+ * Header the API requires on cookie-bearing calls (/auth/refresh, /auth/logout) as
+ * its CSRF check (§16.1). A cross-site form or image cannot send custom headers.
+ */
+export const CSRF_HEADERS: Readonly<Record<string, string>> = { "X-Travelmet-CSRF": "1" };
