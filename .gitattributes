@@ -1,0 +1,4 @@
+# Generated contracts (T-008): always LF, so the CI "up to date" checks compare
+# byte-for-byte on Linux and Windows. Marked generated so GitHub collapses their diffs.
+packages/contracts/openapi.json text eol=lf linguist-generated=true
+apps/web/src/lib/api/generated/** text eol=lf linguist-generated=true

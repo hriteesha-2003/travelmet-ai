@@ -1,0 +1,54 @@
+"""FastAPI entry point.
+
+Run from apps/api:  .venv\\Scripts\\python -m uvicorn app.main:app --reload
+"""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from pymongo import IndexModel
+
+from app.core import health
+from app.core.config import Settings, get_settings
+from app.core.db import INDEXES, ensure_indexes, make_client
+from app.core.errors import ErrorEnvelope, register_error_handlers
+from app.core.logging import configure_logging
+from app.core.middleware import RequestContextMiddleware
+
+
+def create_app(
+    settings: Settings | None = None,
+    indexes: dict[str, list[IndexModel]] | None = None,
+) -> FastAPI:
+    """Build the app. A factory (not a module-level app) lets tests make fresh instances."""
+    settings = settings or get_settings()
+    configure_logging(settings.log_level)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        # Startup: connect and make sure indexes exist. Fails fast if MongoDB is unreachable.
+        client = make_client(settings)
+        app.state.db = client[settings.mongodb_db]
+        await ensure_indexes(app.state.db, INDEXES if indexes is None else indexes)
+        yield
+        # Shutdown.
+        await client.close()
+
+    app = FastAPI(
+        title="Travelmet AI API",
+        version="0.1.0",
+        lifespan=lifespan,
+        # Document the error envelope on every route in the OpenAPI spec (used by T-008).
+        responses={"default": {"model": ErrorEnvelope, "description": "Error"}},
+    )
+    app.state.settings = settings
+
+    register_error_handlers(app)
+    app.add_middleware(RequestContextMiddleware)
+    app.include_router(health.router)
+
+    return app
+
+
+app = create_app()

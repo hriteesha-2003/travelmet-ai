@@ -1,0 +1,123 @@
+# Travelmet AI
+
+Trip planner with one LLM Planner node, deterministic checks and human review.
+Spec: [docs/blueprint-v1.2.md](docs/blueprint-v1.2.md).
+
+## Repository layout
+
+```text
+apps/api/        FastAPI backend (router → service → repository)
+apps/web/        React + TypeScript + Tailwind frontend
+packages/contracts/  generated OpenAPI spec and TypeScript types
+data/destinations/   curated destination datasets
+docs/            blueprint, ADRs, evaluation report
+spikes/          throwaway experiments (e.g. model_speed.py for A-08/A-09)
+```
+
+## Prerequisites
+
+- Git, Docker Desktop (running), Python 3.12+, Node 22+, npm
+- Ollama with a local model (see `spikes/model_speed.py` results)
+
+## Setup
+
+_To be filled in as M0 tasks land (T-001 to T-008)._
+
+### Backend
+
+Start MongoDB first (from the repository root, Docker Desktop running):
+
+```powershell
+docker compose up -d --wait mongodb
+```
+
+Then from `apps/api` (PowerShell):
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install -e ".[dev]"
+.venv\Scripts\python -m uvicorn app.main:app --reload
+```
+
+Then open http://localhost:8000/health (returns `{"status":"ok","database":"ok"}`) or http://localhost:8000/docs.
+
+Checks: `.venv\Scripts\python -m pytest`, `... -m ruff check .`, `... -m mypy`.
+Fast tests only (no MongoDB needed): `.venv\Scripts\python -m pytest -m "not integration"`.
+
+### Frontend
+
+Needs Node 22.12+ (React Router 7 and jsdom 29 are pinned to support Node 22.12–22.21).
+With the API running (Docker or local), from `apps/web`:
+
+```powershell
+npm install
+npm run dev
+```
+
+Open http://localhost:5173: the System status card shows API and database health,
+fetched through Vite's proxy (`/health`, `/api` → `http://localhost:8000`).
+http://localhost:5173/styleguide shows the design tokens and every primitive (blueprint §14).
+
+Design system: tokens live in `src/index.css`; primitives in `src/design-system/primitives/`
+(shadcn/ui components restyled with the tokens). Add more with
+`npx shadcn@4 add <name>`, then check `package.json` for any package it added.
+
+Checks: `npm run lint`, `npm test`, `npm run typecheck`, `npm run build`.
+
+### Everything with Docker
+
+From the repository root, with Docker Desktop running and Ollama running on Windows:
+
+```powershell
+docker compose up -d --build --wait
+```
+
+This starts the web app (http://localhost:8080), the API (http://localhost:8000), the arq worker,
+MongoDB (`localhost:27017`) and Redis (`localhost:6380`). The web container is the production
+build served by nginx, which forwards `/api` and `/health` to the API; for hot reload while
+coding, run `npm run dev` in `apps/web` instead (http://localhost:5173).
+The API and worker reach Ollama on the host at `host.docker.internal:11434`.
+Check them:
+
+```powershell
+docker compose exec api python scripts/check_ollama.py
+```
+```powershell
+docker compose exec api python scripts/check_worker.py
+```
+
+Stop everything with `docker compose down` (data is kept in Docker volumes).
+No native Ollama? Use the containerised one: see the `ollama` profile in `docker-compose.yml`.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every push and pull request (PLAT-07):
+
+| Job | Steps |
+| --- | --- |
+| `api` | `ruff check .` · `mypy` · `pytest` (unit + integration, against a MongoDB service container) |
+| `web` | `npm run lint` · `npm run typecheck` · `npm test` · `vite build` |
+
+Run the same checks locally before pushing:
+
+```
+cd apps/api; ruff check .; mypy; pytest
+cd apps/web; npm run lint; npm run typecheck; npm test
+```
+
+To make a failing check block merging (T-007's check): on GitHub, open
+**Settings → Rules → Rulesets → New branch ruleset**, target `main`, enable
+**Require status checks to pass**, and add the `api` and `web` checks.
+
+## API types (OpenAPI → TypeScript)
+
+The frontend's API types are generated from the backend, never written by hand (T-008).
+After changing a route or a Pydantic model, regenerate and commit both outputs:
+
+```
+cd apps/api; .venv\Scripts\python scripts\export_openapi.py   # → packages/contracts/openapi.json
+cd apps/web; npm run gen:api                                  # → src/lib/api/generated/
+```
+
+Import them as `import type { HealthResponse } from "@/lib/api/generated"`.
+CI fails if either file is out of date.

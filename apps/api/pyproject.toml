@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "travelmet-api"
+version = "0.1.0"
+description = "Travelmet AI backend (FastAPI)"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.168,<1",
+    "uvicorn[standard]>=0.56,<1",
+    "pydantic-settings>=2.16,<3",
+    "pymongo>=4.20,<5",
+    "arq>=0.28,<0.29",  # maintenance-only upstream; see docs/adr/0001-job-queue-arq.md
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.2,<10",
+    "httpx>=0.29,<1",
+    "ruff>=0.17,<1",
+    "mypy>=2.4,<3",
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = ["integration: needs a running MongoDB (deselect with -m 'not integration')"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "ASYNC"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["app", "tests", "scripts"]

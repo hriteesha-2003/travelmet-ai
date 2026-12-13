@@ -1,0 +1,149 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* ==========================================================================
+   Travelmet design tokens (blueprint §14). Light theme.
+   Names match the blueprint, so `bg-paper`, `text-ink-900`, `border-line`,
+   `bg-teal-600`, `rounded-card`, `text-h1`, `font-display` all work in classes.
+   Every text/background pair used for text must pass WCAG AA (4.5:1);
+   src/design-system/tokens.test.ts checks the pairs listed there.
+   ========================================================================== */
+@theme {
+  /* Colour */
+  --color-paper: #f7f3ec;
+  --color-surface: #ffffff;
+  --color-ink-900: #14213d;
+  --color-ink-600: #4a5568;
+  --color-line: #e6dfd3;
+  --color-teal-600: #0f766e;
+  --color-teal-50: #e6f4f2;
+  --color-coral-500: #e76f51;
+  --color-sand-200: #eadbc8;
+  --color-sky-500: #4c8bf5;
+  --color-moss-600: #5b7f4a;
+  --color-amber-500: #d69e2e;
+  /* Added (not in §14): darker coral for text and filled danger buttons, because
+     coral-500 with white text is below 4.5:1 and coral is never body text on paper. */
+  --color-coral-700: #b23a1e;
+
+  /* Day palette: 7 colour-blind-safe hues (Okabe–Ito) for map markers and day chips. */
+  --color-day-1: #0072b2;
+  --color-day-2: #e69f00;
+  --color-day-3: #009e73;
+  --color-day-4: #cc79a7;
+  --color-day-5: #56b4e9;
+  --color-day-6: #d55e00;
+  --color-day-7: #f0e442;
+
+  /* Typography */
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fraunces Variable", ui-serif, Georgia, serif;
+
+  --text-display: 3.5rem; /* 56/60 desktop; components use text-display-sm below 768 px */
+  --text-display--line-height: 3.75rem;
+  --text-display-sm: 2.25rem; /* 36/40 mobile */
+  --text-display-sm--line-height: 2.5rem;
+  --text-h1: 2rem;
+  --text-h1--line-height: 2.5rem;
+  --text-h1--font-weight: 600;
+  --text-h2: 1.5rem;
+  --text-h2--line-height: 2rem;
+  --text-h2--font-weight: 600;
+  --text-h3: 1.125rem;
+  --text-h3--line-height: 1.625rem;
+  --text-h3--font-weight: 600;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.25rem;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+  --text-caption--letter-spacing: 0.02em;
+
+  /* Radius: 6 inputs and chips, 12 cards, 20 sheets and modals */
+  --radius-input: 6px;
+  --radius-card: 12px;
+  --radius-sheet: 20px;
+
+  /* Motion */
+  --ease-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration-micro: 150ms;
+  --duration-panel: 250ms;
+  --duration-page: 400ms;
+}
+
+/* shadcn/ui's semantic names, mapped onto the tokens above. */
+:root {
+  --background: var(--color-paper);
+  --foreground: var(--color-ink-900);
+  --card: var(--color-surface);
+  --card-foreground: var(--color-ink-900);
+  --popover: var(--color-surface);
+  --popover-foreground: var(--color-ink-900);
+  --primary: var(--color-teal-600);
+  --primary-foreground: #ffffff;
+  --secondary: var(--color-sand-200);
+  --secondary-foreground: var(--color-ink-900);
+  --muted: #efe9df;
+  --muted-foreground: var(--color-ink-600);
+  --accent: var(--color-teal-50);
+  --accent-foreground: var(--color-ink-900);
+  --destructive: var(--color-coral-700);
+  --destructive-foreground: #ffffff;
+  --border: var(--color-line);
+  --input: var(--color-line);
+  --ring: var(--color-teal-600);
+  --radius: 6px;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  /* shadcn components use rounded-sm/md/lg/xl; keep them on the §14 scale. */
+  --radius-sm: 4px;
+  --radius-md: var(--radius-input);
+  --radius-lg: var(--radius-card);
+  --radius-xl: var(--radius-card);
+  --radius-2xl: var(--radius-sheet);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background font-sans text-body text-foreground antialiased;
+  }
+  /* Numbers line up in columns: prices, times, distances. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  /* §14: all motion off for people who ask for less. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

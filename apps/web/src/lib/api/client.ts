@@ -1,0 +1,91 @@
+/**
+ * API client: one place for every call to the backend.
+ *
+ * - Errors arrive as the backend's envelope {error: {code, message, details, request_id}}
+ *   (PLAT-03) and are thrown as ApiError.
+ * - The access token lives in memory only, never localStorage (blueprint §16.1).
+ * - On a 401 the client asks the refresh handler for a new token once, then retries.
+ *   The handler is a stub until login exists (T-102).
+ */
+
+import type { ErrorBody, ErrorEnvelope } from "./generated";
+
+// Generated from the backend's Pydantic models (T-008); re-exported for callers.
+export type { ErrorEnvelope };
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly details: Record<string, unknown>;
+  readonly requestId: string | null;
+
+  constructor(status: number, envelope: ErrorBody) {
+    super(envelope.message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = envelope.code;
+    // Optional in the spec because the backend gives them defaults.
+    this.details = envelope.details ?? {};
+    this.requestId = envelope.request_id ?? null;
+  }
+}
+
+let accessToken: string | null = null;
+
+export function setAccessToken(token: string | null): void {
+  accessToken = token;
+}
+
+export type RefreshHandler = () => Promise<string | null>;
+
+// Stub: no login yet, so there is never a token to refresh. T-102 replaces this with a
+// call to POST /api/v1/auth/refresh (refresh token in an httpOnly cookie).
+let refreshHandler: RefreshHandler = async () => null;
+
+export function setRefreshHandler(handler: RefreshHandler): void {
+  refreshHandler = handler;
+}
+
+function isErrorEnvelope(body: unknown): body is ErrorEnvelope {
+  return (
+    typeof body === "object" &&
+    body !== null &&
+    "error" in body &&
+    typeof (body as ErrorEnvelope).error?.code === "string"
+  );
+}
+
+async function send(path: string, init: RequestInit): Promise<Response> {
+  const headers = new Headers(init.headers);
+  headers.set("Accept", "application/json");
+  if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+  return fetch(path, { ...init, headers, credentials: "include" });
+}
+
+export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  let response = await send(path, init);
+
+  if (response.status === 401) {
+    const newToken = await refreshHandler();
+    if (newToken) {
+      setAccessToken(newToken);
+      response = await send(path, init);
+    }
+  }
+
+  const body: unknown = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const envelope = isErrorEnvelope(body)
+      ? body.error
+      : {
+          code: "network_error",
+          message: "The server could not be reached.",
+          details: {},
+          request_id: response.headers.get("x-request-id"),
+        };
+    throw new ApiError(response.status, envelope);
+  }
+
+  return body as T;
+}

@@ -1,0 +1,98 @@
+# Local development stack (blueprint §20.1, T-002).
+#
+#   docker compose up -d --build        web, API, worker, MongoDB and Redis
+#   docker compose --profile ollama up  also run Ollama in a container (CPU only)
+#
+# Web: http://localhost:8080 (built app served by nginx). For hot reload while coding,
+# use `npm run dev` in apps/web instead (http://localhost:5173).
+# By default the API and worker use the Ollama installed on Windows, via host.docker.internal.
+
+services:
+  mongodb:
+    image: mongo:8.0
+    ports:
+      - "127.0.0.1:27017:27017"   # only reachable from this machine
+    volumes:
+      - mongodb-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    ports:
+      - "127.0.0.1:6380:6379"     # 6380 on the host: 6379 is often taken by another Redis
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: ./apps/api
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      APP_ENV: development
+      MONGODB_URL: mongodb://mongodb:27017
+      REDIS_URL: redis://redis:6379/0
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434}
+      LLM_MODEL: ${LLM_MODEL:-qwen3:4b}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # reach Ollama on the host (also on Linux)
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build: ./apps/api   # same image as the API, different command
+    command: ["arq", "app.workers.settings.WorkerSettings"]
+    environment:
+      APP_ENV: development
+      MONGODB_URL: mongodb://mongodb:27017
+      REDIS_URL: redis://redis:6379/0
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434}
+      LLM_MODEL: ${LLM_MODEL:-qwen3:4b}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "arq", "--check", "app.workers.settings.WorkerSettings"]
+      interval: 15s
+      timeout: 5s
+      start_period: 15s
+      retries: 5
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web:
+    build: ./apps/web
+    ports:
+      - "127.0.0.1:8080:8080"     # 8080 so it never clashes with the Vite dev server (5173)
+    depends_on:
+      api:
+        condition: service_healthy   # nginx proxies /api and /health to it
+
+  # Optional: Ollama in a container, for machines without a native install.
+  # Use with: LLM_BASE_URL=http://ollama:11434 docker compose --profile ollama up -d
+  # then: docker compose exec ollama ollama pull qwen3:4b
+  ollama:
+    image: ollama/ollama
+    profiles: ["ollama"]
+    ports:
+      - "127.0.0.1:11435:11434"   # 11435 on the host so it never clashes with native Ollama
+    volumes:
+      - ollama-models:/root/.ollama
+
+volumes:
+  mongodb-data:
+  redis-data:
+  ollama-models:
