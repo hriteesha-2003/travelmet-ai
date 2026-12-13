@@ -5,6 +5,75 @@ export type ClientOptions = {
 };
 
 /**
+ * Coverage
+ */
+export type Coverage = {
+    /**
+     * Curated Slug
+     *
+     * The curated dataset this place matched, when tier is curated
+     */
+    curated_slug?: string | null;
+    /**
+     * Tier
+     */
+    tier: 'curated' | 'map_only' | 'insufficient' | 'unchecked';
+};
+
+/**
+ * DestinationSearchResponse
+ */
+export type DestinationSearchResponse = {
+    /**
+     * Items
+     */
+    items: Array<DestinationSuggestion>;
+};
+
+/**
+ * DestinationSuggestion
+ */
+export type DestinationSuggestion = {
+    /**
+     * Country
+     */
+    country: string | null;
+    /**
+     * Country Code
+     */
+    country_code: string | null;
+    coverage: Coverage;
+    /**
+     * Kind
+     */
+    kind: string | null;
+    /**
+     * Lat
+     */
+    lat: number;
+    /**
+     * Lon
+     */
+    lon: number;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Osm Id
+     */
+    osm_id: string | null;
+    /**
+     * Region
+     *
+     * State or county, for telling places apart
+     */
+    region: string | null;
+    source: SourceRef;
+    time_zone: TimeZone;
+};
+
+/**
  * ErrorBody
  */
 export type ErrorBody = {
@@ -93,6 +162,67 @@ export type SessionResponse = {
      */
     token_type?: 'bearer';
     user: UserPublic;
+};
+
+/**
+ * SourceRef
+ */
+export type SourceRef = {
+    /**
+     * Attribution
+     */
+    attribution?: string | null;
+    /**
+     * Confidence
+     */
+    confidence?: 'high' | 'medium' | 'low' | null;
+    /**
+     * Inputs
+     */
+    inputs?: Array<SourceRef>;
+    /**
+     * Licence
+     */
+    licence?: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Reason
+     */
+    reason?: string | null;
+    /**
+     * Retrieved At
+     */
+    retrieved_at?: string | null;
+    /**
+     * Reviewed At
+     */
+    reviewed_at?: string | null;
+    /**
+     * Status
+     */
+    status: 'verified' | 'estimated' | 'forecast' | 'historical' | 'unavailable';
+    /**
+     * Type
+     */
+    type: 'osm' | 'wikidata' | 'wikipedia' | 'wikimedia_commons' | 'cost_index' | 'curated' | 'api_live' | 'derived' | 'user_input' | 'llm_generated' | 'llm_estimate' | 'unavailable';
+    /**
+     * Url
+     */
+    url?: string | null;
+};
+
+/**
+ * TimeZone
+ */
+export type TimeZone = {
+    source: SourceRef;
+    /**
+     * Value
+     */
+    value: string | null;
 };
 
 /**
@@ -287,6 +417,42 @@ export type RegisterApiV1AuthRegisterPostResponses = {
 };
 
 export type RegisterApiV1AuthRegisterPostResponse = RegisterApiV1AuthRegisterPostResponses[keyof RegisterApiV1AuthRegisterPostResponses];
+
+export type SearchDestinationsApiV1DestinationsSearchGetData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Q
+         *
+         * What the user typed
+         */
+        q: string;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/destinations/search';
+};
+
+export type SearchDestinationsApiV1DestinationsSearchGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type SearchDestinationsApiV1DestinationsSearchGetError = SearchDestinationsApiV1DestinationsSearchGetErrors[keyof SearchDestinationsApiV1DestinationsSearchGetErrors];
+
+export type SearchDestinationsApiV1DestinationsSearchGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: DestinationSearchResponse;
+};
+
+export type SearchDestinationsApiV1DestinationsSearchGetResponse = SearchDestinationsApiV1DestinationsSearchGetResponses[keyof SearchDestinationsApiV1DestinationsSearchGetResponses];
 
 export type HealthApiV1HealthGetData = {
     body?: never;

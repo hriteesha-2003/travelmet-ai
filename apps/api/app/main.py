@@ -20,12 +20,15 @@ from app.integrations.base import Throttle, make_http_client
 from app.modules.auth import repository as users_repository
 from app.modules.auth import router as auth
 from app.modules.auth import sessions_repository
+from app.modules.destinations import repository as destinations_repository
+from app.modules.destinations import router as destinations
 
 # Every collection's indexes, created at startup. Add each new module's here.
 INDEXES: dict[str, list[IndexModel]] = {
     users_repository.COLLECTION: users_repository.INDEXES,
     sessions_repository.COLLECTION: sessions_repository.INDEXES,
     cache.COLLECTION: cache.INDEXES,
+    destinations_repository.COLLECTION: destinations_repository.INDEXES,
 }
 
 # All API routes live under /api/v1 (§16.1 scopes the refresh cookie to
@@ -69,6 +72,7 @@ def create_app(
     api = APIRouter(prefix=API_PREFIX)
     api.include_router(health.router)
     api.include_router(auth.router)
+    api.include_router(destinations.router)
     app.include_router(api)
     # Plain /health as well, for container health checks and quick curl checks.
     app.include_router(health.router, include_in_schema=False)

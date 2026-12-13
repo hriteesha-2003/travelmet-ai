@@ -28,3 +28,6 @@ if (typeof window !== "undefined") window.matchMedia ??= (query: string) =>
     removeListener: () => {},
     dispatchEvent: () => false,
   }) as MediaQueryList;
+
+// cmdk (the combobox list) scrolls the active option into view; jsdom has no layout.
+if (typeof Element !== "undefined") Element.prototype.scrollIntoView ??= function () {};
