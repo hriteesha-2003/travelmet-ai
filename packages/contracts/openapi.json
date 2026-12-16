@@ -14,7 +14,6 @@
           "currency": {
             "enum": [
               "AUD",
-              "BGN",
               "BRL",
               "CAD",
               "CHF",

@@ -82,6 +82,10 @@ class Settings(BaseSettings):
     open_meteo_timeout_s: float = 8.0  # §13.3
     forecast_cache_ttl_hours: int = 3  # §11.1
     climate_cache_ttl_days: int = 30  # past years do not change
+    # Exchange rates: Frankfurter (ECB reference rates, working days only).
+    frankfurter_base_url: str = "https://api.frankfurter.dev/v1"
+    frankfurter_timeout_s: float = 8.0  # §13.3
+    fx_cache_ttl_hours: int = 12  # §11.1
 
     @field_validator("jwt_secret", mode="before")
     @classmethod

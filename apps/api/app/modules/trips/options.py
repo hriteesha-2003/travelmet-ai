@@ -19,9 +19,10 @@ Transport = Literal["walking", "public_transit", "taxi", "mixed"]
 # ISO 4217 codes with ECB reference rates, the set Frankfurter serves (DATA-06).
 # A Literal, so the list is in the OpenAPI contract and the web app's types.
 # Each has 2 minor-unit digits except those in ZERO_DECIMAL.
-# The FX adapter task re-checks this list against Frankfurter's /currencies.
+# Checked against Frankfurter's /currencies on 2026-12-16 (T-211): BGN removed, as the
+# ECB stopped publishing it after Bulgaria joined the euro. test_fx.py pins the list.
 Currency = Literal[
-    "AUD", "BGN", "BRL", "CAD", "CHF", "CNY", "CZK", "DKK", "EUR", "GBP", "HKD",
+    "AUD", "BRL", "CAD", "CHF", "CNY", "CZK", "DKK", "EUR", "GBP", "HKD",
     "HUF", "IDR", "ILS", "INR", "ISK", "JPY", "KRW", "MXN", "MYR", "NOK", "NZD",
     "PHP", "PLN", "RON", "SEK", "SGD", "THB", "TRY", "USD", "ZAR",
 ]  # fmt: skip

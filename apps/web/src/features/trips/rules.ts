@@ -45,7 +45,7 @@ export const STAY_TIERS = ["budget", "mid_range", "premium"] as const satisfies 
 export const TRANSPORTS = ["walking", "public_transit", "taxi", "mixed"] as const satisfies readonly Transport[];
 // prettier-ignore
 export const CURRENCIES = [
-  "AUD", "BGN", "BRL", "CAD", "CHF", "CNY", "CZK", "DKK", "EUR", "GBP", "HKD",
+  "AUD", "BRL", "CAD", "CHF", "CNY", "CZK", "DKK", "EUR", "GBP", "HKD",
   "HUF", "IDR", "ILS", "INR", "ISK", "JPY", "KRW", "MXN", "MYR", "NOK", "NZD",
   "PHP", "PLN", "RON", "SEK", "SGD", "THB", "TRY", "USD", "ZAR",
 ] as const satisfies readonly Currency[];
