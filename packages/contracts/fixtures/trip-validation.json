@@ -1,0 +1,324 @@
+{
+  "description": "T-110: trip inputs that the web form and the API must judge the same way (TRIP-02). Read by apps/api/tests/unit/test_trip_rules_shared.py and apps/web/src/features/trips/rules.test.ts. Keys in 'set' are dotted paths into 'valid'; null removes the field. 'field' is the top-level field that must be reported. Hand-written test data, not real trips.",
+  "now": "2026-12-16T20:00:00Z",
+  "now_note": "20:00 UTC is already 17 Dec in Kolkata (UTC+5:30).",
+  "valid": {
+    "destination": {
+      "name": "Jaipur",
+      "region": "Rajasthan",
+      "country": "India",
+      "country_code": "IN",
+      "lat": 26.9155,
+      "lon": 75.819,
+      "osm_id": "R1950062",
+      "time_zone": {
+        "value": "Asia/Kolkata"
+      },
+      "coverage": {
+        "tier": "unchecked"
+      }
+    },
+    "origin": "Kolkata",
+    "start_date": "2027-01-10",
+    "days": 3,
+    "travellers": 2,
+    "budget": {
+      "amount_minor": 2500000,
+      "currency": "INR"
+    },
+    "style": "cultural",
+    "interests": [
+      "history",
+      "food"
+    ],
+    "pace": "balanced",
+    "stay_tier": "mid_range",
+    "transport": "mixed",
+    "notes": "Vegetarian food please."
+  },
+  "rejected": [
+    {
+      "name": "no destination",
+      "set": {
+        "destination": null
+      },
+      "field": "destination"
+    },
+    {
+      "name": "destination latitude out of range",
+      "set": {
+        "destination.lat": 91
+      },
+      "field": "destination"
+    },
+    {
+      "name": "destination with no time zone",
+      "set": {
+        "destination.lat": 85,
+        "destination.time_zone": {
+          "value": null
+        }
+      },
+      "field": "destination"
+    },
+    {
+      "name": "start date missing",
+      "set": {
+        "start_date": null
+      },
+      "field": "start_date"
+    },
+    {
+      "name": "start date not a real day",
+      "set": {
+        "start_date": "2027-02-30"
+      },
+      "field": "start_date"
+    },
+    {
+      "name": "start date already past at the destination",
+      "set": {
+        "start_date": "2026-12-16"
+      },
+      "field": "start_date"
+    },
+    {
+      "name": "start date more than 18 months ahead",
+      "set": {
+        "start_date": "2028-06-18"
+      },
+      "field": "start_date"
+    },
+    {
+      "name": "zero days",
+      "set": {
+        "days": 0
+      },
+      "field": "days"
+    },
+    {
+      "name": "eight days",
+      "set": {
+        "days": 8
+      },
+      "field": "days"
+    },
+    {
+      "name": "fractional days",
+      "set": {
+        "days": 2.5
+      },
+      "field": "days"
+    },
+    {
+      "name": "no travellers",
+      "set": {
+        "travellers": 0
+      },
+      "field": "travellers"
+    },
+    {
+      "name": "eleven travellers",
+      "set": {
+        "travellers": 11
+      },
+      "field": "travellers"
+    },
+    {
+      "name": "zero budget",
+      "set": {
+        "budget.amount_minor": 0
+      },
+      "field": "budget"
+    },
+    {
+      "name": "negative budget",
+      "set": {
+        "budget.amount_minor": -500
+      },
+      "field": "budget"
+    },
+    {
+      "name": "budget not in whole minor units",
+      "set": {
+        "budget.amount_minor": 10.5
+      },
+      "field": "budget"
+    },
+    {
+      "name": "budget too large",
+      "set": {
+        "budget.amount_minor": 10000000000000
+      },
+      "field": "budget"
+    },
+    {
+      "name": "unsupported currency",
+      "set": {
+        "budget.currency": "XYZ"
+      },
+      "field": "budget"
+    },
+    {
+      "name": "no currency",
+      "set": {
+        "budget.currency": null
+      },
+      "field": "budget"
+    },
+    {
+      "name": "unknown style",
+      "set": {
+        "style": "luxury"
+      },
+      "field": "style"
+    },
+    {
+      "name": "no style",
+      "set": {
+        "style": null
+      },
+      "field": "style"
+    },
+    {
+      "name": "no interests",
+      "set": {
+        "interests": []
+      },
+      "field": "interests"
+    },
+    {
+      "name": "six interests",
+      "set": {
+        "interests": [
+          "history",
+          "food",
+          "art",
+          "nature",
+          "shopping",
+          "nightlife"
+        ]
+      },
+      "field": "interests"
+    },
+    {
+      "name": "unknown interest",
+      "set": {
+        "interests": [
+          "history",
+          "surfing"
+        ]
+      },
+      "field": "interests"
+    },
+    {
+      "name": "repeated interest",
+      "set": {
+        "interests": [
+          "food",
+          "food"
+        ]
+      },
+      "field": "interests"
+    },
+    {
+      "name": "unknown pace",
+      "set": {
+        "pace": "slow"
+      },
+      "field": "pace"
+    },
+    {
+      "name": "unknown stay tier",
+      "set": {
+        "stay_tier": "hostel"
+      },
+      "field": "stay_tier"
+    },
+    {
+      "name": "unknown transport",
+      "set": {
+        "transport": "helicopter"
+      },
+      "field": "transport"
+    },
+    {
+      "name": "notes over 500 characters",
+      "set": {
+        "notes": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "field": "notes"
+    },
+    {
+      "name": "origin over 100 characters",
+      "set": {
+        "origin": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "field": "origin"
+    }
+  ],
+  "accepted": [
+    {
+      "name": "one day",
+      "set": {
+        "days": 1
+      }
+    },
+    {
+      "name": "seven days",
+      "set": {
+        "days": 7
+      }
+    },
+    {
+      "name": "ten travellers",
+      "set": {
+        "travellers": 10
+      }
+    },
+    {
+      "name": "first allowed day at the destination",
+      "set": {
+        "start_date": "2026-12-17"
+      }
+    },
+    {
+      "name": "last allowed day",
+      "set": {
+        "start_date": "2028-06-17"
+      }
+    },
+    {
+      "name": "five interests",
+      "set": {
+        "interests": [
+          "history",
+          "food",
+          "art",
+          "nature",
+          "shopping"
+        ]
+      }
+    },
+    {
+      "name": "notes of exactly 500 characters",
+      "set": {
+        "notes": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      }
+    },
+    {
+      "name": "no notes or origin",
+      "set": {
+        "notes": null,
+        "origin": null
+      }
+    },
+    {
+      "name": "zero-decimal currency",
+      "set": {
+        "budget.currency": "JPY",
+        "budget.amount_minor": 90000
+      }
+    }
+  ]
+}

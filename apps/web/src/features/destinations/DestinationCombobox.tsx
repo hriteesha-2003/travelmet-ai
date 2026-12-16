@@ -22,6 +22,8 @@ type Props = {
   onChange: (place: DestinationSuggestion | null) => void;
   label?: string;
   className?: string;
+  /** A field error from the form (e.g. "Choose a destination from the list."). */
+  error?: string;
 };
 
 /**
@@ -29,7 +31,13 @@ type Props = {
  * parent everything TRIP-03 needs (name, coordinates, time zone, coverage tier), and the
  * tier and what it means are shown right away (TRIP-08).
  */
-export function DestinationCombobox({ value, onChange, label = "Destination", className }: Props) {
+export function DestinationCombobox({
+  value,
+  onChange,
+  label = "Destination",
+  className,
+  error,
+}: Props) {
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState(value ? placeLabel(value) : "");
@@ -85,9 +93,14 @@ export function DestinationCombobox({ value, onChange, label = "Destination", cl
             onBlur={() => setOpen(false)}
             placeholder="Search a city, e.g. Jaipur"
             autoComplete="off"
-            aria-describedby={value ? `${id}-coverage` : undefined}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={
+              [error && `${id}-error`, value && `${id}-coverage`].filter(Boolean).join(" ") ||
+              undefined
+            }
             className={cn(
               "h-11 w-full rounded-md border border-input bg-transparent pr-10 pl-9 text-base shadow-xs outline-none md:text-sm",
+              "aria-invalid:border-destructive",
               "placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
             )}
           />
@@ -142,6 +155,11 @@ export function DestinationCombobox({ value, onChange, label = "Destination", cl
         )}
       </CommandPrimitive>
 
+      {error && (
+        <p id={`${id}-error`} className="text-small text-coral-700">
+          {error}
+        </p>
+      )}
       {value && (
         <p id={`${id}-coverage`} className="flex flex-wrap items-center gap-2 text-sm text-ink-600">
           <CoverageBadge tier={value.coverage.tier} />

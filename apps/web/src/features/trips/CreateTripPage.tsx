@@ -1,0 +1,472 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft } from "lucide-react";
+import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Link, useNavigate } from "react-router";
+
+import { Button } from "@/design-system/primitives/button";
+import { DateRangePicker } from "@/design-system/primitives/date-range-picker";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerTrigger,
+} from "@/design-system/primitives/drawer";
+import { Input } from "@/design-system/primitives/input";
+import { Label } from "@/design-system/primitives/label";
+import { RadioCard, RadioCardGroup } from "@/design-system/primitives/radio-card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/design-system/primitives/select";
+import { Stepper } from "@/design-system/primitives/stepper";
+import { Textarea } from "@/design-system/primitives/textarea";
+import { toast } from "@/design-system/primitives/toast";
+import { ToggleChip } from "@/design-system/primitives/chip";
+import { DestinationCombobox } from "@/features/destinations/DestinationCombobox";
+import { placeLabel } from "@/features/destinations/place-label";
+import { apiFetch } from "@/lib/api/client";
+import type { Trip, TripCreate } from "@/lib/api/generated";
+
+import { ChoiceChips } from "./ChoiceChips";
+import {
+  CURRENCIES,
+  INTERESTS,
+  LIMITS,
+  PACES,
+  STAY_TIERS,
+  STYLES,
+  TRANSPORTS,
+  startDateWindow,
+  type Currency,
+  type Interest,
+  type Pace,
+  type StayTier,
+} from "./rules";
+import {
+  CONTROL_ORDER,
+  EMPTY_FORM,
+  INTEREST_LABEL,
+  PACE_LABEL,
+  STAY_LABEL,
+  STYLE_LABEL,
+  TRANSPORT_LABEL,
+  byControl,
+  serverFieldErrors,
+  toRequest,
+  tripDays,
+  type FormControl,
+  type TripForm,
+} from "./trip-form";
+import { TripSummary } from "./TripSummary";
+
+const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** "2026-12-17" → a local Date for the calendar. */
+function localDate(iso: string): Date {
+  const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
+  return new Date(y, m - 1, d);
+}
+
+function Section({ title, step, children }: { title: string; step: number; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-6 rounded-card border border-line bg-surface p-5 sm:p-6">
+      <h2 id={id} className="font-display text-h3 text-ink-900">
+        <span className="mr-2 text-ink-600 tabular">{step}.</span>
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+type FieldProps = {
+  control: FormControl;
+  label: string;
+  labelId?: string;
+  htmlFor?: string;
+  hint?: string;
+  error?: string;
+  children: (describedBy: string | undefined) => ReactNode;
+};
+
+/** Label, control, hint and error, wired for screen readers; data-control finds it on submit. */
+function Field({ control, label, labelId, htmlFor, hint, error, children }: FieldProps) {
+  const id = useId();
+  const describedBy = [error && `${id}-error`, hint && `${id}-hint`].filter(Boolean).join(" ") || undefined;
+  return (
+    <div data-control={control} className="flex flex-col gap-1.5">
+      <Label id={labelId} htmlFor={htmlFor}>
+        {label}
+      </Label>
+      {children(describedBy)}
+      {hint && (
+        <p id={`${id}-hint`} className="text-small text-ink-600">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={`${id}-error`} className="text-small text-coral-700">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * S5 Create trip (T-110, TRIP-01, TRIP-02). One page in three sections with a live
+ * summary: a sticky card on wide screens, a bottom sheet on phones. The form checks the
+ * same rules as the API before sending, and shows the API's field errors if it disagrees.
+ */
+export function CreateTripPage() {
+  const [form, setForm] = useState<TripForm>(EMPTY_FORM);
+  const [submitted, setSubmitted] = useState(false);
+  const [serverErrors, setServerErrors] = useState<Partial<Record<FormControl, string>>>({});
+  const formRef = useRef<HTMLFormElement>(null);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const ids = { origin: useId(), budget: useId(), notes: useId(), style: useId(), interests: useId(), transport: useId(), pace: useId(), stay: useId(), dates: useId() };
+
+  const save = useMutation({
+    mutationFn: (body: TripCreate) => apiFetch<Trip>("/trips", { method: "POST", body: JSON.stringify(body) }),
+    onSuccess: (trip) => {
+      void queryClient.invalidateQueries({ queryKey: ["trips"] });
+      toast.success(`Trip to ${trip.destination.name} saved as a draft.`);
+      navigate("/dashboard");
+    },
+    onError: (error) => {
+      const fields = serverFieldErrors(error);
+      if (fields) {
+        const mapped = byControl(fields);
+        setServerErrors(mapped);
+        focusFirst(mapped);
+      }
+    },
+  });
+
+  // Errors appear after the first try to save, then follow every change.
+  const clientErrors = submitted ? byControl(toRequest(form, new Date()).errors) : {};
+  const errors = { ...serverErrors, ...clientErrors };
+  const errorCount = Object.keys(errors).length;
+
+  function update<K extends keyof TripForm>(key: K, value: TripForm[K]) {
+    setForm((f) => ({ ...f, [key]: value }));
+    // A changed field drops the API's complaint about it; the currency belongs to the budget.
+    const control: FormControl = key === "currency" ? "budget" : (key as FormControl);
+    setServerErrors((e) => {
+      const next = { ...e };
+      delete next[control];
+      return next;
+    });
+  }
+
+  function focusFirst(found: Partial<Record<FormControl, string>>) {
+    const first = CONTROL_ORDER.find((c) => found[c]);
+    const box = first && formRef.current?.querySelector(`[data-control="${first}"]`);
+    // Only things a keyboard can reach: cmdk's wrapper has tabindex="-1" and must be skipped.
+    const target = box?.querySelector<HTMLElement>(
+      'input:not([type=hidden]), textarea, button, [tabindex]:not([tabindex="-1"])',
+    );
+    target?.focus();
+  }
+
+  function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    setSubmitted(true);
+    setServerErrors({});
+    const { body, errors: found } = toRequest(form, new Date());
+    if (Object.keys(found).length) {
+      focusFirst(byControl(found));
+      return;
+    }
+    save.mutate(body);
+  }
+
+  const dateWindow = startDateWindow(form.destination?.time_zone.value ?? browserTimeZone(), new Date());
+  const days = tripDays(form.dates);
+
+  const submitButton = (
+    <Button type="submit" form="create-trip" size="lg" className="w-full" loading={save.isPending}>
+      Save trip
+    </Button>
+  );
+
+  return (
+    <div className="min-h-screen pb-28 lg:pb-0">
+      <header className="flex items-center gap-4 border-b border-line bg-surface px-6 py-4">
+        <Button variant="ghost" size="sm" asChild>
+          <Link to="/dashboard">
+            <ArrowLeft aria-hidden="true" />
+            Dashboard
+          </Link>
+        </Button>
+        <span className="font-display text-h3 text-ink-900">Travelmet AI</span>
+      </header>
+
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        <h1 className="font-display text-h1 text-ink-900">Plan a trip</h1>
+        <p className="mt-2 text-ink-600">Tell us the basics. You'll review the plan before anything is final.</p>
+
+        {submitted && errorCount > 0 && (
+          <p role="alert" className="mt-6 rounded-md border border-coral-500/50 bg-coral-500/10 px-4 py-3 text-ink-900">
+            {errorCount === 1 ? "One field needs attention." : `${errorCount} fields need attention.`}
+          </p>
+        )}
+        {save.isError && !serverFieldErrors(save.error) && (
+          <p role="alert" className="mt-6 rounded-md border border-coral-500/50 bg-coral-500/10 px-4 py-3 text-ink-900">
+            Your trip couldn't be saved. {save.error.message} Please try again.
+          </p>
+        )}
+
+        <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+          <form id="create-trip" ref={formRef} noValidate onSubmit={onSubmit} className="flex flex-col gap-6">
+            <Section step={1} title="Where & when">
+              <div data-control="destination">
+                <DestinationCombobox
+                  value={form.destination}
+                  onChange={(place) => update("destination", place)}
+                  error={errors.destination}
+                />
+              </div>
+              <Field
+                control="dates"
+                label="Dates"
+                labelId={ids.dates}
+                hint={`${LIMITS.minDays} to ${LIMITS.maxDays} days. Dates follow the destination's calendar.`}
+                error={errors.dates}
+              >
+                {(describedBy) => (
+                  <DateRangePicker
+                    aria-describedby={describedBy}
+                    aria-invalid={errors.dates ? true : undefined}
+                    value={form.dates}
+                    onChange={(range) => update("dates", range)}
+                    fromDate={dateWindow ? localDate(dateWindow.from) : undefined}
+                    toDate={dateWindow ? localDate(dateWindow.to) : undefined}
+                    placeholder="Pick start and end dates"
+                    className="w-full sm:w-80"
+                  />
+                )}
+              </Field>
+              <Field
+                control="origin"
+                label="Starting from (optional)"
+                htmlFor={ids.origin}
+                hint="Shown on your trip only. Travel to the destination isn't planned or costed."
+                error={errors.origin}
+              >
+                {(describedBy) => (
+                  <Input
+                    id={ids.origin}
+                    value={form.origin}
+                    maxLength={LIMITS.maxOrigin}
+                    onChange={(e) => update("origin", e.target.value)}
+                    aria-describedby={describedBy}
+                    aria-invalid={errors.origin ? true : undefined}
+                    className="h-11 sm:w-80"
+                    autoComplete="off"
+                  />
+                )}
+              </Field>
+            </Section>
+
+            <Section step={2} title="Who & budget">
+              <div data-control="travellers" className="flex flex-col gap-1.5">
+                <Stepper
+                  label="Travellers"
+                  value={form.travellers}
+                  onChange={(n) => update("travellers", n)}
+                  min={LIMITS.minTravellers}
+                  max={LIMITS.maxTravellers}
+                />
+                {errors.travellers && <p className="text-small text-coral-700">{errors.travellers}</p>}
+              </div>
+              <Field
+                control="budget"
+                label="Budget for the whole trip"
+                htmlFor={ids.budget}
+                hint="Spending at the destination: stays, food, local travel and tickets. Not flights or trains there."
+                error={errors.budget}
+              >
+                {(describedBy) => (
+                  <div className="flex gap-2">
+                    <Select value={form.currency} onValueChange={(c) => update("currency", c as Currency)}>
+                      <SelectTrigger aria-label="Currency" className="h-11 w-28">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {CURRENCIES.map((c) => (
+                          <SelectItem key={c} value={c}>
+                            {c}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Input
+                      id={ids.budget}
+                      inputMode="decimal"
+                      placeholder="25000"
+                      value={form.budget}
+                      onChange={(e) => update("budget", e.target.value)}
+                      aria-describedby={describedBy}
+                      aria-invalid={errors.budget ? true : undefined}
+                      className="h-11 tabular sm:w-52"
+                      autoComplete="off"
+                    />
+                  </div>
+                )}
+              </Field>
+            </Section>
+
+            <Section step={3} title="Style & interests">
+              <Field control="style" label="Travel style" labelId={ids.style} error={errors.style}>
+                {(describedBy) => (
+                  <ChoiceChips
+                    aria-labelledby={ids.style}
+                    aria-describedby={describedBy}
+                    aria-invalid={errors.style ? true : undefined}
+                    options={STYLES}
+                    labels={STYLE_LABEL}
+                    value={form.style}
+                    onChange={(s) => update("style", s)}
+                  />
+                )}
+              </Field>
+              <Field
+                control="interests"
+                label="Interests"
+                labelId={ids.interests}
+                hint={`Pick 1 to ${LIMITS.maxInterests}. Every stop in your plan says which one it fits.`}
+                error={errors.interests}
+              >
+                {(describedBy) => (
+                  <div role="group" aria-labelledby={ids.interests} aria-describedby={describedBy} className="flex flex-wrap gap-2">
+                    {INTERESTS.map((interest) => {
+                      const on = form.interests.includes(interest);
+                      return (
+                        <ToggleChip
+                          key={interest}
+                          pressed={on}
+                          onPressedChange={(pressed) =>
+                            update(
+                              "interests",
+                              pressed
+                                ? [...form.interests, interest]
+                                : form.interests.filter((i): i is Interest => i !== interest),
+                            )
+                          }
+                        >
+                          {INTEREST_LABEL[interest]}
+                        </ToggleChip>
+                      );
+                    })}
+                  </div>
+                )}
+              </Field>
+              <Field control="pace" label="Pace" labelId={ids.pace} error={errors.pace}>
+                {(describedBy) => (
+                  <RadioCardGroup
+                    aria-labelledby={ids.pace}
+                    aria-describedby={describedBy}
+                    value={form.pace}
+                    onValueChange={(p) => update("pace", p as Pace)}
+                  >
+                    {PACES.map((p) => (
+                      <RadioCard key={p} value={p} title={PACE_LABEL[p].title} description={PACE_LABEL[p].description} />
+                    ))}
+                  </RadioCardGroup>
+                )}
+              </Field>
+              <Field control="stayTier" label="Where you'll stay" labelId={ids.stay} error={errors.stayTier}>
+                {(describedBy) => (
+                  <RadioCardGroup
+                    aria-labelledby={ids.stay}
+                    aria-describedby={describedBy}
+                    value={form.stayTier}
+                    onValueChange={(s) => update("stayTier", s as StayTier)}
+                  >
+                    {STAY_TIERS.map((s) => (
+                      <RadioCard key={s} value={s} title={STAY_LABEL[s].title} description={STAY_LABEL[s].description} />
+                    ))}
+                  </RadioCardGroup>
+                )}
+              </Field>
+              <Field control="transport" label="Getting around" labelId={ids.transport} error={errors.transport}>
+                {(describedBy) => (
+                  <ChoiceChips
+                    aria-labelledby={ids.transport}
+                    aria-describedby={describedBy}
+                    options={TRANSPORTS}
+                    labels={TRANSPORT_LABEL}
+                    value={form.transport}
+                    onChange={(t) => update("transport", t)}
+                  />
+                )}
+              </Field>
+              <Field
+                control="notes"
+                label="Notes (optional)"
+                htmlFor={ids.notes}
+                hint={`Anything the plan should consider. Don't include personal details. ${form.notes.length}/${LIMITS.maxNotes}`}
+                error={errors.notes}
+              >
+                {(describedBy) => (
+                  <Textarea
+                    id={ids.notes}
+                    rows={3}
+                    value={form.notes}
+                    onChange={(e) => update("notes", e.target.value)}
+                    aria-describedby={describedBy}
+                    aria-invalid={errors.notes ? true : undefined}
+                  />
+                )}
+              </Field>
+            </Section>
+          </form>
+
+          {/* Wide screens: the summary sits beside the form and follows the scroll. */}
+          <aside aria-label="Trip summary" className="hidden lg:block">
+            <div className="sticky top-6 flex flex-col gap-5 rounded-card border border-line bg-surface p-5 shadow-sm">
+              <h2 className="font-display text-h3 text-ink-900">Your trip</h2>
+              <TripSummary form={form} />
+              {submitButton}
+            </div>
+          </aside>
+        </div>
+      </main>
+
+      {/* Phones and tablets: a bar at the bottom opens the summary as a sheet. */}
+      <div className="fixed inset-x-0 bottom-0 z-10 flex items-center gap-3 border-t border-line bg-surface px-4 py-3 lg:hidden">
+        <p className="min-w-0 flex-1 truncate text-small text-ink-900">
+          {form.destination ? placeLabel(form.destination) : "No destination yet"}
+          {days ? ` · ${days} ${days === 1 ? "day" : "days"}` : ""}
+        </p>
+        <Drawer>
+          <DrawerTrigger asChild>
+            <Button variant="secondary">Review</Button>
+          </DrawerTrigger>
+          <DrawerContent>
+            <DrawerHeader>
+              <DrawerTitle>Your trip</DrawerTitle>
+              <DrawerDescription>Check the details before saving.</DrawerDescription>
+            </DrawerHeader>
+            <div className="max-h-[60vh] overflow-y-auto px-4">
+              <TripSummary form={form} />
+            </div>
+            <DrawerFooter>{submitButton}</DrawerFooter>
+          </DrawerContent>
+        </Drawer>
+        <Button type="submit" form="create-trip" loading={save.isPending} className="shrink-0">
+          Save
+        </Button>
+      </div>
+    </div>
+  );
+}

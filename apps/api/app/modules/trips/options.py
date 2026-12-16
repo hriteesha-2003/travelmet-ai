@@ -6,7 +6,7 @@ there; these are chosen from its examples and evaluation set (§19) and recorded
 in ADR 0005. Interests become the Planner's "why" tags (PLAN-11).
 """
 
-from typing import Literal
+from typing import Literal, get_args
 
 Pace = Literal["relaxed", "balanced", "packed"]
 StayTier = Literal["budget", "mid_range", "premium"]
@@ -17,15 +17,15 @@ Interest = Literal[
 Transport = Literal["walking", "public_transit", "taxi", "mixed"]
 
 # ISO 4217 codes with ECB reference rates, the set Frankfurter serves (DATA-06).
+# A Literal, so the list is in the OpenAPI contract and the web app's types.
 # Each has 2 minor-unit digits except those in ZERO_DECIMAL.
 # The FX adapter task re-checks this list against Frankfurter's /currencies.
-CURRENCIES = frozenset(
-    {
-        "AUD", "BGN", "BRL", "CAD", "CHF", "CNY", "CZK", "DKK", "EUR", "GBP", "HKD",
-        "HUF", "IDR", "ILS", "INR", "ISK", "JPY", "KRW", "MXN", "MYR", "NOK", "NZD",
-        "PHP", "PLN", "RON", "SEK", "SGD", "THB", "TRY", "USD", "ZAR",
-    }
-)  # fmt: skip
+Currency = Literal[
+    "AUD", "BGN", "BRL", "CAD", "CHF", "CNY", "CZK", "DKK", "EUR", "GBP", "HKD",
+    "HUF", "IDR", "ILS", "INR", "ISK", "JPY", "KRW", "MXN", "MYR", "NOK", "NZD",
+    "PHP", "PLN", "RON", "SEK", "SGD", "THB", "TRY", "USD", "ZAR",
+]  # fmt: skip
+CURRENCIES = frozenset(get_args(Currency))
 ZERO_DECIMAL = frozenset({"ISK", "JPY", "KRW"})
 
 MIN_DAYS, MAX_DAYS = 1, 7  # P0 (D-24); P1 raises it to 14 behind a flag (TRIP-10)

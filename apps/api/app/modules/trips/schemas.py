@@ -13,13 +13,13 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 from app.core.provenance import SourceRef
 from app.modules.destinations.schemas import CoverageTier
 from app.modules.trips.options import (
-    CURRENCIES,
     MAX_DAYS,
     MAX_INTERESTS,
     MAX_NOTES,
     MAX_TRAVELLERS,
     MIN_DAYS,
     MIN_TRAVELLERS,
+    Currency,
     Interest,
     Pace,
     StayTier,
@@ -65,15 +65,7 @@ class Budget(BaseModel):
     amount_minor: int = Field(
         gt=0, le=MAX_BUDGET_MINOR, description="On-ground budget, in minor units (paise, cents)"
     )
-    currency: str = Field(pattern=r"^[A-Za-z]{3}$")
-
-    @field_validator("currency")
-    @classmethod
-    def supported_currency(cls, value: str) -> str:
-        code = value.upper()
-        if code not in CURRENCIES:
-            raise ValueError("This currency isn't supported.")
-        return code
+    currency: Currency
 
 
 class TripCreate(BaseModel):

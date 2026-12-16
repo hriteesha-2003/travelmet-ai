@@ -1,23 +1,19 @@
-import { LogOut, Map } from "lucide-react";
+import { LogOut, Map, Plus } from "lucide-react";
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 import { useAuth } from "@/features/auth/auth-context";
-import { DestinationCombobox } from "@/features/destinations/DestinationCombobox";
-import { DestinationPreview } from "@/features/destinations/DestinationPreview";
-import type { DestinationSuggestion } from "@/lib/api/generated";
 import { Button } from "@/design-system/primitives/button";
 import { EmptyState } from "@/design-system/primitives/states";
 
 /**
- * Placeholder for S4 so sign-in has somewhere to land. T-111 replaces the body with
- * the real trip list once trips exist (T-109).
+ * S4, first part: greeting and the "Plan a new trip" card. T-111 adds the trip list
+ * (Upcoming / In review / Past) from GET /trips.
  */
 export function DashboardPage() {
   const { state, signOut } = useAuth();
   const navigate = useNavigate();
   const [leaving, setLeaving] = useState(false);
-  const [destination, setDestination] = useState<DestinationSuggestion | null>(null);
   const name = state.status === "authenticated" ? state.user.name : "";
 
   async function onSignOut() {
@@ -40,19 +36,28 @@ export function DashboardPage() {
       </header>
       <main className="mx-auto max-w-3xl px-6 py-10">
         <h1 className="font-display text-h1 text-ink-900">Hello, {name}</h1>
-        <p className="mt-2 text-ink-600">You're signed in.</p>
-        <section className="mt-8 flex flex-col gap-4" aria-labelledby="where-to">
-          <h2 id="where-to" className="font-display text-h3 text-ink-900">
-            Where to next?
-          </h2>
-          <DestinationCombobox value={destination} onChange={setDestination} />
-          {destination && <DestinationPreview place={destination} />}
+        <section
+          aria-labelledby="plan-new"
+          className="mt-8 flex flex-col items-start gap-4 rounded-card border border-line bg-surface p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div>
+            <h2 id="plan-new" className="font-display text-h3 text-ink-900">
+              Plan a new trip
+            </h2>
+            <p className="mt-1 text-ink-600">Pick a place, dates and what you enjoy. 1 to 7 days.</p>
+          </div>
+          <Button asChild size="lg">
+            <Link to="/trips/new">
+              <Plus aria-hidden="true" />
+              Plan a trip
+            </Link>
+          </Button>
         </section>
         <EmptyState
           className="mt-8"
           icon={<Map aria-hidden="true" />}
-          title="No trips yet"
-          description="Trip planning arrives in the next tasks of this milestone. Your trips will appear here."
+          title="Your trips will appear here"
+          description="Saved trips are listed here soon, grouped into upcoming, in review and past."
         />
       </main>
     </div>

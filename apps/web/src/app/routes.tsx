@@ -3,6 +3,7 @@ import type { RouteObject } from "react-router";
 import { RedirectIfSignedIn, RequireAuth } from "@/features/auth/guards";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
+import { CreateTripPage } from "@/features/trips/CreateTripPage";
 
 import { DashboardPage } from "./DashboardPage";
 import { HomePage } from "./HomePage";
@@ -22,7 +23,10 @@ export const routes: RouteObject[] = [
   {
     // Everything here needs a session; others are sent to /login?next=… (T-104).
     element: <RequireAuth />,
-    children: [{ path: "/dashboard", element: <DashboardPage /> }],
+    children: [
+      { path: "/dashboard", element: <DashboardPage /> },
+      { path: "/trips/new", element: <CreateTripPage /> },
+    ],
   },
   {
     path: "/styleguide",

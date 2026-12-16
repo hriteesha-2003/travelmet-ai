@@ -50,7 +50,7 @@ def valid_body(**over: Any) -> dict[str, Any]:
         "start_date": "2027-01-10",
         "days": 3,
         "travellers": 2,
-        "budget": {"amount_minor": 2_500_000, "currency": "inr"},
+        "budget": {"amount_minor": 2_500_000, "currency": "INR"},
         "style": "cultural",
         "interests": ["history", "food"],
         "pace": "balanced",
@@ -219,12 +219,12 @@ def test_create_requires_sign_in(client: TestClient, trips: FakeTrips) -> None:
         (
             {"budget": {"amount_minor": 100, "currency": "XYZ"}},
             "body.budget.currency",
-            "value_error",
+            "literal_error",
         ),
         (
-            {"budget": {"amount_minor": 100, "currency": "RUPEE"}},
+            {"budget": {"amount_minor": 100, "currency": "inr"}},  # codes are upper case
             "body.budget.currency",
-            "string_pattern_mismatch",
+            "literal_error",
         ),
         # Choices come from fixed lists
         ({"style": "luxury"}, "body.style", "literal_error"),

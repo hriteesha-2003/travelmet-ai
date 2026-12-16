@@ -1,0 +1,189 @@
+import { differenceInCalendarDays, format } from "date-fns";
+import type { DateRange } from "react-day-picker";
+
+import { ApiError } from "@/lib/api/client";
+import type { DestinationSuggestion, TripCreate } from "@/lib/api/generated";
+
+import {
+  type Currency,
+  type FieldErrors,
+  type Interest,
+  type Pace,
+  type StayTier,
+  type Style,
+  type Transport,
+  type TripField,
+  minorDigits,
+  parseAmount,
+  validateTrip,
+} from "./rules";
+
+/** What the Create Trip form holds (S5). Converted to the API body by `toRequest`. */
+export type TripForm = {
+  destination: DestinationSuggestion | null;
+  origin: string;
+  dates: DateRange | undefined;
+  travellers: number;
+  budget: string; // as typed, in major units
+  currency: Currency;
+  style: Style | null;
+  interests: Interest[];
+  pace: Pace;
+  stayTier: StayTier;
+  transport: Transport;
+  notes: string;
+};
+
+/**
+ * Starting values. The currency defaults to INR: S5 says Curated destinations default to
+ * their own currency, which arrives with the curated datasets (T-116).
+ */
+export const EMPTY_FORM: TripForm = {
+  destination: null,
+  origin: "",
+  dates: undefined,
+  travellers: 2,
+  budget: "",
+  currency: "INR",
+  style: null,
+  interests: [],
+  pace: "balanced",
+  stayTier: "mid_range",
+  transport: "mixed",
+  notes: "",
+};
+
+/** The number of days a picked range covers; a single picked day is a 1-day trip. */
+export function tripDays(dates: DateRange | undefined): number | undefined {
+  if (!dates?.from) return undefined;
+  return differenceInCalendarDays(dates.to ?? dates.from, dates.from) + 1;
+}
+
+/** Form → API body, plus every rule that body breaks (the same rules the API applies). */
+export function toRequest(form: TripForm, now: Date): { body: TripCreate; errors: FieldErrors } {
+  const amount = parseAmount(form.budget, form.currency);
+  const body = {
+    destination: form.destination ?? undefined,
+    origin: form.origin.trim() || null,
+    start_date: form.dates?.from ? format(form.dates.from, "yyyy-MM-dd") : undefined,
+    days: tripDays(form.dates),
+    travellers: form.travellers,
+    budget: { amount_minor: amount.minor ?? Number.NaN, currency: form.currency },
+    style: form.style ?? undefined,
+    interests: form.interests,
+    pace: form.pace,
+    stay_tier: form.stayTier,
+    transport: form.transport,
+    notes: form.notes.trim() || null,
+  };
+  const errors = validateTrip(body, now);
+  if (amount.error) errors.budget = amount.error;
+  return { body: body as TripCreate, errors };
+}
+
+/** The API's 422 field errors, keyed like the client's (TRIP-02: field-level errors). */
+export function serverFieldErrors(error: unknown): FieldErrors | null {
+  if (!(error instanceof ApiError) || error.code !== "validation_error") return null;
+  const fields = (error.details.fields ?? []) as { loc?: string[]; msg?: string }[];
+  const errors: FieldErrors = {};
+  for (const f of fields) {
+    const [where, field] = f.loc ?? [];
+    if (where === "body" && field && f.msg) errors[field as TripField] ??= f.msg;
+  }
+  return Object.keys(errors).length ? errors : null;
+}
+
+/** The form control each API field's error is shown beside. */
+export type FormControl = "destination" | "origin" | "dates" | "travellers" | "budget" | "style" | "interests" | "pace" | "stayTier" | "transport" | "notes";
+
+const CONTROL: Record<TripField, FormControl> = {
+  destination: "destination",
+  origin: "origin",
+  start_date: "dates",
+  days: "dates",
+  travellers: "travellers",
+  budget: "budget",
+  style: "style",
+  interests: "interests",
+  pace: "pace",
+  stay_tier: "stayTier",
+  transport: "transport",
+  notes: "notes",
+};
+
+/** Form order, so the first error gets focus. */
+export const CONTROL_ORDER: FormControl[] = [
+  "destination",
+  "origin",
+  "dates",
+  "travellers",
+  "budget",
+  "style",
+  "interests",
+  "pace",
+  "stayTier",
+  "transport",
+  "notes",
+];
+
+export function byControl(errors: FieldErrors): Partial<Record<FormControl, string>> {
+  const out: Partial<Record<FormControl, string>> = {};
+  // start_date before days, so "Choose your travel dates." wins over the day count.
+  for (const field of Object.keys(CONTROL) as TripField[]) {
+    const message = errors[field];
+    if (message) out[CONTROL[field]] ??= message;
+  }
+  return out;
+}
+
+// --- how each choice is shown ----------------------------------------------------------
+
+export const STYLE_LABEL: Record<Style, string> = {
+  cultural: "Cultural",
+  foodie: "Foodie",
+  outdoors: "Outdoors",
+  budget: "Budget",
+  family: "Family",
+};
+
+export const INTEREST_LABEL: Record<Interest, string> = {
+  history: "History",
+  culture: "Culture",
+  art: "Art",
+  food: "Food",
+  nature: "Nature",
+  shopping: "Shopping",
+  photography: "Photography",
+  nightlife: "Nightlife",
+};
+
+export const PACE_LABEL: Record<Pace, { title: string; description: string }> = {
+  relaxed: { title: "Relaxed", description: "2–3 stops a day" },
+  balanced: { title: "Balanced", description: "3–4 stops a day" },
+  packed: { title: "Packed", description: "5 or more stops a day" },
+};
+
+export const STAY_LABEL: Record<StayTier, { title: string; description: string }> = {
+  budget: { title: "Budget", description: "Hostels and simple guesthouses" },
+  mid_range: { title: "Mid-range", description: "Comfortable hotels" },
+  premium: { title: "Premium", description: "Upscale hotels" },
+};
+
+export const TRANSPORT_LABEL: Record<Transport, string> = {
+  walking: "Walking",
+  public_transit: "Public transit",
+  taxi: "Taxi or auto",
+  mixed: "A mix",
+};
+
+/** "₹25,000" in the user's locale; falls back to the raw text while it's being typed. */
+export function formatMoney(text: string, currency: Currency): string | null {
+  const amount = parseAmount(text, currency);
+  if (amount.minor === undefined) return null;
+  const digits = minorDigits(currency);
+  return new Intl.NumberFormat(undefined, {
+    style: "currency",
+    currency,
+    maximumFractionDigits: digits,
+  }).format(amount.minor / 10 ** digits);
+}
