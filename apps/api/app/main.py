@@ -57,6 +57,7 @@ def create_app(
         app.state.http = make_http_client(settings)
         app.state.photon_throttle = Throttle(settings.photon_min_interval_s)
         app.state.overpass_throttle = Throttle(settings.overpass_min_interval_s)
+        app.state.osrm_throttle = Throttle(settings.osrm_min_interval_s)
         yield
         # Shutdown.
         await app.state.http.aclose()

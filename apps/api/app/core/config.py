@@ -69,6 +69,12 @@ class Settings(BaseSettings):
     overpass_min_interval_s: float = 5.0  # one batched query per destination anyway
     places_radius_m: int = 8000
     places_cache_ttl_days: int = 30
+    # Routes: the OSRM demo server has no SLA and serves car routes only, whatever
+    # profile is asked for (A-03, ADR 0007). For development and a low-traffic demo.
+    osrm_base_url: str = "https://router.project-osrm.org"
+    osrm_timeout_s: float = 10.0  # §13.3
+    osrm_min_interval_s: float = 1.0
+    routing_cache_ttl_days: int = 30
 
     @field_validator("jwt_secret", mode="before")
     @classmethod
