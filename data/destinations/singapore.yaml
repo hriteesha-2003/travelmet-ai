@@ -1,0 +1,132 @@
+# Curated dataset: Singapore (§8.4, DATA-07). All prices in SGD.
+# Values are estimates from the public references below, never live prices.
+
+slug: singapore
+name: Singapore
+country: Singapore
+country_code: SG
+centre: {lat: 1.2903, lon: 103.8520}
+radius_km: 10
+currency: SGD
+time_zone: Asia/Singapore
+reviewed_at: 2026-12-16
+reviewer: Travelmet (first draft; to be checked by the developer)
+audit:
+  status: pending
+  report: docs/coverage/singapore.md
+
+stay:
+  # Tiers mapped to star classes: budget = 3-star, mid_range = 4-star,
+  # premium = 5-star. 3-star figures are published in USD and converted at the
+  # ECB reference rate 1 USD = 1.3027 SGD (16 Dec 2026): weekend average 88,
+  # average 102, Booking average 124 USD.
+  refs: [kayak-3star, booking-3star, ecb-usd-sgd, wego-4star]
+  note: 4- and 5-star come from one SGD sample (7 Sep 2026); there is no high end yet.
+  budget: {per_room_night: {low: 114.64, typical: 132.88, high: 161.53}}
+  mid_range: {per_room_night: {low: 144, typical: 292, high: 292}}
+  premium: {per_room_night: 603}
+
+meals:
+  # Per person, per meal. budget = "meal at an inexpensive restaurant";
+  # mid_range = half of "meal for two at a mid-range restaurant (three courses)".
+  refs: [numbeo]
+  budget:
+    breakfast: {unavailable: no_public_source}
+    lunch: {low: 8, typical: 15, high: 30}
+    dinner: {low: 8, typical: 15, high: 30}
+  mid_range:
+    breakfast: {unavailable: no_public_source}
+    lunch: {low: 25, typical: 47.50, high: 100}
+    dinner: {low: 25, typical: 47.50, high: 100}
+  premium:
+    breakfast: {unavailable: no_public_source}
+    lunch: {unavailable: no_public_source}
+    dinner: {unavailable: no_public_source}
+
+transport:
+  taxi:
+    # Flag-down covers the first 1 km: LTA's allowed range 4.40-5.20, ComfortDelGro 4.60.
+    # Then 0.26 (LTA) to 0.27 (CDG; +0.01 until Feb 2027) per 400 m = 0.65-0.70 per km.
+    refs: [lta-taxi-fares, cdg-taxi-fares]
+    base: {low: 4.40, typical: 4.60, high: 5.20}
+    base_km: 1
+    per_km: {low: 0.65, typical: 0.675, high: 0.70}
+  transit:
+    # Adult card fares per ride 0.78-2.57; Numbeo's one-way ticket 2.00.
+    refs: [simplygo-fares, numbeo, tourist-pass]
+    per_ride: {low: 0.78, typical: 2.00, high: 2.57}
+    day_pass: 17
+
+fees:
+  # domestic = Singapore residents; foreign = non-residents / tourists.
+  # Singapore Zoo (S$49) is about 13 km from the centre, outside the 10 km area.
+  - name: Flower Dome and Cloud Forest
+    osm_ids: [osm:way/171142595, osm:way/171142597]
+    refs: [gardens-by-the-bay]
+    note: >-
+      Non-residents can only buy both domes together; one ticket covers both.
+      OSM tags the domes only as buildings (Dec 2026), so the planner cannot
+      offer them until they are tagged tourism=attraction.
+    domestic: 34
+    foreign: 46
+  - name: OCBC Skyway
+    osm_ids: [osm:way/687915906]
+    refs: [gardens-by-the-bay]
+    domestic: 10
+    foreign: 14
+  - name: Singapore Botanic Gardens
+    osm_ids: [osm:way/47257476]
+    refs: [nparks-sbg]
+    note: Free entry to the gardens; the National Orchid Garden inside is ticketed.
+    domestic: 0
+    foreign: 0
+
+refs:
+  - id: kayak-3star
+    url: https://www.kayak.com/Singapore-Hotels_3-stars.Hts.20828.hotel.ksp
+    accessed: 2026-12-16
+    supports: 3-star average 102 USD a night (weekend average 88 USD).
+  - id: booking-3star
+    url: https://www.booking.com/threestars/city/sg/singapore.html
+    accessed: 2026-12-16
+    supports: 3-star average 124 USD a night.
+  - id: ecb-usd-sgd
+    url: https://api.frankfurter.dev/v1/latest?base=USD&symbols=SGD
+    accessed: 2026-12-16
+    supports: ECB reference rate 1 USD = 1.3027 SGD on 16 Dec 2026, used to convert USD hotel prices.
+  - id: wego-4star
+    url: https://blog.wego.com/singapore-4-star-hotels/
+    accessed: 2026-12-16
+    supports: 4-star median SGD 292 and cheapest SGD 144; 5-star median SGD 603 (sampled 7 Sep 2026).
+  - id: numbeo
+    url: https://www.numbeo.com/cost-of-living/in/Singapore
+    accessed: 2026-12-16
+    supports: >-
+      Meal prices and one-way local ticket (crowd-sourced; page updated
+      14 Dec 2026, 2,065 entries).
+  - id: lta-taxi-fares
+    url: https://www.lta.gov.sg/content/ltagov/en/getting_around/point_to_point_transport_and_cross_border_services/taxi_fares_payment_methods.html
+    accessed: 2026-12-16
+    supports: Standard flag-down 4.40-5.20; 26 cents per 400 m (1-10 km), per 350 m beyond.
+  - id: cdg-taxi-fares
+    url: https://www.cdgtaxi.com.sg/fares/
+    accessed: 2026-12-16
+    supports: Flag-down 4.60 (first 1 km), 0.27 per 400 m to 10 km; +0.01 from 24 Mar 2026 to 28 Feb 2027.
+  - id: simplygo-fares
+    url: https://www.simplygo.com.sg/travel-fares/adult-fares/
+    accessed: 2026-12-16
+    supports: Adult card fares per journey from 0.78 to 2.57 (updated 27 Dec 2025).
+  - id: tourist-pass
+    url: https://www.thesingaporetouristpass.com.sg/type-of-passes/
+    accessed: 2026-12-16
+    supports: Singapore Tourist Pass, 1-day 17.
+  - id: gardens-by-the-bay
+    url: https://www.gardensbythebay.com.sg/en/frequently-asked-questions/general.html
+    accessed: 2026-12-16
+    supports: >-
+      Flower Dome & Cloud Forest adult 46 non-resident / 34 resident; OCBC Skyway
+      adult 14 non-resident / 10 resident.
+  - id: nparks-sbg
+    url: https://www.nparks.gov.sg/sbg
+    accessed: 2026-12-16
+    supports: Singapore Botanic Gardens admission free.

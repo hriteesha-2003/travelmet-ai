@@ -61,6 +61,9 @@ jobs:
       - name: OpenAPI spec is up to date (T-008)
         run: python scripts/export_openapi.py --check
 
+      - name: Destination datasets valid, every value cited (T-116)
+        run: python scripts/seed_destinations.py --check
+
   web:
     name: web (eslint, tsc, vitest)
     runs-on: ubuntu-latest

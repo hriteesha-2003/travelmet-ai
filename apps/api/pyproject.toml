@@ -19,6 +19,7 @@ dependencies = [
     "httpx>=0.29,<1",  # HTTP client for every integration adapter (§9)
     "timezonefinder>=9.2,<10",  # offline time zone from coordinates (DATA-01); data is ODbL
     "tzdata>=2025.2",  # IANA time-zone database for zoneinfo; Windows has none (TRIP-02 dates)
+    "pyyaml>=6,<7",  # curated destination datasets, data/destinations/*.yaml (§8.4, T-116)
 ]
 
 [project.optional-dependencies]

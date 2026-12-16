@@ -1,0 +1,111 @@
+# Curated dataset: Jaipur (§8.4, DATA-07). All prices in INR.
+# Values are estimates from the public references below, never live prices.
+
+slug: jaipur
+name: Jaipur
+country: India
+country_code: IN
+centre: {lat: 26.9124, lon: 75.7873}
+radius_km: 10
+currency: INR
+time_zone: Asia/Kolkata
+reviewed_at: 2026-12-16
+reviewer: Travelmet (first draft; to be checked by the developer)
+audit:
+  status: pending
+  report: docs/coverage/jaipur.md
+
+stay:
+  # Tiers mapped to star classes: budget = 3-star, mid_range = 4-star,
+  # premium = 5-star. Average nightly price per room from one aggregator.
+  refs: [cleartrip-hotels]
+  note: Single source, so low = typical = high until a second source is added.
+  budget: {per_room_night: 2631}
+  mid_range: {per_room_night: 4598}
+  premium: {per_room_night: 6932}
+
+meals:
+  # Per person, per meal. budget = "meal at an inexpensive restaurant";
+  # mid_range = half of "meal for two at a mid-range restaurant (three courses)".
+  refs: [numbeo]
+  budget:
+    breakfast: {unavailable: no_public_source}
+    lunch: {low: 150, typical: 350, high: 700}
+    dinner: {low: 150, typical: 350, high: 700}
+  mid_range:
+    breakfast: {unavailable: no_public_source}
+    lunch: {low: 350, typical: 600, high: 1100}
+    dinner: {low: 350, typical: 600, high: 1100}
+  premium:
+    breakfast: {unavailable: no_public_source}
+    lunch: {unavailable: no_public_source}
+    dinner: {unavailable: no_public_source}
+
+transport:
+  taxi:
+    # Numbeo's "taxi start" and "taxi 1 km" (standard tariff); no official
+    # Jaipur meter fare was found, so base_km is 0 (per-km from the start).
+    refs: [numbeo]
+    base: {low: 50, typical: 150, high: 200}
+    base_km: 0
+    per_km: {low: 30, typical: 50, high: 100}
+  transit:
+    # Jaipur Metro token fares (6-18) and Numbeo's one-way local ticket (20-40).
+    refs: [jaipur-metro-fares, numbeo]
+    per_ride: {low: 6, typical: 20, high: 40}
+
+fees:
+  # State-run monuments: rates in force from 1 January 2026 (Rajasthan Gazette,
+  # as reported). domestic = Indian visitors.
+  - name: Amber Fort
+    osm_ids: [osm:relation/2591473]
+    refs: [rajasthan-2026-rates]
+    domestic: 200
+    foreign: 1000
+  - name: Hawa Mahal
+    osm_ids: [osm:node/542886858]
+    refs: [rajasthan-2026-rates]
+    domestic: 100
+    foreign: 600
+  - name: Jantar Mantar
+    osm_ids: [osm:way/102879535]
+    refs: [rajasthan-2026-rates]
+    domestic: 100
+    foreign: 600
+  - name: Albert Hall Museum
+    osm_ids: [osm:way/229590208, osm:node/1496872519]
+    refs: [rajasthan-2026-rates]
+    domestic: 100
+    foreign: 600
+  - name: City Palace
+    osm_ids: [osm:way/455720627]
+    refs: [city-palace]
+    note: The museum's page shows one adult price; the foreign rate was not readable.
+    domestic: 400
+    foreign: {unavailable: no_public_source}
+
+refs:
+  - id: cleartrip-hotels
+    url: https://www.cleartrip.com/hotels/india/jaipur
+    accessed: 2026-12-16
+    supports: Average nightly price by star class (3-star 2,631; 4-star 4,598; 5-star 6,932).
+  - id: numbeo
+    url: https://www.numbeo.com/cost-of-living/in/Jaipur
+    accessed: 2026-12-16
+    supports: >-
+      Meal prices, taxi start and per-km tariff and one-way local ticket
+      (crowd-sourced; page updated 14 Dec 2026, 710 entries).
+  - id: jaipur-metro-fares
+    url: https://metroeasy.com/india/jaipur-metro/
+    accessed: 2026-12-16
+    supports: Jaipur Metro token fares from 6 to 18 per ride.
+  - id: rajasthan-2026-rates
+    url: https://www.pinkcitypost.com/visiting-jaipurs-heritage-sites-to-cost-more-from-jan-1-what-tourists-should-know/
+    accessed: 2026-12-16
+    supports: >-
+      Entry fees for state-run monuments from 1 Jan 2026: Amber Fort 200 / 1,000;
+      Hawa Mahal, Jantar Mantar, Albert Hall 100 / 600 (Indian / foreign).
+  - id: city-palace
+    url: https://citypalace.org/visit
+    accessed: 2026-12-16
+    supports: City Palace Museum adult ticket 400 (Indian national / resident).

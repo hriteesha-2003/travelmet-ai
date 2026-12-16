@@ -1,0 +1,121 @@
+# Curated dataset: Kolkata (§8.4, DATA-07). All prices in INR.
+# Values are estimates from the public references below, never live prices.
+
+slug: kolkata
+name: Kolkata
+country: India
+country_code: IN
+centre: {lat: 22.5726, lon: 88.3639}
+radius_km: 10
+currency: INR
+time_zone: Asia/Kolkata
+reviewed_at: 2026-12-16
+reviewer: Travelmet (first draft; to be checked by the developer)
+audit:
+  status: pending
+  report: docs/coverage/kolkata.md
+
+stay:
+  # Tiers mapped to star classes: budget = 3-star, mid_range = 4-star,
+  # premium = 5-star. Average nightly price per room from three aggregators:
+  # low = lowest average, high = highest, typical = median of the averages.
+  refs: [cleartrip-hotels, hotelscombined-hotels, skyscanner-hotels]
+  budget: {per_room_night: {low: 2237, typical: 2750.50, high: 3264}}
+  mid_range: {per_room_night: {low: 2534, typical: 4824, high: 5273}}
+  premium: {per_room_night: {low: 6025, typical: 7696, high: 13820}}
+
+meals:
+  # Per person, per meal. budget = "meal at an inexpensive restaurant";
+  # mid_range = half of "meal for two at a mid-range restaurant (three courses)".
+  refs: [numbeo]
+  budget:
+    breakfast: {unavailable: no_public_source}
+    lunch: {low: 100, typical: 200, high: 500}
+    dinner: {low: 100, typical: 200, high: 500}
+  mid_range:
+    breakfast: {unavailable: no_public_source}
+    lunch: {low: 500, typical: 650, high: 1000}
+    dinner: {low: 500, typical: 650, high: 1000}
+  premium:
+    breakfast: {unavailable: no_public_source}
+    lunch: {unavailable: no_public_source}
+    dinner: {unavailable: no_public_source}
+
+transport:
+  taxi:
+    # Official meter fare (2018): 30 for the first 2 km, then 3 per 200 m (15/km).
+    # Numbeo's current crowd figures (start 50, 30/km) give the typical and high end.
+    refs: [wb-taxi-fares-2018, numbeo]
+    base: {low: 30, typical: 50, high: 100}
+    base_km: 2
+    per_km: {low: 15, typical: 30, high: 50}
+  transit:
+    # Metro fares by distance, 5 to 25 a ride; Numbeo's one-way ticket is 20.
+    refs: [kolkata-metro-fares, numbeo]
+    per_ride: {low: 5, typical: 20, high: 25}
+
+fees:
+  - name: Victoria Memorial (museum)
+    osm_ids: [osm:way/36165294, osm:node/6375289885]
+    refs: [victoria-memorial]
+    note: SAARC nationals pay 100. The museum ticket does not include the gardens.
+    domestic: 50
+    foreign: 500
+  - name: Victoria Memorial gardens
+    osm_ids: [osm:way/728977814, osm:way/1413528495, osm:way/1413528496]
+    refs: [victoria-memorial]
+    domestic: 30
+    foreign: 30
+  - name: Indian Museum
+    osm_ids: [osm:relation/2900062]
+    refs: [indian-museum]
+    note: Visitors under 18 pay 20.
+    domestic: 75
+    foreign: 500
+  - name: Birla Industrial & Technological Museum
+    osm_ids: [osm:way/137958777]
+    refs: [bitm]
+    domestic: 55
+    foreign: 55
+
+refs:
+  - id: cleartrip-hotels
+    url: https://www.cleartrip.com/hotels/india/kolkata/
+    accessed: 2026-12-16
+    supports: Average nightly price by star class (3-star 3,264; 4-star 5,273; 5-star 7,696).
+  - id: hotelscombined-hotels
+    url: https://www.hotelscombined.in/Place/Kolkata-5-Star-Hotels.5sr.44834.ksp
+    accessed: 2026-12-16
+    supports: Average nightly price by star class (3-star 2,237; 4-star 4,824; 5-star 13,820).
+  - id: skyscanner-hotels
+    url: https://www.skyscanner.co.in/hotels/india/kolkata-hotels/ci-27539726
+    accessed: 2026-12-16
+    supports: Average nightly price (4-star 2,534; 5-star 6,025).
+  - id: numbeo
+    url: https://www.numbeo.com/cost-of-living/in/Kolkata
+    accessed: 2026-12-16
+    supports: >-
+      Meal prices, taxi start and per-km tariff and one-way local ticket
+      (crowd-sourced; page updated 14 Dec 2026, 1,193 entries).
+  - id: wb-taxi-fares-2018
+    url: https://wbxpress.com/taxi-fares-2018/
+    accessed: 2026-12-16
+    supports: West Bengal meter taxi fares from 11 June 2018, 30 for the first 2 km.
+  - id: kolkata-metro-fares
+    url: https://www.aurumproptech.in/pulse/blog/kolkata-metro-blue-line-route-stations-timings-fare-guide
+    accessed: 2026-12-16
+    supports: Blue Line fares by distance, 5 (up to 2 km) to 25 (20-32 km).
+  - id: victoria-memorial
+    url: https://victoriamemorial-cal.org/visit-us/
+    accessed: 2026-12-16
+    supports: >-
+      Museum 50 (Indian), 100 (SAARC), 500 (other countries); gardens 30 per
+      head per entry (site updated 15 Dec 2026).
+  - id: indian-museum
+    url: https://indianmuseumkolkata.org/visitors-information/
+    accessed: 2026-12-16
+    supports: Adults 75, under 18 20, foreign nationals 500.
+  - id: bitm
+    url: https://bitm.gov.in/hindi/plan-a-visit/
+    accessed: 2026-12-16
+    supports: General entry ticket 55 per person.

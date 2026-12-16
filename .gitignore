@@ -20,6 +20,8 @@ htmlcov/
 node_modules/
 dist/
 coverage/
+# coverage audit reports (T-116) are kept
+!docs/coverage/
 *.tsbuildinfo
 
 # Editors and OS

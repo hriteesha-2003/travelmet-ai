@@ -1,0 +1,50 @@
+# Shared defaults for every curated destination (§8.4 `durations`).
+# A destination file may override them with its own `durations` section.
+#
+# Visit durations are Travelmet's own estimates, not published figures. They are
+# labelled "Typical" in the app (source type `curated`, §8.2) and only ever
+# used to fit a day's plan; no price rests on them. Review them with the
+# destination datasets every 6 months.
+
+durations:
+  refs: [visit-durations-estimate]
+  default: 60
+  minutes:
+    # attractions (kinds from app/integrations/places.py)
+    museum: 120
+    gallery: 90
+    castle: 150
+    fort: 150
+    palace: 120
+    archaeological_site: 90
+    monument: 45
+    memorial: 30
+    ruins: 60
+    tomb: 45
+    city_gate: 20
+    viewpoint: 30
+    zoo: 180
+    aquarium: 120
+    theme_park: 240
+    park: 60
+    garden: 60
+    nature_reserve: 120
+    place_of_worship: 45
+    marketplace: 75
+    mall: 90
+    attraction: 60
+    # meals
+    restaurant: 75
+    cafe: 45
+    fast_food: 30
+    food_court: 45
+
+refs:
+  - id: visit-durations-estimate
+    kind: estimate
+    accessed: 2026-12-16
+    supports: >-
+      Travelmet's estimate of time on site by kind of place, excluding travel and
+      queues: large museums and forts 2-2.5 h, smaller sights 30-60 min, zoos and
+      theme parks half a day. To be checked against visitors' timings during the
+      first review.

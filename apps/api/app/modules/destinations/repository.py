@@ -1,9 +1,9 @@
 """The only code that reads the `destinations` collection (§11.1).
 
 Curated datasets are shared reference data, not user-owned, so there is no
-`user_id`. T-116 seeds them; until then the collection is empty and no place
-is Curated. This module needs only each dataset's identity (§8.4): slug,
-centre coordinates, search radius, country and its audited tier.
+`user_id`. `scripts/seed_destinations.py` loads them (T-116); a destination
+is Curated only once its audit passed. This module needs only each dataset's
+identity (§8.4): slug, centre coordinates, search radius, country and its tier.
 """
 
 from dataclasses import dataclass
