@@ -5,6 +5,22 @@ export type ClientOptions = {
 };
 
 /**
+ * Budget
+ */
+export type Budget = {
+    /**
+     * Amount Minor
+     *
+     * On-ground budget, in minor units (paise, cents)
+     */
+    amount_minor: number;
+    /**
+     * Currency
+     */
+    currency: string;
+};
+
+/**
  * Coverage
  */
 export type Coverage = {
@@ -18,6 +34,45 @@ export type Coverage = {
      * Tier
      */
     tier: 'curated' | 'map_only' | 'insufficient' | 'unchecked';
+};
+
+/**
+ * DestinationInput
+ *
+ * The place the user picked from search (T-108).
+ *
+ * The client sends what Photon said; the server works out the time zone and the
+ * coverage tier itself, so a client cannot claim a tier it doesn't have.
+ */
+export type DestinationInput = {
+    /**
+     * Country
+     */
+    country: string;
+    /**
+     * Country Code
+     */
+    country_code: string;
+    /**
+     * Lat
+     */
+    lat: number;
+    /**
+     * Lon
+     */
+    lon: number;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Osm Id
+     */
+    osm_id?: string | null;
+    /**
+     * Region
+     */
+    region?: string | null;
 };
 
 /**
@@ -223,6 +278,205 @@ export type TimeZone = {
      * Value
      */
     value: string | null;
+};
+
+/**
+ * Trip
+ */
+export type Trip = {
+    /**
+     * Approved Version Id
+     */
+    approved_version_id: string | null;
+    budget: Budget;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Current Version Id
+     */
+    current_version_id: string | null;
+    /**
+     * Days
+     */
+    days: number;
+    destination: TripDestination;
+    /**
+     * End Date
+     */
+    end_date: string;
+    /**
+     * Group
+     */
+    group: 'upcoming' | 'in_review' | 'past';
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Interests
+     */
+    interests: Array<'history' | 'culture' | 'art' | 'food' | 'nature' | 'shopping' | 'photography' | 'nightlife'>;
+    /**
+     * Notes
+     */
+    notes: string | null;
+    /**
+     * Origin
+     */
+    origin: string | null;
+    /**
+     * Out Of Date
+     */
+    out_of_date: boolean;
+    /**
+     * Pace
+     */
+    pace: 'relaxed' | 'balanced' | 'packed';
+    /**
+     * Start Date
+     */
+    start_date: string;
+    /**
+     * Status
+     */
+    status: 'draft' | 'planning' | 'in_review' | 'approved';
+    /**
+     * Stay Tier
+     */
+    stay_tier: 'budget' | 'mid_range' | 'premium';
+    /**
+     * Style
+     */
+    style: 'cultural' | 'foodie' | 'outdoors' | 'budget' | 'family';
+    /**
+     * Transport
+     */
+    transport: 'walking' | 'public_transit' | 'taxi' | 'mixed';
+    /**
+     * Travellers
+     */
+    travellers: number;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * TripCreate
+ */
+export type TripCreate = {
+    budget: Budget;
+    /**
+     * Days
+     */
+    days: number;
+    destination: DestinationInput;
+    /**
+     * Interests
+     */
+    interests: Array<'history' | 'culture' | 'art' | 'food' | 'nature' | 'shopping' | 'photography' | 'nightlife'>;
+    /**
+     * Notes
+     */
+    notes?: string | null;
+    /**
+     * Origin
+     *
+     * Display only
+     */
+    origin?: string | null;
+    /**
+     * Pace
+     */
+    pace: 'relaxed' | 'balanced' | 'packed';
+    /**
+     * Start Date
+     */
+    start_date: string;
+    /**
+     * Stay Tier
+     */
+    stay_tier: 'budget' | 'mid_range' | 'premium';
+    /**
+     * Style
+     */
+    style: 'cultural' | 'foodie' | 'outdoors' | 'budget' | 'family';
+    /**
+     * Transport
+     */
+    transport: 'walking' | 'public_transit' | 'taxi' | 'mixed';
+    /**
+     * Travellers
+     */
+    travellers: number;
+};
+
+/**
+ * TripDestination
+ *
+ * §11.1 trips.destination, as stored and returned.
+ */
+export type TripDestination = {
+    /**
+     * Country
+     */
+    country: string;
+    /**
+     * Country Code
+     */
+    country_code: string;
+    /**
+     * Lat
+     */
+    lat: number;
+    /**
+     * Lon
+     */
+    lon: number;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Osm Id
+     */
+    osm_id: string | null;
+    /**
+     * Region
+     */
+    region: string | null;
+    /**
+     * Slug
+     *
+     * Curated dataset slug, when the tier is curated
+     */
+    slug: string | null;
+    source: SourceRef;
+    /**
+     * Tier
+     */
+    tier: 'curated' | 'map_only' | 'insufficient' | 'unchecked';
+    /**
+     * Tz
+     */
+    tz: string;
+};
+
+/**
+ * TripPage
+ */
+export type TripPage = {
+    /**
+     * Items
+     */
+    items: Array<Trip>;
+    /**
+     * Next Cursor
+     */
+    next_cursor: string | null;
 };
 
 /**
@@ -478,3 +732,96 @@ export type HealthApiV1HealthGetResponses = {
 };
 
 export type HealthApiV1HealthGetResponse = HealthApiV1HealthGetResponses[keyof HealthApiV1HealthGetResponses];
+
+export type ListTripsApiV1TripsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Group
+         */
+        group?: 'upcoming' | 'in_review' | 'past';
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/trips';
+};
+
+export type ListTripsApiV1TripsGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListTripsApiV1TripsGetError = ListTripsApiV1TripsGetErrors[keyof ListTripsApiV1TripsGetErrors];
+
+export type ListTripsApiV1TripsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: TripPage;
+};
+
+export type ListTripsApiV1TripsGetResponse = ListTripsApiV1TripsGetResponses[keyof ListTripsApiV1TripsGetResponses];
+
+export type CreateTripApiV1TripsPostData = {
+    body: TripCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/trips';
+};
+
+export type CreateTripApiV1TripsPostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type CreateTripApiV1TripsPostError = CreateTripApiV1TripsPostErrors[keyof CreateTripApiV1TripsPostErrors];
+
+export type CreateTripApiV1TripsPostResponses = {
+    /**
+     * Successful Response
+     */
+    201: Trip;
+};
+
+export type CreateTripApiV1TripsPostResponse = CreateTripApiV1TripsPostResponses[keyof CreateTripApiV1TripsPostResponses];
+
+export type GetTripApiV1TripsTripIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+    };
+    query?: never;
+    url: '/api/v1/trips/{trip_id}';
+};
+
+export type GetTripApiV1TripsTripIdGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetTripApiV1TripsTripIdGetError = GetTripApiV1TripsTripIdGetErrors[keyof GetTripApiV1TripsTripIdGetErrors];
+
+export type GetTripApiV1TripsTripIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: Trip;
+};
+
+export type GetTripApiV1TripsTripIdGetResponse = GetTripApiV1TripsTripIdGetResponses[keyof GetTripApiV1TripsTripIdGetResponses];

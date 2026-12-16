@@ -22,6 +22,8 @@ from app.modules.auth import router as auth
 from app.modules.auth import sessions_repository
 from app.modules.destinations import repository as destinations_repository
 from app.modules.destinations import router as destinations
+from app.modules.trips import repository as trips_repository
+from app.modules.trips import router as trips
 
 # Every collection's indexes, created at startup. Add each new module's here.
 INDEXES: dict[str, list[IndexModel]] = {
@@ -29,6 +31,7 @@ INDEXES: dict[str, list[IndexModel]] = {
     sessions_repository.COLLECTION: sessions_repository.INDEXES,
     cache.COLLECTION: cache.INDEXES,
     destinations_repository.COLLECTION: destinations_repository.INDEXES,
+    trips_repository.COLLECTION: trips_repository.INDEXES,
 }
 
 # All API routes live under /api/v1 (§16.1 scopes the refresh cookie to
@@ -73,6 +76,7 @@ def create_app(
     api.include_router(health.router)
     api.include_router(auth.router)
     api.include_router(destinations.router)
+    api.include_router(trips.router)
     app.include_router(api)
     # Plain /health as well, for container health checks and quick curl checks.
     app.include_router(health.router, include_in_schema=False)

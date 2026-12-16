@@ -8,8 +8,9 @@ process, in a worker thread, the first time a lookup is needed.
 import asyncio
 import threading
 from functools import lru_cache
-from typing import Protocol
+from typing import Annotated, Protocol
 
+from fastapi import Depends
 from timezonefinder import TimezoneFinder
 
 DATA_NAME = "timezone-boundary-builder via timezonefinder"
@@ -43,3 +44,13 @@ class OfflineTimeZones:
 
     async def at(self, *, lat: float, lon: float) -> str | None:
         return await asyncio.to_thread(_lookup, lat, lon)
+
+
+# --- FastAPI dependency (trip creation, T-109) --------------------------------------------
+
+
+def get_time_zones() -> TimeZoneLookup:
+    return OfflineTimeZones()
+
+
+TimeZonesDep = Annotated[TimeZoneLookup, Depends(get_time_zones)]

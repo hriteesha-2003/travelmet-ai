@@ -23,22 +23,29 @@ def distance_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2 * EARTH_RADIUS_KM * math.asin(math.sqrt(a))
 
 
-def coverage_for(place: Place, areas: list[CuratedArea]) -> Coverage:
-    """Curated when the place lies inside a curated destination's search radius.
+def coverage_at(
+    lat: float, lon: float, country_code: str | None, areas: list[CuratedArea]
+) -> Coverage:
+    """Curated when the point lies inside a curated destination's search radius.
 
     Everything else is "unchecked" until T-134 counts OSM places for the
-    Map-only / Insufficient split. A tier is never guessed.
+    Map-only / Insufficient split. A tier is never guessed. Used by search
+    (T-108) and again at trip creation (T-109), so a client can't claim a tier.
     """
     best: tuple[float, CuratedArea] | None = None
     for area in areas:
-        if area.country_code and place.country_code and area.country_code != place.country_code:
+        if area.country_code and country_code and area.country_code != country_code:
             continue
-        d = distance_km(place.lat, place.lon, area.lat, area.lon)
+        d = distance_km(lat, lon, area.lat, area.lon)
         if d <= area.radius_km and (best is None or d < best[0]):
             best = (d, area)
     if best is None:
         return Coverage(tier="unchecked")
     return Coverage(tier="curated", curated_slug=best[1].slug)
+
+
+def coverage_for(place: Place, areas: list[CuratedArea]) -> Coverage:
+    return coverage_at(place.lat, place.lon, place.country_code, areas)
 
 
 def merge_lookalikes(places: list[Place]) -> list[Place]:

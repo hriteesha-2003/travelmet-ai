@@ -1,6 +1,29 @@
 {
   "components": {
     "schemas": {
+      "Budget": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_minor": {
+            "description": "On-ground budget, in minor units (paise, cents)",
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000000000.0,
+            "title": "Amount Minor",
+            "type": "integer"
+          },
+          "currency": {
+            "pattern": "^[A-Za-z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount_minor",
+          "currency"
+        ],
+        "title": "Budget",
+        "type": "object"
+      },
       "Coverage": {
         "properties": {
           "curated_slug": {
@@ -30,6 +53,73 @@
           "tier"
         ],
         "title": "Coverage",
+        "type": "object"
+      },
+      "DestinationInput": {
+        "description": "The place the user picked from search (T-108).\n\nThe client sends what Photon said; the server works out the time zone and the\ncoverage tier itself, so a client cannot claim a tier it doesn't have.",
+        "properties": {
+          "country": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Country",
+            "type": "string"
+          },
+          "country_code": {
+            "pattern": "^[A-Za-z]{2}$",
+            "title": "Country Code",
+            "type": "string"
+          },
+          "lat": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lon",
+            "type": "number"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "osm_id": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Osm Id"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          }
+        },
+        "required": [
+          "name",
+          "country",
+          "country_code",
+          "lat",
+          "lon"
+        ],
+        "title": "DestinationInput",
         "type": "object"
       },
       "DestinationSearchResponse": {
@@ -452,6 +542,440 @@
         "title": "TimeZone",
         "type": "object"
       },
+      "Trip": {
+        "properties": {
+          "approved_version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved Version Id"
+          },
+          "budget": {
+            "$ref": "#/components/schemas/Budget"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current_version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Version Id"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/TripDestination"
+          },
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "group": {
+            "enum": [
+              "upcoming",
+              "in_review",
+              "past"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "interests": {
+            "items": {
+              "enum": [
+                "history",
+                "culture",
+                "art",
+                "food",
+                "nature",
+                "shopping",
+                "photography",
+                "nightlife"
+              ],
+              "type": "string"
+            },
+            "title": "Interests",
+            "type": "array"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin"
+          },
+          "out_of_date": {
+            "title": "Out Of Date",
+            "type": "boolean"
+          },
+          "pace": {
+            "enum": [
+              "relaxed",
+              "balanced",
+              "packed"
+            ],
+            "title": "Pace",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "planning",
+              "in_review",
+              "approved"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "stay_tier": {
+            "enum": [
+              "budget",
+              "mid_range",
+              "premium"
+            ],
+            "title": "Stay Tier",
+            "type": "string"
+          },
+          "style": {
+            "enum": [
+              "cultural",
+              "foodie",
+              "outdoors",
+              "budget",
+              "family"
+            ],
+            "title": "Style",
+            "type": "string"
+          },
+          "transport": {
+            "enum": [
+              "walking",
+              "public_transit",
+              "taxi",
+              "mixed"
+            ],
+            "title": "Transport",
+            "type": "string"
+          },
+          "travellers": {
+            "title": "Travellers",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "destination",
+          "origin",
+          "start_date",
+          "end_date",
+          "days",
+          "travellers",
+          "budget",
+          "style",
+          "interests",
+          "pace",
+          "stay_tier",
+          "transport",
+          "notes",
+          "status",
+          "group",
+          "current_version_id",
+          "approved_version_id",
+          "out_of_date",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "Trip",
+        "type": "object"
+      },
+      "TripCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "budget": {
+            "$ref": "#/components/schemas/Budget"
+          },
+          "days": {
+            "maximum": 7.0,
+            "minimum": 1.0,
+            "title": "Days",
+            "type": "integer"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/DestinationInput"
+          },
+          "interests": {
+            "items": {
+              "enum": [
+                "history",
+                "culture",
+                "art",
+                "food",
+                "nature",
+                "shopping",
+                "photography",
+                "nightlife"
+              ],
+              "type": "string"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Interests",
+            "type": "array"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Display only",
+            "title": "Origin"
+          },
+          "pace": {
+            "enum": [
+              "relaxed",
+              "balanced",
+              "packed"
+            ],
+            "title": "Pace",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "stay_tier": {
+            "enum": [
+              "budget",
+              "mid_range",
+              "premium"
+            ],
+            "title": "Stay Tier",
+            "type": "string"
+          },
+          "style": {
+            "enum": [
+              "cultural",
+              "foodie",
+              "outdoors",
+              "budget",
+              "family"
+            ],
+            "title": "Style",
+            "type": "string"
+          },
+          "transport": {
+            "enum": [
+              "walking",
+              "public_transit",
+              "taxi",
+              "mixed"
+            ],
+            "title": "Transport",
+            "type": "string"
+          },
+          "travellers": {
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Travellers",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "destination",
+          "start_date",
+          "days",
+          "travellers",
+          "budget",
+          "style",
+          "interests",
+          "pace",
+          "stay_tier",
+          "transport"
+        ],
+        "title": "TripCreate",
+        "type": "object"
+      },
+      "TripDestination": {
+        "description": "§11.1 trips.destination, as stored and returned.",
+        "properties": {
+          "country": {
+            "title": "Country",
+            "type": "string"
+          },
+          "country_code": {
+            "title": "Country Code",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "osm_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Osm Id"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Curated dataset slug, when the tier is curated",
+            "title": "Slug"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          },
+          "tier": {
+            "enum": [
+              "curated",
+              "map_only",
+              "insufficient",
+              "unchecked"
+            ],
+            "title": "Tier",
+            "type": "string"
+          },
+          "tz": {
+            "title": "Tz",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "region",
+          "country",
+          "country_code",
+          "lat",
+          "lon",
+          "osm_id",
+          "tz",
+          "tier",
+          "source"
+        ],
+        "title": "TripDestination",
+        "type": "object"
+      },
+      "TripPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Trip"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "TripPage",
+        "type": "object"
+      },
       "UserPublic": {
         "description": "A user as the API returns it. Never includes the password hash.",
         "properties": {
@@ -834,6 +1358,181 @@
         "summary": "Health",
         "tags": [
           "platform"
+        ]
+      }
+    },
+    "/api/v1/trips": {
+      "get": {
+        "description": "The user's trips in one group (TRIP-04): `upcoming`, `in_review` or `past`.\n\nCursor-paginated: pass `next_cursor` back as `cursor` for the next page.",
+        "operationId": "list_trips_api_v1_trips_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "group",
+            "required": false,
+            "schema": {
+              "default": "upcoming",
+              "enum": [
+                "upcoming",
+                "in_review",
+                "past"
+              ],
+              "title": "Group",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Trips",
+        "tags": [
+          "trips"
+        ]
+      },
+      "post": {
+        "description": "Create a draft trip (TRIP-01, TRIP-02, TRIP-03).\n\nThe server works out the destination's time zone and coverage tier itself.\n422 `validation_error` lists each invalid field in `details.fields`.",
+        "operationId": "create_trip_api_v1_trips_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TripCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trip"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Trip",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/v1/trips/{trip_id}": {
+      "get": {
+        "description": "One trip. 404 `trip_not_found` if it doesn't exist or isn't yours.",
+        "operationId": "get_trip_api_v1_trips__trip_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trip"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Trip",
+        "tags": [
+          "trips"
         ]
       }
     }
