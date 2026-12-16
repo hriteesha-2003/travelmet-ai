@@ -22,7 +22,10 @@ function datesText(form: TripForm): string {
   if (!from) return NOT_SET;
   const days = tripDays(form.dates) ?? 1;
   const to = form.dates?.to ?? from;
-  const range = days === 1 ? format(from, "d MMM yyyy") : `${format(from, "d MMM")} – ${format(to, "d MMM yyyy")}`;
+  const range =
+    days === 1
+      ? format(from, "d MMM yyyy")
+      : `${format(from, "d MMM")} – ${format(to, "d MMM yyyy")}`;
   return `${range} · ${days} ${days === 1 ? "day" : "days"}`;
 }
 
@@ -30,13 +33,27 @@ function datesText(form: TripForm): string {
  * S5's live summary: repeats every input and the coverage tier before submit (TRIP-08).
  * Used in the sticky side card (desktop) and the bottom sheet (mobile).
  */
-export function TripSummary({ form }: { form: TripForm }) {
+export function TripSummary({
+  form,
+  checkingCoverage = false,
+}: {
+  form: TripForm;
+  checkingCoverage?: boolean;
+}) {
   const rows: [string, string][] = [
     ["Dates", datesText(form)],
-    ["Travellers", `${form.travellers} ${form.travellers === 1 ? "traveller" : "travellers"}`],
+    [
+      "Travellers",
+      `${form.travellers} ${form.travellers === 1 ? "traveller" : "travellers"}`,
+    ],
     ["Budget", formatMoney(form.budget, form.currency) ?? NOT_SET],
     ["Style", form.style ? STYLE_LABEL[form.style] : NOT_SET],
-    ["Interests", form.interests.length ? form.interests.map((i) => INTEREST_LABEL[i]).join(", ") : NOT_SET],
+    [
+      "Interests",
+      form.interests.length
+        ? form.interests.map((i) => INTEREST_LABEL[i]).join(", ")
+        : NOT_SET,
+    ],
     ["Pace", PACE_LABEL[form.pace].title],
     ["Stay", STAY_LABEL[form.stayTier].title],
     ["Getting around", TRANSPORT_LABEL[form.transport]],
@@ -51,7 +68,10 @@ export function TripSummary({ form }: { form: TripForm }) {
         <p className="font-display text-h3 text-ink-900">
           {form.destination ? placeLabel(form.destination) : NOT_SET}
         </p>
-        {tier && (
+        {checkingCoverage && (
+          <p className="mt-2 text-small text-ink-600">Checking map coverage…</p>
+        )}
+        {tier && !checkingCoverage && (
           <div className="mt-2 flex flex-col gap-1 text-small text-ink-600">
             <CoverageBadge tier={tier} />
             <span>{COVERAGE[tier].meaning}</span>
@@ -62,7 +82,13 @@ export function TripSummary({ form }: { form: TripForm }) {
         {rows.map(([term, detail]) => (
           <div key={term} className="contents">
             <dt className="text-ink-600">{term}</dt>
-            <dd className={detail === NOT_SET ? "text-ink-600" : "tabular text-ink-900"}>{detail}</dd>
+            <dd
+              className={
+                detail === NOT_SET ? "text-ink-600" : "tabular text-ink-900"
+              }
+            >
+              {detail}
+            </dd>
           </div>
         ))}
       </dl>

@@ -5,10 +5,11 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from app.integrations.geocoding import MAX_QUERY_LENGTH, MAX_RESULTS, GeocoderDep
+from app.integrations.places import PlacesDep
 from app.modules.auth.dependencies import CurrentUserDep
-from app.modules.destinations import service
+from app.modules.destinations import coverage, service
 from app.modules.destinations.repository import DestinationRepoDep
-from app.modules.destinations.schemas import DestinationSearchResponse
+from app.modules.destinations.schemas import Coverage, DestinationSearchResponse
 
 router = APIRouter(prefix="/destinations", tags=["destinations"])
 
@@ -27,3 +28,23 @@ async def search_destinations(
     503 `geocoding_unavailable` when Photon fails and nothing is cached.
     """
     return await service.search(geocoder, repo, q, limit)
+
+
+@router.get("/coverage")
+async def destination_coverage(
+    _user: CurrentUserDep,
+    places: PlacesDep,
+    repo: DestinationRepoDep,
+    lat: Annotated[float, Query(ge=-90, le=90)],
+    lon: Annotated[float, Query(ge=-180, le=180)],
+    country_code: Annotated[str | None, Query(min_length=2, max_length=2)] = None,
+) -> Coverage:
+    """The coverage tier of a chosen place, with the OSM counts behind it (TRIP-08, §8.7).
+
+    Called once when the user picks a destination. It may query Overpass (cached 7
+    days, and reused when the plan is generated). If Overpass can't answer, the tier
+    is `unchecked`; the trip can still be saved and generation checks again.
+    """
+    areas = await repo.curated_areas()
+    code = country_code.upper() if country_code else None
+    return await coverage.assess(lat, lon, code, areas, places, fetch=True)

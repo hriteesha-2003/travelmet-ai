@@ -57,6 +57,15 @@ class DestinationRepository:
             )
         return areas
 
+    async def curated_names(self) -> list[tuple[str, str, str | None]]:
+        """(slug, display name, country) of each curated destination, by name."""
+        names: list[tuple[str, str, str | None]] = []
+        cursor = self._col.find({"tier": "curated"}, {"slug": 1, "name": 1, "country": 1})
+        async for doc in cursor:
+            if isinstance(doc.get("name"), str):
+                names.append((doc["slug"], doc["name"], doc.get("country")))
+        return sorted(names, key=lambda n: n[1].casefold())
+
 
 def get_destination_repo(db: DbDep) -> DestinationRepository:
     return DestinationRepository(db)

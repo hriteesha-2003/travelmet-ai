@@ -150,7 +150,7 @@ describe("DestinationCombobox (T-108)", () => {
     fireEvent.keyDown(input, { key: "Enter" });
 
     expect(picked).toHaveBeenLastCalledWith(JAIPA);
-    expect(screen.getByText(/Map coverage is checked when you create the trip/)).toBeInTheDocument();
+    expect(screen.getByText(/Map coverage couldn't be checked yet/)).toBeInTheDocument();
   });
 
   it("typing again clears the choice", async () => {

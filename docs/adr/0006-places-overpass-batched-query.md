@@ -29,7 +29,7 @@ a cache, and duplicates merged. A-02 assumed public Overpass tolerates this.
 
 - `app/integrations/places.py`: `OverpassPlaces.around(lat, lon, radius_m)` sends one
   POST with three output sets (`.attraction`, `.food`, `.stay`), `[timeout:25]`, a square
-  bounding box reaching `radius_m` (default 8 km, clamped to 0.5–25 km) from the centre,
+  bounding box reaching `radius_m` (default 10 km per §8.4, clamped to 0.5–25 km) from the centre,
   and a safety cap per set (2000 / 2000 / 1000).
 - **What counts as what.** Stays: tourism=hotel, guest_house, hostel, motel, apartment.
   Food: amenity=restaurant, cafe, fast_food, food_court. Attractions: tourism sights

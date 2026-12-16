@@ -16,7 +16,10 @@ import {
 } from "@/design-system/primitives/drawer";
 import { Input } from "@/design-system/primitives/input";
 import { Label } from "@/design-system/primitives/label";
-import { RadioCard, RadioCardGroup } from "@/design-system/primitives/radio-card";
+import {
+  RadioCard,
+  RadioCardGroup,
+} from "@/design-system/primitives/radio-card";
 import {
   Select,
   SelectContent,
@@ -30,6 +33,7 @@ import { toast } from "@/design-system/primitives/toast";
 import { ToggleChip } from "@/design-system/primitives/chip";
 import { DestinationCombobox } from "@/features/destinations/DestinationCombobox";
 import { placeLabel } from "@/features/destinations/place-label";
+import { useCoverageCheck } from "@/features/destinations/useCoverageCheck";
 import { apiFetch } from "@/lib/api/client";
 import type { Trip, TripCreate } from "@/lib/api/generated";
 
@@ -73,10 +77,21 @@ function localDate(iso: string): Date {
   return new Date(y, m - 1, d);
 }
 
-function Section({ title, step, children }: { title: string; step: number; children: ReactNode }) {
+function Section({
+  title,
+  step,
+  children,
+}: {
+  title: string;
+  step: number;
+  children: ReactNode;
+}) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-6 rounded-card border border-line bg-surface p-5 sm:p-6">
+    <section
+      aria-labelledby={id}
+      className="flex flex-col gap-6 rounded-card border border-line bg-surface p-5 sm:p-6"
+    >
       <h2 id={id} className="font-display text-h3 text-ink-900">
         <span className="mr-2 text-ink-600 tabular">{step}.</span>
         {title}
@@ -97,9 +112,19 @@ type FieldProps = {
 };
 
 /** Label, control, hint and error, wired for screen readers; data-control finds it on submit. */
-function Field({ control, label, labelId, htmlFor, hint, error, children }: FieldProps) {
+function Field({
+  control,
+  label,
+  labelId,
+  htmlFor,
+  hint,
+  error,
+  children,
+}: FieldProps) {
   const id = useId();
-  const describedBy = [error && `${id}-error`, hint && `${id}-hint`].filter(Boolean).join(" ") || undefined;
+  const describedBy =
+    [error && `${id}-error`, hint && `${id}-hint`].filter(Boolean).join(" ") ||
+    undefined;
   return (
     <div data-control={control} className="flex flex-col gap-1.5">
       <Label id={labelId} htmlFor={htmlFor}>
@@ -127,17 +152,33 @@ function Field({ control, label, labelId, htmlFor, hint, error, children }: Fiel
  */
 export function CreateTripPage() {
   const [form, setForm] = useState<TripForm>(EMPTY_FORM);
+  // TRIP-08: the picked place's Map-only / Insufficient tier, counted by the API (T-134).
+  const coverage = useCoverageCheck(form.destination);
+  const shown: TripForm = { ...form, destination: coverage.place };
   const [submitted, setSubmitted] = useState(false);
-  const [serverErrors, setServerErrors] = useState<Partial<Record<FormControl, string>>>({});
+  const [serverErrors, setServerErrors] = useState<
+    Partial<Record<FormControl, string>>
+  >({});
   const formRef = useRef<HTMLFormElement>(null);
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const suggested = params.get("destination")?.slice(0, 100) ?? undefined;
   const queryClient = useQueryClient();
-  const ids = { origin: useId(), budget: useId(), notes: useId(), style: useId(), interests: useId(), transport: useId(), pace: useId(), stay: useId(), dates: useId() };
+  const ids = {
+    origin: useId(),
+    budget: useId(),
+    notes: useId(),
+    style: useId(),
+    interests: useId(),
+    transport: useId(),
+    pace: useId(),
+    stay: useId(),
+    dates: useId(),
+  };
 
   const save = useMutation({
-    mutationFn: (body: TripCreate) => apiFetch<Trip>("/trips", { method: "POST", body: JSON.stringify(body) }),
+    mutationFn: (body: TripCreate) =>
+      apiFetch<Trip>("/trips", { method: "POST", body: JSON.stringify(body) }),
     onSuccess: (trip) => {
       void queryClient.invalidateQueries({ queryKey: ["trips"] });
       toast.success(`Trip to ${trip.destination.name} saved as a draft.`);
@@ -154,14 +195,17 @@ export function CreateTripPage() {
   });
 
   // Errors appear after the first try to save, then follow every change.
-  const clientErrors = submitted ? byControl(toRequest(form, new Date()).errors) : {};
+  const clientErrors = submitted
+    ? byControl(toRequest(form, new Date()).errors)
+    : {};
   const errors = { ...serverErrors, ...clientErrors };
   const errorCount = Object.keys(errors).length;
 
   function update<K extends keyof TripForm>(key: K, value: TripForm[K]) {
     setForm((f) => ({ ...f, [key]: value }));
     // A changed field drops the API's complaint about it; the currency belongs to the budget.
-    const control: FormControl = key === "currency" ? "budget" : (key as FormControl);
+    const control: FormControl =
+      key === "currency" ? "budget" : (key as FormControl);
     setServerErrors((e) => {
       const next = { ...e };
       delete next[control];
@@ -171,7 +215,8 @@ export function CreateTripPage() {
 
   function focusFirst(found: Partial<Record<FormControl, string>>) {
     const first = CONTROL_ORDER.find((c) => found[c]);
-    const box = first && formRef.current?.querySelector(`[data-control="${first}"]`);
+    const box =
+      first && formRef.current?.querySelector(`[data-control="${first}"]`);
     // Only things a keyboard can reach: cmdk's wrapper has tabindex="-1" and must be skipped.
     const target = box?.querySelector<HTMLElement>(
       'input:not([type=hidden]), textarea, button, [tabindex]:not([tabindex="-1"])',
@@ -191,11 +236,20 @@ export function CreateTripPage() {
     save.mutate(body);
   }
 
-  const dateWindow = startDateWindow(form.destination?.time_zone.value ?? browserTimeZone(), new Date());
+  const dateWindow = startDateWindow(
+    form.destination?.time_zone.value ?? browserTimeZone(),
+    new Date(),
+  );
   const days = tripDays(form.dates);
 
   const submitButton = (
-    <Button type="submit" form="create-trip" size="lg" className="w-full" loading={save.isPending}>
+    <Button
+      type="submit"
+      form="create-trip"
+      size="lg"
+      className="w-full"
+      loading={save.isPending}
+    >
       Save trip
     </Button>
   );
@@ -214,26 +268,43 @@ export function CreateTripPage() {
 
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
         <h1 className="font-display text-h1 text-ink-900">Plan a trip</h1>
-        <p className="mt-2 text-ink-600">Tell us the basics. You'll review the plan before anything is final.</p>
+        <p className="mt-2 text-ink-600">
+          Tell us the basics. You'll review the plan before anything is final.
+        </p>
 
         {submitted && errorCount > 0 && (
-          <p role="alert" className="mt-6 rounded-md border border-coral-500/50 bg-coral-500/10 px-4 py-3 text-ink-900">
-            {errorCount === 1 ? "One field needs attention." : `${errorCount} fields need attention.`}
+          <p
+            role="alert"
+            className="mt-6 rounded-md border border-coral-500/50 bg-coral-500/10 px-4 py-3 text-ink-900"
+          >
+            {errorCount === 1
+              ? "One field needs attention."
+              : `${errorCount} fields need attention.`}
           </p>
         )}
         {save.isError && !serverFieldErrors(save.error) && (
-          <p role="alert" className="mt-6 rounded-md border border-coral-500/50 bg-coral-500/10 px-4 py-3 text-ink-900">
+          <p
+            role="alert"
+            className="mt-6 rounded-md border border-coral-500/50 bg-coral-500/10 px-4 py-3 text-ink-900"
+          >
             Your trip couldn't be saved. {save.error.message} Please try again.
           </p>
         )}
 
         <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
-          <form id="create-trip" ref={formRef} noValidate onSubmit={onSubmit} className="flex flex-col gap-6">
+          <form
+            id="create-trip"
+            ref={formRef}
+            noValidate
+            onSubmit={onSubmit}
+            className="flex flex-col gap-6"
+          >
             <Section step={1} title="Where & when">
               <div data-control="destination">
                 <DestinationCombobox
                   initialQuery={suggested}
-                  value={form.destination}
+                  value={shown.destination}
+                  checkingCoverage={coverage.checking}
                   onChange={(place) => update("destination", place)}
                   error={errors.destination}
                 />
@@ -251,7 +322,9 @@ export function CreateTripPage() {
                     aria-invalid={errors.dates ? true : undefined}
                     value={form.dates}
                     onChange={(range) => update("dates", range)}
-                    fromDate={dateWindow ? localDate(dateWindow.from) : undefined}
+                    fromDate={
+                      dateWindow ? localDate(dateWindow.from) : undefined
+                    }
                     toDate={dateWindow ? localDate(dateWindow.to) : undefined}
                     placeholder="Pick start and end dates"
                     className="w-full sm:w-80"
@@ -289,7 +362,11 @@ export function CreateTripPage() {
                   min={LIMITS.minTravellers}
                   max={LIMITS.maxTravellers}
                 />
-                {errors.travellers && <p className="text-small text-coral-700">{errors.travellers}</p>}
+                {errors.travellers && (
+                  <p className="text-small text-coral-700">
+                    {errors.travellers}
+                  </p>
+                )}
               </div>
               <Field
                 control="budget"
@@ -300,8 +377,14 @@ export function CreateTripPage() {
               >
                 {(describedBy) => (
                   <div className="flex gap-2">
-                    <Select value={form.currency} onValueChange={(c) => update("currency", c as Currency)}>
-                      <SelectTrigger aria-label="Currency" className="h-11 w-28">
+                    <Select
+                      value={form.currency}
+                      onValueChange={(c) => update("currency", c as Currency)}
+                    >
+                      <SelectTrigger
+                        aria-label="Currency"
+                        className="h-11 w-28"
+                      >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -329,7 +412,12 @@ export function CreateTripPage() {
             </Section>
 
             <Section step={3} title="Style & interests">
-              <Field control="style" label="Travel style" labelId={ids.style} error={errors.style}>
+              <Field
+                control="style"
+                label="Travel style"
+                labelId={ids.style}
+                error={errors.style}
+              >
                 {(describedBy) => (
                   <ChoiceChips
                     aria-labelledby={ids.style}
@@ -350,7 +438,12 @@ export function CreateTripPage() {
                 error={errors.interests}
               >
                 {(describedBy) => (
-                  <div role="group" aria-labelledby={ids.interests} aria-describedby={describedBy} className="flex flex-wrap gap-2">
+                  <div
+                    role="group"
+                    aria-labelledby={ids.interests}
+                    aria-describedby={describedBy}
+                    className="flex flex-wrap gap-2"
+                  >
                     {INTERESTS.map((interest) => {
                       const on = form.interests.includes(interest);
                       return (
@@ -362,7 +455,9 @@ export function CreateTripPage() {
                               "interests",
                               pressed
                                 ? [...form.interests, interest]
-                                : form.interests.filter((i): i is Interest => i !== interest),
+                                : form.interests.filter(
+                                    (i): i is Interest => i !== interest,
+                                  ),
                             )
                           }
                         >
@@ -373,7 +468,12 @@ export function CreateTripPage() {
                   </div>
                 )}
               </Field>
-              <Field control="pace" label="Pace" labelId={ids.pace} error={errors.pace}>
+              <Field
+                control="pace"
+                label="Pace"
+                labelId={ids.pace}
+                error={errors.pace}
+              >
                 {(describedBy) => (
                   <RadioCardGroup
                     aria-labelledby={ids.pace}
@@ -382,12 +482,22 @@ export function CreateTripPage() {
                     onValueChange={(p) => update("pace", p as Pace)}
                   >
                     {PACES.map((p) => (
-                      <RadioCard key={p} value={p} title={PACE_LABEL[p].title} description={PACE_LABEL[p].description} />
+                      <RadioCard
+                        key={p}
+                        value={p}
+                        title={PACE_LABEL[p].title}
+                        description={PACE_LABEL[p].description}
+                      />
                     ))}
                   </RadioCardGroup>
                 )}
               </Field>
-              <Field control="stayTier" label="Where you'll stay" labelId={ids.stay} error={errors.stayTier}>
+              <Field
+                control="stayTier"
+                label="Where you'll stay"
+                labelId={ids.stay}
+                error={errors.stayTier}
+              >
                 {(describedBy) => (
                   <RadioCardGroup
                     aria-labelledby={ids.stay}
@@ -396,12 +506,22 @@ export function CreateTripPage() {
                     onValueChange={(s) => update("stayTier", s as StayTier)}
                   >
                     {STAY_TIERS.map((s) => (
-                      <RadioCard key={s} value={s} title={STAY_LABEL[s].title} description={STAY_LABEL[s].description} />
+                      <RadioCard
+                        key={s}
+                        value={s}
+                        title={STAY_LABEL[s].title}
+                        description={STAY_LABEL[s].description}
+                      />
                     ))}
                   </RadioCardGroup>
                 )}
               </Field>
-              <Field control="transport" label="Getting around" labelId={ids.transport} error={errors.transport}>
+              <Field
+                control="transport"
+                label="Getting around"
+                labelId={ids.transport}
+                error={errors.transport}
+              >
                 {(describedBy) => (
                   <ChoiceChips
                     aria-labelledby={ids.transport}
@@ -438,7 +558,7 @@ export function CreateTripPage() {
           <aside aria-label="Trip summary" className="hidden lg:block">
             <div className="sticky top-6 flex flex-col gap-5 rounded-card border border-line bg-surface p-5 shadow-sm">
               <h2 className="font-display text-h3 text-ink-900">Your trip</h2>
-              <TripSummary form={form} />
+              <TripSummary form={shown} checkingCoverage={coverage.checking} />
               {submitButton}
             </div>
           </aside>
@@ -448,7 +568,9 @@ export function CreateTripPage() {
       {/* Phones and tablets: a bar at the bottom opens the summary as a sheet. */}
       <div className="fixed inset-x-0 bottom-0 z-10 flex items-center gap-3 border-t border-line bg-surface px-4 py-3 lg:hidden">
         <p className="min-w-0 flex-1 truncate text-small text-ink-900">
-          {form.destination ? placeLabel(form.destination) : "No destination yet"}
+          {form.destination
+            ? placeLabel(form.destination)
+            : "No destination yet"}
           {days ? ` · ${days} ${days === 1 ? "day" : "days"}` : ""}
         </p>
         <Drawer>
@@ -458,15 +580,22 @@ export function CreateTripPage() {
           <DrawerContent>
             <DrawerHeader>
               <DrawerTitle>Your trip</DrawerTitle>
-              <DrawerDescription>Check the details before saving.</DrawerDescription>
+              <DrawerDescription>
+                Check the details before saving.
+              </DrawerDescription>
             </DrawerHeader>
             <div className="max-h-[60vh] overflow-y-auto px-4">
-              <TripSummary form={form} />
+              <TripSummary form={shown} checkingCoverage={coverage.checking} />
             </div>
             <DrawerFooter>{submitButton}</DrawerFooter>
           </DrawerContent>
         </Drawer>
-        <Button type="submit" form="create-trip" loading={save.isPending} className="shrink-0">
+        <Button
+          type="submit"
+          form="create-trip"
+          loading={save.isPending}
+          className="shrink-0"
+        >
           Save
         </Button>
       </div>

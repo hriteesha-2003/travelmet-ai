@@ -9,6 +9,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query, status
 
 from app.core.clock import ClockDep
+from app.integrations.places import PlacesDep
 from app.integrations.timezones import TimeZonesDep
 from app.modules.auth.dependencies import CurrentUserDep
 from app.modules.destinations.repository import DestinationRepoDep
@@ -26,6 +27,7 @@ async def create_trip(
     repo: TripRepoDep,
     destinations: DestinationRepoDep,
     time_zones: TimeZonesDep,
+    places: PlacesDep,
     clock: ClockDep,
 ) -> Trip:
     """Create a draft trip (TRIP-01, TRIP-02, TRIP-03).
@@ -34,7 +36,7 @@ async def create_trip(
     422 `validation_error` lists each invalid field in `details.fields`.
     """
     return await service.create(
-        repo, destinations, time_zones, user_id=user.id, body=body, now=clock()
+        repo, destinations, time_zones, places, user_id=user.id, body=body, now=clock()
     )
 
 

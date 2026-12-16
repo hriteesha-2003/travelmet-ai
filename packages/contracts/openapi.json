@@ -57,6 +57,17 @@
       },
       "Coverage": {
         "properties": {
+          "counts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaceCounts"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Map-only / Insufficient: the counts the tier came from"
+          },
           "curated_slug": {
             "anyOf": [
               {
@@ -350,6 +361,41 @@
           "password"
         ],
         "title": "LoginRequest",
+        "type": "object"
+      },
+      "PlaceCounts": {
+        "description": "OpenStreetMap places found within the destination's search radius (§8.7).",
+        "properties": {
+          "attractions": {
+            "title": "Attractions",
+            "type": "integer"
+          },
+          "food": {
+            "title": "Food",
+            "type": "integer"
+          },
+          "radius_m": {
+            "title": "Radius M",
+            "type": "integer"
+          },
+          "retrieved_at": {
+            "description": "When Overpass returned these places",
+            "format": "date-time",
+            "title": "Retrieved At",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          }
+        },
+        "required": [
+          "attractions",
+          "food",
+          "radius_m",
+          "retrieved_at",
+          "source"
+        ],
+        "title": "PlaceCounts",
         "type": "object"
       },
       "RegisterRequest": {
@@ -1295,6 +1341,85 @@
         "summary": "Register",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/destinations/coverage": {
+      "get": {
+        "description": "The coverage tier of a chosen place, with the OSM counts behind it (TRIP-08, §8.7).\n\nCalled once when the user picks a destination. It may query Overpass (cached 7\ndays, and reused when the plan is generated). If Overpass can't answer, the tier\nis `unchecked`; the trip can still be saved and generation checks again.",
+        "operationId": "destination_coverage_api_v1_destinations_coverage_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lat",
+            "required": true,
+            "schema": {
+              "maximum": 90,
+              "minimum": -90,
+              "title": "Lat",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lon",
+            "required": true,
+            "schema": {
+              "maximum": 180,
+              "minimum": -180,
+              "title": "Lon",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "country_code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2,
+                  "minLength": 2,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Country Code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Coverage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Destination Coverage",
+        "tags": [
+          "destinations"
         ]
       }
     },

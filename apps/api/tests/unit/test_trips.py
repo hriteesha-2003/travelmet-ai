@@ -18,6 +18,7 @@ from pydantic import SecretStr
 from app.core.clock import get_clock
 from app.core.config import Settings, get_app_settings
 from app.core.db import Document
+from app.integrations.places import PlacesResult, get_places
 from app.integrations.timezones import get_time_zones
 from app.modules.auth.repository import UserRecord, get_user_repository
 from app.modules.auth.tokens import create_access_token
@@ -93,6 +94,32 @@ class FakeDestinations:
         return self.areas
 
 
+class FakePlaces:
+    """Saving a trip only reads the places cache; it must never query Overpass."""
+
+    def __init__(self, cached: PlacesResult | None) -> None:
+        self._cached = cached
+
+    async def cached(self, lat: float, lon: float, **_: Any) -> PlacesResult | None:
+        return self._cached
+
+    async def around(self, *_: Any, **__: Any) -> None:
+        raise AssertionError("trip creation must not wait for Overpass")
+
+
+def places_with(attractions: int, food: int) -> PlacesResult:
+    return PlacesResult.model_validate(
+        {
+            "lat": 0,
+            "lon": 0,
+            "radius_m": 10_000,
+            "places": [],
+            "counts": {"attraction": attractions, "food": food, "stay": 0},
+            "retrieved_at": "2026-12-16T08:00:00Z",
+        }
+    )
+
+
 class FakeUsers:
     async def get_by_id(self, user_id: str) -> UserRecord | None:
         return UserRecord(
@@ -113,6 +140,7 @@ def client(app: FastAPI, trips: FakeTrips) -> Iterator[TestClient]:
     app.dependency_overrides[get_trip_repo] = lambda: trips
     app.dependency_overrides[get_time_zones] = lambda: FakeTimeZones()
     app.dependency_overrides[get_destination_repo] = lambda: FakeDestinations([])
+    app.dependency_overrides[get_places] = lambda: FakePlaces(None)
     app.dependency_overrides[get_clock] = lambda: lambda: NOW
     yield TestClient(app)
 
@@ -393,3 +421,18 @@ def test_list_rejects_unknown_groups_and_limits(client: TestClient) -> None:
     assert field_errors(client.get(f"{URL}?limit=51", headers=auth())) == {
         "query.limit": "less_than_equal"
     }
+
+
+@pytest.mark.parametrize(
+    ("cached", "tier"),
+    [(places_with(64, 120), "map_only"), (places_with(3, 1), "insufficient"), (None, "unchecked")],
+    ids=["map-only", "insufficient-still-saves", "nothing-cached"],
+)
+def test_create_stores_the_tier_from_cached_counts(
+    app: FastAPI, client: TestClient, cached: PlacesResult | None, tier: str
+) -> None:
+    """T-134: an Insufficient trip can be saved; generation is what gets refused."""
+    app.dependency_overrides[get_places] = lambda: FakePlaces(cached)
+    response = client.post("/api/v1/trips", json=valid_body(), headers=auth())
+    assert response.status_code == 201
+    assert response.json()["destination"]["tier"] == tier

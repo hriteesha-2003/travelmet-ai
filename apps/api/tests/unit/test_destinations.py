@@ -110,8 +110,8 @@ def test_search_returns_name_coordinates_time_zone_and_tier(app: FastAPI) -> Non
     assert (first["lat"], first["lon"]) == (26.9155, 75.819)
     assert first["time_zone"]["value"] == "Asia/Kolkata"
     assert first["source"]["name"] == "Photon"
-    assert first["coverage"] == {"tier": "curated", "curated_slug": "jaipur"}
-    assert items[1]["coverage"] == {"tier": "unchecked", "curated_slug": None}
+    assert first["coverage"] == {"tier": "curated", "curated_slug": "jaipur", "counts": None}
+    assert items[1]["coverage"] == {"tier": "unchecked", "curated_slug": None, "counts": None}
     assert geocoder.calls == [("jaip", 5)]
 
 

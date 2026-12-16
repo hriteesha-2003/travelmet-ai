@@ -333,20 +333,39 @@ class OverpassPlaces:
         self._settings = settings
         self._throttle = throttle or Throttle(settings.overpass_min_interval_s)
 
-    async def around(
-        self, lat: float, lon: float, *, radius_m: int | None = None
-    ) -> PlacesResult | Unavailable:
+    def _request(
+        self, lat: float, lon: float, radius_m: int | None
+    ) -> tuple[float, float, int, str]:
         radius = max(MIN_RADIUS_M, min(radius_m or self._settings.places_radius_m, MAX_RADIUS_M))
         # ~11 m of rounding, so the same destination always hits the same cache entry.
         lat, lon = round(lat, 4), round(lon, 4)
         key = cache_key(PROVIDER, {"lat": lat, "lon": lon, "radius_m": radius, "v": QUERY_VERSION})
+        return lat, lon, radius, key
 
+    async def _from_cache(self, key: str) -> PlacesResult | None:
         cached = await self._cache.get(key)
-        if cached is not None:
-            try:
-                return PlacesResult.model_validate(cached)
-            except ValidationError:
-                logger.warning("places_cache_entry_invalid")  # fall through to Overpass
+        if cached is None:
+            return None
+        try:
+            return PlacesResult.model_validate(cached)
+        except ValidationError:
+            logger.warning("places_cache_entry_invalid")
+            return None
+
+    async def cached(
+        self, lat: float, lon: float, *, radius_m: int | None = None
+    ) -> PlacesResult | None:
+        """What is already cached, without asking Overpass (for fast paths like saving a trip)."""
+        *_, key = self._request(lat, lon, radius_m)
+        return await self._from_cache(key)
+
+    async def around(
+        self, lat: float, lon: float, *, radius_m: int | None = None
+    ) -> PlacesResult | Unavailable:
+        lat, lon, radius, key = self._request(lat, lon, radius_m)
+        hit = await self._from_cache(key)
+        if hit is not None:
+            return hit
 
         raw = await request_json(
             self._client,

@@ -67,7 +67,7 @@ class Settings(BaseSettings):
     overpass_url: str = "https://overpass-api.de/api/interpreter"
     overpass_timeout_s: float = 30.0  # §13.3; the query itself asks the server for 25 s
     overpass_min_interval_s: float = 5.0  # one batched query per destination anyway
-    places_radius_m: int = 8000
+    places_radius_m: int = 10_000  # §8.4: a destination's search radius defaults to 10 km
     places_cache_ttl_days: int = 7  # §11.1
     # Routes: the OSRM demo server has no SLA and serves car routes only, whatever
     # profile is asked for (A-03, ADR 0007). For development and a low-traffic demo.

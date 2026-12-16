@@ -20,9 +20,10 @@ from app.core.errors import AppError
 from app.core.ownership import not_found
 from app.core.provenance import SourceRef
 from app.integrations.geocoding import OSM_ATTRIBUTION, OSM_LICENCE
+from app.integrations.places import OverpassPlaces
 from app.integrations.timezones import TimeZoneLookup
+from app.modules.destinations import coverage as coverage_tiers
 from app.modules.destinations.repository import DestinationRepository
-from app.modules.destinations.service import coverage_at
 from app.modules.trips.options import MAX_MONTHS_AHEAD
 from app.modules.trips.repository import Group, PageKey, TripRepository
 from app.modules.trips.schemas import Trip, TripCreate, TripPage
@@ -85,6 +86,7 @@ async def create(
     repo: TripRepository,
     destinations: DestinationRepository,
     time_zones: TimeZoneLookup,
+    places: OverpassPlaces,
     *,
     user_id: str,
     body: TripCreate,
@@ -109,8 +111,15 @@ async def create(
             "date_too_far",
         )
 
-    coverage = coverage_at(
-        place.lat, place.lon, place.country_code, await destinations.curated_areas()
+    # Cache only: the coverage endpoint already checked when the user picked the place,
+    # and a busy Overpass must never hold up saving (§8.7). Missing → "unchecked".
+    coverage = await coverage_tiers.assess(
+        place.lat,
+        place.lon,
+        place.country_code,
+        await destinations.curated_areas(),
+        places,
+        fetch=False,
     )
     end_date = body.start_date + timedelta(days=body.days - 1)
     doc: dict[str, Any] = {

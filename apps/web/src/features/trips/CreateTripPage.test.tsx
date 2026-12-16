@@ -1,5 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { addDays, format } from "date-fns";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -18,7 +25,10 @@ const JAIPUR: DestinationSuggestion = {
   lon: 75.819,
   kind: "city",
   osm_id: "R1",
-  time_zone: { value: "Asia/Kolkata", source: { type: "derived", name: "tz", status: "verified" } },
+  time_zone: {
+    value: "Asia/Kolkata",
+    source: { type: "derived", name: "tz", status: "verified" },
+  },
   source: { type: "api_live", name: "Photon", status: "verified" },
   coverage: { tier: "unchecked" },
 };
@@ -26,13 +36,21 @@ const JAIPUR: DestinationSuggestion = {
 type Reply = { status: number; body: unknown };
 const json = (status: number, body: unknown) => ({ status, body });
 
-function fakeApi(tripReply: Reply = json(201, { id: "t1", destination: { name: "Jaipur" } })) {
+function fakeApi(
+  tripReply: Reply = json(201, { id: "t1", destination: { name: "Jaipur" } }),
+  coverageReply: Reply = json(503, {
+    error: { code: "places_unavailable", message: "Busy" },
+  }),
+) {
   const posts: unknown[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init: RequestInit = {}) => {
       let reply: Reply = json(404, {});
-      if (url.startsWith("/api/v1/destinations/search")) reply = json(200, { items: [JAIPUR] });
+      if (url.startsWith("/api/v1/destinations/search"))
+        reply = json(200, { items: [JAIPUR] });
+      if (url.startsWith("/api/v1/destinations/coverage"))
+        reply = coverageReply;
       if (url === "/api/v1/trips" && init.method === "POST") {
         posts.push(JSON.parse(String(init.body)));
         reply = tripReply;
@@ -54,7 +72,9 @@ function renderPage() {
     ],
     { initialEntries: ["/trips/new"] },
   );
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
   render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
@@ -75,13 +95,17 @@ async function pickDestination() {
 
 /** Opens the calendar and clicks a start and an end day. */
 async function pickDates(start: Date, end: Date) {
-  fireEvent.click(screen.getByRole("button", { name: /Pick start and end dates/ }));
+  fireEvent.click(
+    screen.getByRole("button", { name: /Pick start and end dates/ }),
+  );
   // Narrow screens (and jsdom) show one month, so page forward until the day appears.
   const day = async (d: Date) => {
     const name = new RegExp(format(d, "MMMM do, yyyy"));
     await screen.findByRole("button", { name: "Go to the Next Month" });
     for (let i = 0; i < 3 && !screen.queryByRole("button", { name }); i++) {
-      fireEvent.click(screen.getByRole("button", { name: "Go to the Next Month" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: "Go to the Next Month" }),
+      );
     }
     return screen.getByRole("button", { name });
   };
@@ -101,8 +125,12 @@ describe("Create Trip (T-110)", () => {
 
     await save();
 
-    expect(screen.getByRole("alert")).toHaveTextContent("5 fields need attention.");
-    expect(screen.getByText("Choose a destination from the list.")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "5 fields need attention.",
+    );
+    expect(
+      screen.getByText("Choose a destination from the list."),
+    ).toBeInTheDocument();
     expect(screen.getByText("Choose your travel dates.")).toBeInTheDocument();
     expect(screen.getByText("Enter your budget.")).toBeInTheDocument();
     expect(screen.getByText("Choose a travel style.")).toBeInTheDocument();
@@ -118,8 +146,12 @@ describe("Create Trip (T-110)", () => {
 
     fireEvent.click(screen.getByRole("radio", { name: /Foodie/ }));
 
-    expect(screen.queryByText("Choose a travel style.")).not.toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("4 fields need attention.");
+    expect(
+      screen.queryByText("Choose a travel style."),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "4 fields need attention.",
+    );
   });
 
   it("sends exactly what the API expects, then goes to the dashboard", async () => {
@@ -129,18 +161,28 @@ describe("Create Trip (T-110)", () => {
 
     await pickDestination();
     await pickDates(start, addDays(start, 2));
-    fireEvent.change(screen.getByLabelText("Starting from (optional)"), { target: { value: " Kolkata " } });
-    fireEvent.click(screen.getByRole("button", { name: "Increase Travellers" }));
-    fireEvent.change(screen.getByLabelText("Budget for the whole trip"), { target: { value: "25,000.50" } });
+    fireEvent.change(screen.getByLabelText("Starting from (optional)"), {
+      target: { value: " Kolkata " },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Increase Travellers" }),
+    );
+    fireEvent.change(screen.getByLabelText("Budget for the whole trip"), {
+      target: { value: "25,000.50" },
+    });
     fireEvent.click(screen.getByRole("radio", { name: /Cultural/ }));
     fireEvent.click(screen.getByRole("button", { name: /History/ }));
     fireEvent.click(screen.getByRole("button", { name: /Food/ }));
     fireEvent.click(screen.getByRole("radio", { name: /Relaxed/ }));
     fireEvent.click(screen.getByRole("radio", { name: /Public transit/ }));
-    fireEvent.change(screen.getByLabelText("Notes (optional)"), { target: { value: "No early starts." } });
+    fireEvent.change(screen.getByLabelText("Notes (optional)"), {
+      target: { value: "No early starts." },
+    });
 
     // The summary repeats the inputs and the coverage tier before submit.
-    const summary = within(screen.getByRole("complementary", { name: "Trip summary" }));
+    const summary = within(
+      screen.getByRole("complementary", { name: "Trip summary" }),
+    );
     expect(summary.getByText("Jaipur, Rajasthan, India")).toBeInTheDocument();
     expect(summary.getByText("Not curated")).toBeInTheDocument();
     expect(summary.getByText(/3 days/)).toBeInTheDocument();
@@ -148,7 +190,9 @@ describe("Create Trip (T-110)", () => {
 
     await save();
 
-    await waitFor(() => expect(router.state.location.pathname).toBe("/dashboard"));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/dashboard"),
+    );
     expect(posts).toEqual([
       {
         destination: JAIPUR,
@@ -173,7 +217,15 @@ describe("Create Trip (T-110)", () => {
         error: {
           code: "validation_error",
           message: "Some fields are invalid.",
-          details: { fields: [{ loc: ["body", "start_date"], msg: "Pick today or a later date.", type: "date_in_past" }] },
+          details: {
+            fields: [
+              {
+                loc: ["body", "start_date"],
+                msg: "Pick today or a later date.",
+                type: "date_in_past",
+              },
+            ],
+          },
           request_id: "r1",
         },
       }),
@@ -182,31 +234,112 @@ describe("Create Trip (T-110)", () => {
     const start = addDays(new Date(), 20);
     await pickDestination();
     await pickDates(start, start);
-    fireEvent.change(screen.getByLabelText("Budget for the whole trip"), { target: { value: "9000" } });
+    fireEvent.change(screen.getByLabelText("Budget for the whole trip"), {
+      target: { value: "9000" },
+    });
     fireEvent.click(screen.getByRole("radio", { name: /Outdoors/ }));
     fireEvent.click(screen.getByRole("button", { name: /Nature/ }));
 
     await save();
 
-    expect(await screen.findByText("Pick today or a later date.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Pick today or a later date."),
+    ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/trips/new");
   });
 
   it("explains budget typing mistakes", async () => {
     fakeApi();
     renderPage();
-    fireEvent.change(screen.getByLabelText("Budget for the whole trip"), { target: { value: "10.555" } });
+    fireEvent.change(screen.getByLabelText("Budget for the whole trip"), {
+      target: { value: "10.555" },
+    });
 
     await save();
 
-    expect(screen.getByText("Use at most 2 decimal places.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Use at most 2 decimal places."),
+    ).toBeInTheDocument();
   });
 
   it("warns against personal details in notes and counts characters", () => {
     fakeApi();
     renderPage();
-    fireEvent.change(screen.getByLabelText("Notes (optional)"), { target: { value: "abc" } });
+    fireEvent.change(screen.getByLabelText("Notes (optional)"), {
+      target: { value: "abc" },
+    });
 
-    expect(screen.getByText(/Don't include personal details\. 3\/500/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Don't include personal details\. 3\/500/),
+    ).toBeInTheDocument();
+  });
+
+  it("checks the picked place's map coverage and explains the tier (T-134)", async () => {
+    const counts = {
+      attractions: 64,
+      food: 120,
+      radius_m: 10_000,
+      retrieved_at: "2026-12-16T08:00:00Z",
+      source: { type: "osm", name: "OpenStreetMap", status: "verified" },
+    };
+    const posts = fakeApi(
+      undefined,
+      json(200, { tier: "map_only", curated_slug: null, counts }),
+    );
+    renderPage();
+
+    await pickDestination();
+
+    expect(await screen.findAllByText("Map-only")).toHaveLength(2); // under the field and in the summary
+    expect(
+      screen.getByText(
+        "64 sights and 120 places to eat on OpenStreetMap within 10 km.",
+      ),
+    ).toBeInTheDocument();
+    const calls = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
+    expect(calls).toContain(
+      "/api/v1/destinations/coverage?lat=26.9155&lon=75.819&country_code=IN",
+    );
+    expect(posts).toEqual([]);
+  });
+
+  it("says plainly when a place has too little map data", async () => {
+    const counts = {
+      attractions: 3,
+      food: 1,
+      radius_m: 10_000,
+      retrieved_at: "2026-12-16T08:00:00Z",
+      source: { type: "osm", name: "OpenStreetMap", status: "verified" },
+    };
+    fakeApi(
+      undefined,
+      json(200, { tier: "insufficient", curated_slug: null, counts }),
+    );
+    renderPage();
+
+    await pickDestination();
+
+    expect(await screen.findAllByText("Insufficient")).toHaveLength(2);
+    expect(screen.getAllByText(/a plan can't be made for it/)).toHaveLength(2);
+    expect(
+      screen.getByText(
+        "3 sights and 1 place to eat on OpenStreetMap within 10 km.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps an honest 'not checked' when the coverage check fails", async () => {
+    fakeApi(); // the coverage endpoint answers 503
+    renderPage();
+
+    await pickDestination();
+
+    await waitFor(() =>
+      expect(
+        screen.queryByText("Checking map coverage…"),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.getAllByText("Not curated")).toHaveLength(2);
+    expect(screen.getAllByText(/couldn't be checked yet/)).toHaveLength(2);
   });
 });

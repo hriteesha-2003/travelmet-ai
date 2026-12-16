@@ -25,6 +25,10 @@ export type Budget = {
  */
 export type Coverage = {
     /**
+     * Map-only / Insufficient: the counts the tier came from
+     */
+    counts?: PlaceCounts | null;
+    /**
      * Curated Slug
      *
      * The curated dataset this place matched, when tier is curated
@@ -181,6 +185,33 @@ export type LoginRequest = {
      * Email
      */
     email: string;
+};
+
+/**
+ * PlaceCounts
+ *
+ * OpenStreetMap places found within the destination's search radius (§8.7).
+ */
+export type PlaceCounts = {
+    /**
+     * Attractions
+     */
+    attractions: number;
+    /**
+     * Food
+     */
+    food: number;
+    /**
+     * Radius M
+     */
+    radius_m: number;
+    /**
+     * Retrieved At
+     *
+     * When Overpass returned these places
+     */
+    retrieved_at: string;
+    source: SourceRef;
 };
 
 /**
@@ -671,6 +702,44 @@ export type RegisterApiV1AuthRegisterPostResponses = {
 };
 
 export type RegisterApiV1AuthRegisterPostResponse = RegisterApiV1AuthRegisterPostResponses[keyof RegisterApiV1AuthRegisterPostResponses];
+
+export type DestinationCoverageApiV1DestinationsCoverageGetData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Lat
+         */
+        lat: number;
+        /**
+         * Lon
+         */
+        lon: number;
+        /**
+         * Country Code
+         */
+        country_code?: string | null;
+    };
+    url: '/api/v1/destinations/coverage';
+};
+
+export type DestinationCoverageApiV1DestinationsCoverageGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type DestinationCoverageApiV1DestinationsCoverageGetError = DestinationCoverageApiV1DestinationsCoverageGetErrors[keyof DestinationCoverageApiV1DestinationsCoverageGetErrors];
+
+export type DestinationCoverageApiV1DestinationsCoverageGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: Coverage;
+};
+
+export type DestinationCoverageApiV1DestinationsCoverageGetResponse = DestinationCoverageApiV1DestinationsCoverageGetResponses[keyof DestinationCoverageApiV1DestinationsCoverageGetResponses];
 
 export type SearchDestinationsApiV1DestinationsSearchGetData = {
     body?: never;

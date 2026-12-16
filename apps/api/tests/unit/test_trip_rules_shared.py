@@ -22,6 +22,7 @@ from pydantic import SecretStr
 from app.core.clock import get_clock
 from app.core.config import Settings, get_app_settings
 from app.core.db import Document
+from app.integrations.places import PlacesResult, get_places
 from app.integrations.timezones import get_time_zones
 from app.modules.auth.repository import UserRecord, get_user_repository
 from app.modules.auth.tokens import create_access_token
@@ -66,6 +67,11 @@ class Destinations:
         return []
 
 
+class NoPlaces:
+    async def cached(self, lat: float, lon: float, **_: Any) -> PlacesResult | None:
+        return None
+
+
 class Users:
     async def get_by_id(self, user_id: str) -> UserRecord | None:
         return UserRecord(
@@ -81,6 +87,7 @@ def client(app: FastAPI) -> Iterator[TestClient]:
     app.dependency_overrides[get_trip_repo] = lambda: Trips()
     app.dependency_overrides[get_time_zones] = lambda: TimeZones()
     app.dependency_overrides[get_destination_repo] = lambda: Destinations()
+    app.dependency_overrides[get_places] = lambda: NoPlaces()
     app.dependency_overrides[get_clock] = lambda: lambda: NOW
     token = create_access_token(
         user_id=str(ObjectId()), role="user", settings=SETTINGS, now=datetime.now(UTC)

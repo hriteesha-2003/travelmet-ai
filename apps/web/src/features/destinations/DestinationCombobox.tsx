@@ -9,9 +9,14 @@ import type { DestinationSuggestion } from "@/lib/api/generated";
 import { cn } from "@/lib/utils";
 
 import { COVERAGE } from "./coverage";
+import { coverageCounts } from "./coverage-counts";
 import { CoverageBadge } from "./CoverageBadge";
 import { placeLabel } from "./place-label";
-import { MIN_QUERY_LENGTH, normaliseQuery, useDestinationSearch } from "./useDestinationSearch";
+import {
+  MIN_QUERY_LENGTH,
+  normaliseQuery,
+  useDestinationSearch,
+} from "./useDestinationSearch";
 
 function itemKey(place: DestinationSuggestion, index: number): string {
   return `${place.osm_id ?? `${place.lat},${place.lon}`}-${index}`;
@@ -26,6 +31,8 @@ type Props = {
   error?: string;
   /** Text to start searching with, e.g. from a "Plan a trip to Jaipur" link. */
   initialQuery?: string;
+  /** True while the chosen place's map coverage is being counted (T-134). */
+  checkingCoverage?: boolean;
 };
 
 /**
@@ -40,10 +47,13 @@ export function DestinationCombobox({
   className,
   error,
   initialQuery,
+  checkingCoverage = false,
 }: Props) {
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [text, setText] = useState(value ? placeLabel(value) : (initialQuery ?? ""));
+  const [text, setText] = useState(
+    value ? placeLabel(value) : (initialQuery ?? ""),
+  );
   const [open, setOpen] = useState(false);
   const search = useDestinationSearch(value ? "" : text);
   const items = search.data?.items ?? [];
@@ -64,7 +74,8 @@ export function DestinationCombobox({
   }
 
   const errorMessage =
-    search.error instanceof ApiError && search.error.code === "geocoding_unavailable"
+    search.error instanceof ApiError &&
+    search.error.code === "geocoding_unavailable"
       ? search.error.message
       : "Search isn't working right now. Please try again.";
 
@@ -100,8 +111,9 @@ export function DestinationCombobox({
             autoComplete="off"
             aria-invalid={error ? true : undefined}
             aria-describedby={
-              [error && `${id}-error`, value && `${id}-coverage`].filter(Boolean).join(" ") ||
-              undefined
+              [error && `${id}-error`, value && `${id}-coverage`]
+                .filter(Boolean)
+                .join(" ") || undefined
             }
             className={cn(
               "h-11 w-full rounded-md border border-input bg-transparent pr-10 pl-9 text-base shadow-xs outline-none md:text-sm",
@@ -124,15 +136,25 @@ export function DestinationCombobox({
             className="absolute top-full z-20 mt-1 max-h-80 w-full overflow-y-auto rounded-md border border-line bg-surface p-1 shadow-lg"
           >
             {search.isError ? (
-              <div role="alert" className="flex items-center justify-between gap-3 px-2 py-3 text-sm">
+              <div
+                role="alert"
+                className="flex items-center justify-between gap-3 px-2 py-3 text-sm"
+              >
                 <span className="text-ink-900">{errorMessage}</span>
-                <Button type="button" size="sm" variant="secondary" onClick={() => search.refetch()}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => search.refetch()}
+                >
                   Try again
                 </Button>
               </div>
             ) : items.length === 0 ? (
               <p role="status" className="px-2 py-3 text-sm text-ink-600">
-                {waiting ? "Searching…" : `No places match “${normaliseQuery(text)}”.`}
+                {waiting
+                  ? "Searching…"
+                  : `No places match “${normaliseQuery(text)}”.`}
               </p>
             ) : (
               items.map((place, index) => (
@@ -142,11 +164,18 @@ export function DestinationCombobox({
                   onSelect={() => pick(place)}
                   className="flex cursor-pointer items-start gap-2 rounded-sm px-2 py-2 text-sm data-[selected=true]:bg-sand-200"
                 >
-                  <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-teal-600" />
+                  <MapPin
+                    aria-hidden="true"
+                    className="mt-0.5 size-4 shrink-0 text-teal-600"
+                  />
                   <span className="min-w-0 flex-1">
-                    <span className="block font-medium text-ink-900">{place.name}</span>
+                    <span className="block font-medium text-ink-900">
+                      {place.name}
+                    </span>
                     <span className="block truncate text-ink-600">
-                      {[place.region, place.country].filter(Boolean).join(", ") || "Location details unavailable"}
+                      {[place.region, place.country]
+                        .filter(Boolean)
+                        .join(", ") || "Location details unavailable"}
                     </span>
                   </span>
                   <CoverageBadge tier={place.coverage.tier} />
@@ -166,9 +195,24 @@ export function DestinationCombobox({
         </p>
       )}
       {value && (
-        <p id={`${id}-coverage`} className="flex flex-wrap items-center gap-2 text-sm text-ink-600">
-          <CoverageBadge tier={value.coverage.tier} />
-          <span>{COVERAGE[value.coverage.tier].meaning}</span>
+        <p
+          id={`${id}-coverage`}
+          aria-live="polite"
+          className="flex flex-wrap items-center gap-2 text-sm text-ink-600"
+        >
+          {checkingCoverage ? (
+            <span>Checking map coverage…</span>
+          ) : (
+            <>
+              <CoverageBadge tier={value.coverage.tier} />
+              <span>{COVERAGE[value.coverage.tier].meaning}</span>
+              {coverageCounts(value.coverage) && (
+                <span className="basis-full text-caption">
+                  {coverageCounts(value.coverage)}
+                </span>
+              )}
+            </>
+          )}
         </p>
       )}
     </div>
