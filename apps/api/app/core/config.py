@@ -60,6 +60,15 @@ class Settings(BaseSettings):
     photon_timeout_s: float = 8.0
     photon_min_interval_s: float = 1.0  # at most one request a second per process
     geocoding_cache_ttl_days: int = 30
+    # Places: Overpass (T-113). overpass-api.de is a community service: about 10,000
+    # requests and 1 GB a day per user, and apps that only read OSM data are discouraged
+    # there, so this is for a low-traffic demo (§21). Point it at a self-hosted or
+    # commercial instance for anything more.
+    overpass_url: str = "https://overpass-api.de/api/interpreter"
+    overpass_timeout_s: float = 30.0  # §13.3; the query itself asks the server for 25 s
+    overpass_min_interval_s: float = 5.0  # one batched query per destination anyway
+    places_radius_m: int = 8000
+    places_cache_ttl_days: int = 30
 
     @field_validator("jwt_secret", mode="before")
     @classmethod

@@ -77,7 +77,34 @@ async def get_json(
     backoff_s: float,
     throttle: Throttle | None = None,
 ) -> Any | Unavailable:
-    """GET a JSON document with timeout, retries and backoff. Never raises.
+    """GET a JSON document with timeout, retries and backoff. Never raises."""
+    return await request_json(
+        client,
+        "GET",
+        url,
+        provider=provider,
+        params=params,
+        timeout_s=timeout_s,
+        retries=retries,
+        backoff_s=backoff_s,
+        throttle=throttle,
+    )
+
+
+async def request_json(
+    client: httpx.AsyncClient,
+    method: str,
+    url: str,
+    *,
+    provider: str,
+    params: list[tuple[str, str]] | None = None,
+    form: dict[str, str] | None = None,  # sent as a form body (POST)
+    timeout_s: float,
+    retries: int,
+    backoff_s: float,
+    throttle: Throttle | None = None,
+) -> Any | Unavailable:
+    """Fetch a JSON document with timeout, retries and backoff. Never raises.
 
     Retries timeouts, connection errors, 429 and 5xx; other 4xx answers are final.
     """
@@ -91,7 +118,9 @@ async def get_json(
         started = time.perf_counter()
         retryable = True
         try:
-            response = await client.get(url, params=tuple(params), timeout=timeout_s)
+            response = await client.request(
+                method, url, params=tuple(params or ()), data=form, timeout=timeout_s
+            )
         except httpx.TimeoutException:
             last = Unavailable(provider, "provider_timeout", f"{provider} did not answer in time.")
             outcome = "timeout"
