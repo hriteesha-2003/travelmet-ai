@@ -68,13 +68,20 @@ class Settings(BaseSettings):
     overpass_timeout_s: float = 30.0  # §13.3; the query itself asks the server for 25 s
     overpass_min_interval_s: float = 5.0  # one batched query per destination anyway
     places_radius_m: int = 8000
-    places_cache_ttl_days: int = 30
+    places_cache_ttl_days: int = 7  # §11.1
     # Routes: the OSRM demo server has no SLA and serves car routes only, whatever
     # profile is asked for (A-03, ADR 0007). For development and a low-traffic demo.
     osrm_base_url: str = "https://router.project-osrm.org"
     osrm_timeout_s: float = 10.0  # §13.3
     osrm_min_interval_s: float = 1.0
-    routing_cache_ttl_days: int = 30
+    routing_cache_ttl_days: int = 7  # §11.1
+    # Weather: Open-Meteo. Free API is for non-commercial use, under 10,000 calls a day;
+    # data CC BY 4.0, credited "Weather data by Open-Meteo.com" (ADR 0008).
+    open_meteo_forecast_url: str = "https://api.open-meteo.com/v1/forecast"
+    open_meteo_archive_url: str = "https://archive-api.open-meteo.com/v1/archive"
+    open_meteo_timeout_s: float = 8.0  # §13.3
+    forecast_cache_ttl_hours: int = 3  # §11.1
+    climate_cache_ttl_days: int = 30  # past years do not change
 
     @field_validator("jwt_secret", mode="before")
     @classmethod

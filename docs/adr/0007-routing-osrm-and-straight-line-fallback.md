@@ -24,7 +24,7 @@ rules for modes OSRM cannot route: walking = distance ÷ 4.5 km/h, transit = dri
   driving profile only, and **always** return a result; they never return `Unavailable`,
   because §9.2 continues with straight lines.
 - **OSRM answers**: `api_live`, name "OSRM", status verified, confidence high, ODbL with
-  OpenStreetMap attribution, `approximate=False`. Cached 30 days, keyed by the points
+  OpenStreetMap attribution, `approximate=False`. Cached 7 days (§11.1), keyed by the points
   rounded to 5 decimals (about 1 m).
 - **Fallback** on timeout, connection error, any non-200 after the retries, a non-JSON
   answer, a code other than `Ok`, or a wrong-sized answer: distance = straight line × 1.3;

@@ -49,8 +49,8 @@ a cache, and duplicates merged. A-02 assumed public Overpass tolerates this.
   ADR 0004); anything else, a non-JSON answer, an unexpected shape, or a 200 whose
   `remark` reports an error (Overpass's way of saying the query timed out) becomes
   `Unavailable(reason="places_unavailable")`. Failures are never cached.
-- **Cache**: 30 days per (centre rounded to 4 decimals, radius, query version), so a
-  destination is queried at most about once a month and E19 (Overpass down, cache
+- **Cache**: 7 days (§11.1) per (centre rounded to 4 decimals, radius, query version), so a
+  destination is queried at most about once a week and E19 (Overpass down, cache
   present) plans from the cache. `QUERY_VERSION` is bumped whenever the query or the
   normalisation changes.
 - **Server**: `OVERPASS_URL` stays at overpass-api.de as §8.3 says, for a low-traffic demo
