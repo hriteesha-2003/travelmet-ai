@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 
 import { Button } from "@/design-system/primitives/button";
 import { DateRangePicker } from "@/design-system/primitives/date-range-picker";
@@ -131,6 +131,8 @@ export function CreateTripPage() {
   const [serverErrors, setServerErrors] = useState<Partial<Record<FormControl, string>>>({});
   const formRef = useRef<HTMLFormElement>(null);
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const suggested = params.get("destination")?.slice(0, 100) ?? undefined;
   const queryClient = useQueryClient();
   const ids = { origin: useId(), budget: useId(), notes: useId(), style: useId(), interests: useId(), transport: useId(), pace: useId(), stay: useId(), dates: useId() };
 
@@ -230,6 +232,7 @@ export function CreateTripPage() {
             <Section step={1} title="Where & when">
               <div data-control="destination">
                 <DestinationCombobox
+                  initialQuery={suggested}
                   value={form.destination}
                   onChange={(place) => update("destination", place)}
                   error={errors.destination}

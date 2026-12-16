@@ -1,0 +1,59 @@
+import { CalendarDays, Users, Wallet } from "lucide-react";
+
+import { Badge } from "@/design-system/primitives/badge";
+import { CoverageBadge } from "@/features/destinations/CoverageBadge";
+import type { Trip } from "@/lib/api/generated";
+
+import { tripBudget, tripDates } from "./trip-format";
+
+const STATUS: Record<Trip["status"], { label: string; variant: "sand" | "info" | "warning" | "success" }> = {
+  draft: { label: "Draft", variant: "sand" },
+  planning: { label: "Planning", variant: "info" },
+  in_review: { label: "In review", variant: "warning" },
+  approved: { label: "Approved", variant: "success" },
+};
+
+/** One trip on the dashboard (S4 TripCard): where, when, who, budget, status and coverage. */
+export function TripCard({ trip }: { trip: Trip }) {
+  const status = STATUS[trip.status];
+  const { name, region, country } = trip.destination;
+  // City-states ("Singapore, Singapore") need no second line.
+  const place = [region, country].filter((part) => part && part !== name).join(", ");
+  return (
+    <article
+      aria-labelledby={`trip-${trip.id}`}
+      className="flex flex-col gap-3 rounded-card border border-line bg-surface p-5 shadow-sm"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 id={`trip-${trip.id}`} className="truncate font-display text-h3 text-ink-900">
+            {trip.destination.name}
+          </h3>
+          {place && <p className="truncate text-small text-ink-600">{place}</p>}
+        </div>
+        <Badge variant={status.variant}>{status.label}</Badge>
+      </div>
+      <ul className="flex flex-wrap gap-x-5 gap-y-1 text-small text-ink-900">
+        <li className="flex items-center gap-1.5">
+          <CalendarDays aria-hidden="true" className="size-4 text-ink-600" />
+          <span className="tabular">{tripDates(trip)}</span>
+          <span className="text-ink-600">
+            · {trip.days} {trip.days === 1 ? "day" : "days"}
+          </span>
+        </li>
+        <li className="flex items-center gap-1.5">
+          <Users aria-hidden="true" className="size-4 text-ink-600" />
+          {trip.travellers} {trip.travellers === 1 ? "traveller" : "travellers"}
+        </li>
+        <li className="flex items-center gap-1.5">
+          <Wallet aria-hidden="true" className="size-4 text-ink-600" />
+          <span className="tabular">{tripBudget(trip)}</span>
+        </li>
+      </ul>
+      <div className="flex flex-wrap items-center gap-2">
+        <CoverageBadge tier={trip.destination.tier} />
+        {trip.out_of_date && <Badge variant="warning">Plan out of date</Badge>}
+      </div>
+    </article>
+  );
+}

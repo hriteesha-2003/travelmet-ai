@@ -1,15 +1,12 @@
-import { LogOut, Map, Plus } from "lucide-react";
+import { LogOut, Plus } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { useAuth } from "@/features/auth/auth-context";
 import { Button } from "@/design-system/primitives/button";
-import { EmptyState } from "@/design-system/primitives/states";
+import { TripList } from "@/features/trips/TripList";
 
-/**
- * S4, first part: greeting and the "Plan a new trip" card. T-111 adds the trip list
- * (Upcoming / In review / Past) from GET /trips.
- */
+/** S4 Dashboard: greeting, "Plan a new trip" card, and the trip list (T-111). */
 export function DashboardPage() {
   const { state, signOut } = useAuth();
   const navigate = useNavigate();
@@ -53,12 +50,12 @@ export function DashboardPage() {
             </Link>
           </Button>
         </section>
-        <EmptyState
-          className="mt-8"
-          icon={<Map aria-hidden="true" />}
-          title="Your trips will appear here"
-          description="Saved trips are listed here soon, grouped into upcoming, in review and past."
-        />
+        <section aria-labelledby="your-trips" className="mt-10 flex flex-col gap-4">
+          <h2 id="your-trips" className="font-display text-h2 text-ink-900">
+            Your trips
+          </h2>
+          <TripList />
+        </section>
       </main>
     </div>
   );

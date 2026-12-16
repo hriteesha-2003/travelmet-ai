@@ -24,6 +24,8 @@ type Props = {
   className?: string;
   /** A field error from the form (e.g. "Choose a destination from the list."). */
   error?: string;
+  /** Text to start searching with, e.g. from a "Plan a trip to Jaipur" link. */
+  initialQuery?: string;
 };
 
 /**
@@ -37,10 +39,11 @@ export function DestinationCombobox({
   label = "Destination",
   className,
   error,
+  initialQuery,
 }: Props) {
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [text, setText] = useState(value ? placeLabel(value) : "");
+  const [text, setText] = useState(value ? placeLabel(value) : (initialQuery ?? ""));
   const [open, setOpen] = useState(false);
   const search = useDestinationSearch(value ? "" : text);
   const items = search.data?.items ?? [];
@@ -91,6 +94,8 @@ export function DestinationCombobox({
             onValueChange={edit}
             onFocus={() => setOpen(true)}
             onBlur={() => setOpen(false)}
+            // A suggested place opens its results straight away.
+            autoFocus={Boolean(initialQuery) && !value}
             placeholder="Search a city, e.g. Jaipur"
             autoComplete="off"
             aria-invalid={error ? true : undefined}
