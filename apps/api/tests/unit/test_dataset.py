@@ -174,7 +174,9 @@ def test_missing_values_are_listed() -> None:
 
 def test_only_a_passed_audit_makes_a_destination_curated(tmp_path: Path) -> None:
     data = jaipur()
-    assert load_dataset(write(tmp_path, data)).tier == "map_only"
+    for status in ("pending", "failed"):
+        data["audit"]["status"] = status
+        assert load_dataset(write(tmp_path, data)).tier == "map_only"
     data["audit"]["status"] = "passed"
     assert load_dataset(write(tmp_path, data)).tier == "curated"
 
@@ -183,7 +185,7 @@ def test_the_seeded_document_keeps_exact_amounts_and_the_tier() -> None:
     doc = document(load_dataset(DATA_DIR / "kolkata.yaml"), NOW)
     assert doc["slug"] == "kolkata"
     assert doc["centre"] == {"lat": 22.5726, "lon": 88.3639}
-    assert doc["tier"] == "map_only"
+    assert doc["tier"] == "curated"  # its audit passed (data/destinations/kolkata.yaml)
     assert doc["stay"]["budget"]["per_room_night"]["typical"] == "2750.5"  # a string, never a float
     assert doc["seeded_at"] == NOW
 

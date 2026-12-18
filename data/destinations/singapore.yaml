@@ -10,9 +10,10 @@ radius_km: 10
 currency: SGD
 time_zone: Asia/Singapore
 reviewed_at: 2026-12-16
-reviewer: Travelmet (first draft; to be checked by the developer)
+reviewer: Travelmet first draft, approved by the developer on 2026-12-18
 audit:
-  status: pending
+  status: passed
+  audited_on: 2026-12-16
   report: docs/coverage/singapore.md
 
 stay:
