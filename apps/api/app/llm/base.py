@@ -28,13 +28,14 @@ JsonSchema = dict[str, Any]
 FinishReason = Literal["stop", "length", "other"]
 
 # Stable codes for `LlmError.code`. The job fails `llm_unavailable` (§13.3) for the
-# first four; T-118 treats `llm_bad_response` and a "length" finish as invalid output.
+# first five; `llm_invalid_output` comes from the structured-output helper (T-118).
 LlmErrorCode = Literal[
     "llm_timeout",  # no answer within LLM_TIMEOUT_S
     "llm_unavailable",  # unreachable, or 5xx after retries
     "llm_rate_limited",  # 429 after retries
     "llm_bad_request",  # 4xx: wrong model name, bad key, unsupported option
     "llm_bad_response",  # 200 with a body we cannot read
+    "llm_invalid_output",  # the answer broke the schema, and so did its one repair (§17)
 ]
 
 

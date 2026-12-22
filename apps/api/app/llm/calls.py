@@ -6,12 +6,14 @@ skip the record. One document per call, success or failure:
     {job_id, node, kind, attempt, provider, model, input_tokens, output_tokens,
      latency_ms, outcome, created_at}
 
-`outcome` is "ok", "truncated" (the answer hit the token limit) or an `LlmError` code.
+`outcome` is "ok", "truncated" (the answer hit the token limit), "invalid_output" (it
+broke the schema; set by the T-118 helper) or an `LlmError` code.
 Records hold no prompt or answer text and no personal data, and expire after 90 days
 (§16.9). A failed write is logged and ignored: metrics must never fail a plan.
 """
 
 import logging
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from typing import Any, Literal, Protocol
@@ -115,7 +117,12 @@ class LlmClient:
         options: GenerateOptions | None = None,
         *,
         context: CallContext,
+        outcome_of: Callable[[LlmResponse], str] | None = None,
     ) -> LlmResponse:
+        """Call the model and record it. `outcome_of` names the recorded outcome of an
+        answered call (the T-118 helper passes one that checks the schema); by default
+        it is "ok", or "truncated" when the answer was cut off.
+        """
         try:
             response = await self._provider.generate_structured(messages, output_schema, options)
         except LlmError as error:
@@ -124,7 +131,7 @@ class LlmClient:
         except Exception:
             await self._record(context, "internal_error", latency_ms=0.0)
             raise
-        outcome = "truncated" if response.finish_reason == "length" else "ok"
+        outcome = outcome_of(response) if outcome_of else default_outcome(response)
         await self._record(
             context,
             outcome,
@@ -160,3 +167,7 @@ class LlmClient:
                 created_at=self._clock(),
             )
         )
+
+
+def default_outcome(response: LlmResponse) -> str:
+    return "truncated" if response.finish_reason == "length" else "ok"
