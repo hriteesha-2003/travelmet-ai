@@ -8,7 +8,8 @@ the numbers; the rest are recorded in docs/adr/0013-planning-graph-and-checkpoin
 
 from pydantic import BaseModel, ConfigDict
 
-from app.modules.trips.options import Interest, Pace
+from app.integrations.routing import LegMode
+from app.modules.trips.options import Interest, Pace, Transport
 
 
 class PaceRules(BaseModel):
@@ -32,6 +33,34 @@ PACE_RULES: dict[Pace, PaceRules] = {
 # (about 12 sights and 6 places to eat a day, §10.5), so clustering has room to choose.
 ATTRACTIONS_PER_DAY = 20
 FOOD_PER_DAY = 10
+
+# Cluster into days shows the Planner this many per day (§10.5: "about 12 attractions
+# and 6 restaurants per day", to keep prompts small for local models).
+PLANNER_ATTRACTIONS_PER_DAY = 12
+PLANNER_FOOD_PER_DAY = 6
+
+# Each day's group holds at least this many times its pace's stops (or an equal share
+# of a thin pool), so the Planner and the critic's swaps (§10.4) have nearby choices.
+DAY_CHOICE = 2
+
+# The critic's travel checks (§10.4): travel over 30% of a day's active time (visit plus
+# travel minutes), or any leg over 60 minutes, draws a warning. Suggested days stay
+# within both. A percentage, so the comparison is exact.
+TRAVEL_SHARE_WARN_PCT = 30
+LONG_LEG_MIN = 60
+
+# §8.5: a leg up to 1.5 km is walked, whatever the trip's transport.
+WALK_MAX_M = 1500
+
+
+def leg_mode(transport: Transport, distance_m: float) -> LegMode:
+    """How a traveller covers one leg. Longer legs use the trip's transport; "mixed"
+    takes a taxi (or auto-rickshaw) beyond walking distance. No transit routing exists
+    (D-11): transit time is the §8.3 rule, driving time × 1.5."""
+    if transport == "walking" or distance_m <= WALK_MAX_M:
+        return "walk"
+    return "transit" if transport == "public_transit" else "taxi"
+
 
 # Score = INTEREST_WEIGHT × interest match + NEAR_WEIGHT × closeness to the centre, where
 # interest match is the share of the trip's interests the place serves and closeness

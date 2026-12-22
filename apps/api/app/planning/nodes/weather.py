@@ -12,14 +12,14 @@ from app.integrations.weather import WeatherResult
 from app.planning.deps import PlanDeps, step
 from app.planning.state import PlanState
 
-NODE = "check_weather"
+NODE = "fetch_weather"
 
 
-async def check_weather(state: PlanState, runtime: Runtime[PlanDeps]) -> PlanState:
+async def fetch_weather(state: PlanState, runtime: Runtime[PlanDeps]) -> PlanState:
     deps = runtime.context
     context = state["context"]
     services = deps.services
-    async with step(deps, NODE, "Checking the weather"):
+    async with step(deps, NODE, "Checking available weather"):  # §S6
         weather = await services.weather.for_dates(
             context.search.lat,
             context.search.lon,
@@ -43,14 +43,20 @@ async def check_weather(state: PlanState, runtime: Runtime[PlanDeps]) -> PlanSta
 
 
 def summary(weather: WeatherResult, counts: Counter[str]) -> str:
-    if counts["unavailable"] == len(weather.days):
-        return "Weather is unavailable for these dates"
-    parts = [
-        f"a forecast for {_days(counts['forecast'])}" if counts["forecast"] else "",
-        f"typical weather for {_days(counts['historical'])}" if counts["historical"] else "",
-        f"nothing for {_days(counts['unavailable'])}" if counts["unavailable"] else "",
-    ]
-    return "Weather: " + ", ".join(p for p in parts if p)
+    """The planning screen's wording (§S6): "Forecast for {n} days" or "Typical
+    weather for these dates", and what is missing."""
+    forecast, typical, missing = counts["forecast"], counts["historical"], counts["unavailable"]
+    if missing == len(weather.days):
+        return "Weather unavailable"
+    if forecast:
+        parts = [f"Forecast for {_days(forecast)}"]
+        if typical:
+            parts.append(f"typical weather for {_days(typical)}")
+    else:
+        parts = ["Typical weather for these dates"]
+    if missing:
+        parts.append(f"no weather for {_days(missing)}")
+    return ", ".join(parts)
 
 
 def _days(n: int) -> str:

@@ -22,7 +22,7 @@ from app.planning.graph import GraphWorkflow, build_graph
 from app.planning.workflow import PlanningFailed
 from tests.unit.planning_fakes import FakePlaces, World
 
-STATE_KEYS = {"context", "candidates", "weather", "costs"}
+STATE_KEYS = {"context", "candidates", "weather", "costs", "clusters"}
 
 
 def memory() -> InMemorySaver:
@@ -69,10 +69,11 @@ def test_the_graph_has_the_blueprints_shape() -> None:
     assert edges == {
         ("__start__", "load_context"),
         ("load_context", "research_places"),
-        ("research_places", "check_weather"),
+        ("research_places", "fetch_weather"),
         ("research_places", "estimate_costs"),
-        ("check_weather", "__end__"),
-        ("estimate_costs", "__end__"),
+        ("fetch_weather", "cluster_days"),
+        ("estimate_costs", "cluster_days"),
+        ("cluster_days", "__end__"),
     }
 
 
@@ -80,25 +81,27 @@ def test_a_run_saves_a_checkpoint_after_every_step() -> None:
     world, saver = World(), memory()
     failure = run(world, saver)
 
-    # Research, weather and costs ran for real; the steps after them come in T-122+.
+    # Every node so far ran for real; the Planner and the rest come in T-123+.
     assert failure.code == "planner_not_ready"
     saved = asyncio.run(history(saver, world))
-    assert [t.metadata["step"] for t in saved] == [-1, 0, 1, 2, 3]
+    assert [t.metadata["step"] for t in saved] == [-1, 0, 1, 2, 3, 4]
     held = [STATE_KEYS & set(t.checkpoint["channel_values"]) for t in saved]
     assert held == [
         set(),  # the input
         set(),  # the run started
         {"context"},  # after load_context
         {"context", "candidates"},  # after research_places
-        STATE_KEYS,  # after check_weather ∥ estimate_costs
+        {"context", "candidates", "weather", "costs"},  # after fetch_weather ∥ estimate_costs
+        STATE_KEYS,  # after cluster_days
     ]
     final = saved[-1].checkpoint["channel_values"]
     assert final["context"].destination == "Jaipur"
     assert final["costs"].currency == "INR"
     assert len(final["weather"].days) == 3
+    assert [d.day for d in final["clusters"].days] == [1, 2, 3]
     # A step's results are saved as it finishes, against the checkpoint it ran from.
     written = [sorted(STATE_KEYS & {w[1] for w in t.pending_writes or []}) for t in saved]
-    assert written == [[], ["context"], ["candidates"], ["costs", "weather"], []]
+    assert written == [[], ["context"], ["candidates"], ["costs", "weather"], ["clusters"], []]
 
     kinds = world.progress.kinds()
     assert kinds[:4] == [
@@ -107,12 +110,13 @@ def test_a_run_saves_a_checkpoint_after_every_step() -> None:
         ("research_places", "started"),
         ("research_places", "completed"),
     ]
-    assert sorted(kinds[4:]) == [  # in parallel: either may report first
-        ("check_weather", "completed"),
-        ("check_weather", "started"),
+    assert sorted(kinds[4:8]) == [  # in parallel: either may report first
         ("estimate_costs", "completed"),
         ("estimate_costs", "started"),
+        ("fetch_weather", "completed"),
+        ("fetch_weather", "started"),
     ]
+    assert kinds[8:] == [("cluster_days", "started"), ("cluster_days", "completed")]
 
 
 def test_a_stopped_run_resumes_from_its_last_checkpoint() -> None:
@@ -133,7 +137,7 @@ def test_a_stopped_run_resumes_from_its_last_checkpoint() -> None:
     asyncio.run(stop_part_way())
     graph = build_graph().compile(checkpointer=saver)
     stopped = asyncio.run(graph.aget_state(config(world)))
-    assert stopped.next == ("check_weather",)
+    assert stopped.next == ("fetch_weather",)
     events_before = len(world.progress.events)
 
     world.weather.hold = None
@@ -144,8 +148,10 @@ def test_a_stopped_run_resumes_from_its_last_checkpoint() -> None:
     assert len(world.rates.calls) == 1  # nor were costs
     assert len(world.weather.calls) == 2
     assert world.progress.kinds()[events_before:] == [
-        ("check_weather", "started"),
-        ("check_weather", "completed"),
+        ("fetch_weather", "started"),
+        ("fetch_weather", "completed"),
+        ("cluster_days", "started"),
+        ("cluster_days", "completed"),
     ]
     done = asyncio.run(graph.aget_state(config(world)))
     assert done.next == ()
@@ -162,6 +168,7 @@ def test_a_finished_run_is_not_repeated() -> None:
     assert failure.code == "planner_not_ready"
     assert len(world.progress.events) == events
     assert len(world.places.calls) == 1
+    assert len(world.routing.calls) == 1
 
 
 def test_an_expected_failure_ends_the_run() -> None:
@@ -170,7 +177,7 @@ def test_an_expected_failure_ends_the_run() -> None:
     failure = run(world, saver)
 
     assert failure.code == "places_unavailable"
-    assert world.weather.calls == [] and world.rates.calls == []
+    assert world.weather.calls == [] and world.rates.calls == [] and world.routing.calls == []
     assert world.progress.kinds()[-1] == ("research_places", "failed")
 
 

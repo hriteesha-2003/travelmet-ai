@@ -270,7 +270,7 @@ class EventStore:
 
 class JobProgress:
     """A running job's `JobContext.progress`: writes the node events its nodes report,
-    e.g. `node("completed", "cluster_days", "Grouped 38 places into 3 days", {...})`."""
+    e.g. `node("completed", "cluster_days", "Grouped into 3 days", {...})`."""
 
     def __init__(self, store: EventStore, *, user_id: str, job_id: str, clock: Clock) -> None:
         self._store = store

@@ -67,14 +67,15 @@ KEEP_TAGS = frozenset(
 async def research_places(state: PlanState, runtime: Runtime[PlanDeps]) -> PlanState:
     deps = runtime.context
     context = state["context"]
-    async with step(deps, NODE, f"Finding places near {context.destination}"):
+    async with step(deps, NODE, "Finding places that match your interests"):  # §S6
         candidates = await find_candidates(deps, context)
+    kept = len(candidates.attractions) + len(candidates.food)
     await deps.job.progress.node(
         "completed",
         NODE,
-        f"Found {candidates.found_attractions} places to visit "
-        f"and {candidates.found_food} places to eat",
+        f"Found {kept} candidate places",  # the planning screen's wording (§S6)
         {
+            "places": kept,
             "attractions": candidates.found_attractions,
             "food": candidates.found_food,
             "kept_attractions": len(candidates.attractions),

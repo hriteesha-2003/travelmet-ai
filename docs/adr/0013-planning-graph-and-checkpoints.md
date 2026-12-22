@@ -3,7 +3,8 @@
 - Status: accepted
 - Date: 2026-12-22
 - Related: blueprint §8.2, §8.5, §8.7, §10.1, §10.2, §10.3, §10.5, §10.6, §11.1,
-  §13.3, §16.8, §17; PLAN-02, PLAN-07; task T-121; risk K8; ADRs 0010, 0011, 0012
+  §13.3, §16.8, §17, §S6; PLAN-02, PLAN-07; tasks T-121, T-122; risk K8; ADRs 0007,
+  0010, 0011, 0012
 
 ## Context
 
@@ -57,12 +58,15 @@ user data into the trace service LangGraph can report to.
 
 ### The graph and the runs
 
-- `load_context → research_places → check_weather ∥ estimate_costs → END`. The
-  node is called `check_weather` because LangGraph forbids a node and a state key
-  with the same name. T-122 replaces `END` with cluster-into-days.
+- `load_context → research_places → fetch_weather ∥ estimate_costs → cluster_days
+  → END` (T-122 added `cluster_days`, after both parallel branches). Node names are
+  §S6's stage names, which the planning screen shows. LangGraph forbids a node and a
+  state key with the same name, and §S6's `fetch_weather` writes `weather`, so they
+  never clash.
 - The state is a `TypedDict` of Pydantic models (`context`, `candidates`, `weather`,
-  `costs`), and each node returns only its own keys. The services and the job are
-  LangGraph's runtime context, which is not checkpointed and is rebuilt on resume.
+  `costs`, `clusters`), and each node returns only its own keys. The services and the
+  job are LangGraph's runtime context, which is not checkpointed and is rebuilt on
+  resume.
 - Runs use `durability="sync"`: each checkpoint is written before the next step
   starts. In a run, the input checkpoint is followed by one per step. A step's
   results are saved against the checkpoint it ran from, so a parallel branch that
@@ -111,11 +115,28 @@ user data into the trace service LangGraph can report to.
     amounts and marks the conversion unavailable.
   - Map-only: every value is unavailable with reason `no_cost_data`.
   - The budget formulas belong to T-125.
+- **Cluster into days** (T-122) never fails.
+  - The best 100 sights (OSRM's table limit) get a road matrix. When OSRM fails, the
+    adapter's labelled straight-line estimate stands in (ADR 0007). `clusters` records
+    which one was used, and the completed message says when times are estimates.
+  - k-medoids on road distance (the average of the two directions, in whole metres),
+    with k = trip days and PAM's BUILD start. Every place joins its nearest centre,
+    so a neighbourhood stays on one day; days are not evened out. A day with fewer
+    than twice its pace's stops (or an equal share of a thin pool) takes the places
+    cheapest to move, along chains of moves between days.
+  - Each day offers the Planner its best 12 sights and its 6 nearest places to eat
+    (§10.5). A place to eat goes to one day only.
+  - Each day's `suggested` stops are its best sights in score order, each inserted
+    where it adds least travel (the later position on a tie, keeping score order),
+    while the day stays within its pace and the critic's travel warnings (§10.4).
+    That proves every day can be planned within its limits, and gives a fallback
+    order. Travel follows the trip's transport; legs up to 1.5 km are walked (§8.5).
+  - Deterministic: the result doesn't depend on the order places arrive in.
 - **Progress** (PLAN-07): every node reports `node.started`, and `node.completed`
-  with a message from real counts. An expected failure reports `node.failed` with its
-  §17 message and code. An unexpected one reports `node.failed` with a generic message
-  and `internal_error`. Cancellation (a worker shutting down) reports nothing, and the
-  run resumes.
+  with a message from real counts; labels and completed messages use §S6's wording.
+  An expected failure reports `node.failed` with its §17 message and code. An
+  unexpected one reports `node.failed` with a generic message and `internal_error`.
+  Cancellation (a worker shutting down) reports nothing, and the run resumes.
 
 ### Starting values (tuned in the baseline, §19)
 
@@ -126,6 +147,11 @@ user data into the trace service LangGraph can report to.
 | Pool kept per trip day | 20 sights, 10 places to eat | Above §10.5's ~12 and ~6 shown to the Planner |
 | Score | 0.7 × share of the trip's interests served + 0.3 × closeness | Ties go to the nearer place, then the smaller id |
 | Closeness | 1 at the centre, 0 at the radius | — |
+| Shown to the Planner per day | 12 sights, 6 places to eat | §10.5 "about 12 attractions and 6 restaurants" |
+| Fewest sights a day's group holds | 2 × the pace's stops (at most 12) | Room for the Planner and the critic's swaps |
+| Suggested day: travel share | ≤ 30% of visit + travel minutes | §10.4 warning threshold |
+| Suggested day: longest leg | ≤ 60 minutes | §10.4 warning threshold |
+| Walked leg | ≤ 1.5 km, whatever the transport | §8.5 |
 
 Interest per kind of place is a fixed table (`app/planning/rules.py`). A museum's
 `museum=*` subject can add `art` or `history`.
@@ -140,7 +166,7 @@ a destination.
 
 ## Consequences
 
-- Every planning run leaves about 5 checkpoint documents now (about 10 once all
+- Every planning run leaves about 6 checkpoint documents now (about 10 once all
   nodes exist), plus their writes. Both expire after 30 days.
 - A crashed run resumes without repeating finished nodes: no second Overpass query,
   rate lookup or LLM call.

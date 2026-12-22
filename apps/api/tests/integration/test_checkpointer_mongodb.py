@@ -173,7 +173,7 @@ def test_it_answers_exactly_as_the_in_memory_saver() -> None:
         for thread in ("finished", "stopped"):
             everything = await listed(memory, conf(thread))
             assert everything == await listed(mongo, conf(thread))
-            assert len(everything) == (5 if thread == "finished" else 4)
+            assert len(everything) == (6 if thread == "finished" else 4)
             assert same(await memory.aget_tuple(conf(thread))) == same(
                 await mongo.aget_tuple(conf(thread))
             )
@@ -276,9 +276,11 @@ def test_a_stopped_run_resumes_on_another_worker() -> None:
         assert state.next == ()
         assert state.values["costs"].currency == "INR"
         assert state.values["weather"].days[0].source.status == "forecast"
-        # One checkpoint per step: input, start, context, candidates, weather ∥ costs.
+        assert state.values["clusters"].days[0].day == 1
+        # One checkpoint per step: input, start, context, candidates, weather ∥ costs,
+        # clusters.
         stored = db[checkpointer.COLLECTION]
-        assert await stored.count_documents({"thread_id": world.thread_id}) == 5
+        assert await stored.count_documents({"thread_id": world.thread_id}) == 6
 
     in_db(test)
 

@@ -17,6 +17,7 @@ from app.core.db import Document
 from app.integrations.base import Unavailable
 from app.integrations.fx import FxRate
 from app.integrations.places import PlacesResult
+from app.integrations.routing import Matrix, Point
 from app.integrations.weather import WeatherResult
 from app.modules.destinations.dataset import Dataset, Defaults
 from app.planning.workflow import JobContext, PlanningFailed
@@ -54,6 +55,10 @@ class Rates(Protocol):
     async def rate(self, base: str, quote: str) -> FxRate | Unavailable: ...
 
 
+class Routing(Protocol):
+    async def matrix(self, points: list[Point]) -> Matrix: ...
+
+
 @dataclass(frozen=True)
 class Services:
     """Built once per worker (app/workers/settings.py) and shared by every run."""
@@ -63,6 +68,7 @@ class Services:
     places: Places
     weather: WeatherSource
     rates: Rates
+    routing: Routing
     clock: Clock
     default_radius_m: int  # PLACES_RADIUS_M: the search radius outside curated areas
 

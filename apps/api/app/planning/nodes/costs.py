@@ -45,7 +45,7 @@ ROOM_OCCUPANCY = 2  # §8.4: adults per room
 async def estimate_costs(state: PlanState, runtime: Runtime[PlanDeps]) -> PlanState:
     deps = runtime.context
     context, candidates = state["context"], state["candidates"]
-    async with step(deps, NODE, "Estimating costs"):
+    async with step(deps, NODE, "Estimating costs from our price index"):  # §S6
         costs = await estimate(deps, context, candidates)
     await deps.job.progress.node("completed", NODE, *summary(costs, context))
     return {"costs": costs}
@@ -115,22 +115,23 @@ def summary(costs: CostEstimates, context: PlanContext) -> tuple[str, dict[str, 
         return "No price data for this destination; costs will show as unavailable", {
             "costs": "unavailable"
         }
-    known = sum(
-        1 for f in costs.fees if f.domestic.value is not None or f.foreign.value is not None
-    )
+    # The planning screen's wording (§S6): "{n} items priced, {m} unavailable". An item
+    # is a stay rate, a meal, a way of getting around, or a sight's entry fee.
+    rates: list[Fact[Any]] = [costs.stay_per_room_night, *costs.meals.values(), costs.taxi]
+    rates += [r for r in (costs.auto_rickshaw, costs.transit_ride, costs.transit_day_pass) if r]
+    known = [r.value is not None for r in rates]
+    known += [f.domestic.value is not None or f.foreign.value is not None for f in costs.fees]
+    priced, missing = sum(known), len(known) - sum(known)
     fx = costs.fx
     converted = fx is not None and fx.rate.value is not None
-    message = (
-        f"Estimated costs in {costs.currency}; "
-        f"entry fees known for {known} of {len(costs.fees)} sights"
-    )
+    message = f"{priced} items priced, {missing} unavailable"
     if not converted:
         message += f"; conversion to {context.currency} unavailable"
     return message, {
         "costs": "estimated",
         "currency": costs.currency,
-        "fees_known": known,
-        "sights": len(costs.fees),
+        "priced": priced,
+        "unavailable": missing,
         "fx": "available" if converted else "unavailable",
     }
 

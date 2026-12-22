@@ -19,6 +19,7 @@ from app.integrations.base import make_http_client
 from app.integrations.cache import MongoCache
 from app.integrations.fx import FrankfurterRates
 from app.integrations.places import OverpassPlaces
+from app.integrations.routing import OsrmRouting
 from app.integrations.weather import OpenMeteoWeather
 from app.modules.destinations.repository import DestinationRepository
 from app.modules.jobs.events import EventStore, RedisDoorbell
@@ -52,6 +53,7 @@ async def startup(ctx: dict[str, Any]) -> None:
         places=OverpassPlaces(client=http, cache=cache, settings=settings),
         weather=OpenMeteoWeather(client=http, cache=cache, settings=settings),
         rates=FrankfurterRates(client=http, cache=cache, settings=settings),
+        routing=OsrmRouting(client=http, cache=cache, settings=settings),
         clock=system_clock,
         default_radius_m=settings.places_radius_m,
     )

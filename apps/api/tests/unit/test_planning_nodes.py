@@ -26,7 +26,7 @@ from app.planning.deps import FAILED, PlanDeps
 from app.planning.nodes.context import COVERAGE_INSUFFICIENT, TRIP_INVALID, load_context
 from app.planning.nodes.costs import NO_COST_DATA, NO_FEE_DATA, estimate_costs, to_minor
 from app.planning.nodes.research import TOO_FEW, UNAVAILABLE, research_places
-from app.planning.nodes.weather import check_weather, summary
+from app.planning.nodes.weather import fetch_weather, summary
 from app.planning.rules import PACE_RULES
 from app.planning.state import FareRule, PlanState, SearchArea
 from app.planning.workflow import PlanningFailed
@@ -196,8 +196,9 @@ def test_research_keeps_the_best_places_for_each_day() -> None:
     assert [c.name for c in candidates.food[:3]] == ["Food 0", "Food 1", "Food 2"]
 
     done = world.progress.of("research_places")[-1]
-    assert done.message == "Found 34 places to visit and 30 places to eat"
+    assert done.message == "Found 30 candidate places"  # the kept pools: 20 + 10
     assert done.data == {
+        "places": 30,
         "attractions": 34,
         "food": 30,
         "kept_attractions": 20,
@@ -308,12 +309,12 @@ def test_missing_durations_are_an_operator_error(caplog: pytest.LogCaptureFixtur
     assert "durations_missing" in caplog.messages
 
 
-# --- check_weather -----------------------------------------------------------------
+# --- fetch_weather -----------------------------------------------------------------
 
 
 def test_weather_for_every_trip_day() -> None:
     world = World()
-    state = through(world, load_context, check_weather)
+    state = through(world, load_context, fetch_weather)
 
     assert world.weather.calls == [
         {
@@ -325,18 +326,18 @@ def test_weather_for_every_trip_day() -> None:
         }
     ]
     assert [d.date for d in state["weather"].days] == state["context"].dates
-    done = world.progress.of("check_weather")[-1]
-    assert done.message == "Weather: a forecast for 3 days"
+    done = world.progress.of("fetch_weather")[-1]
+    assert done.message == "Forecast for 3 days"
     assert done.data == {"forecast": 3, "historical": 0, "unavailable": 0}
 
 
 def test_unavailable_weather_does_not_stop_the_plan() -> None:
     world = World(weather=FakeWeather(all_unavailable(date(2027, 1, 14), 3)))
-    state = through(world, load_context, check_weather)
+    state = through(world, load_context, fetch_weather)
 
     assert all(d.value is None for d in state["weather"].days)
-    done = world.progress.of("check_weather")[-1]
-    assert (done.event, done.message) == ("completed", "Weather is unavailable for these dates")
+    done = world.progress.of("fetch_weather")[-1]
+    assert (done.event, done.message) == ("completed", "Weather unavailable")
     assert done.data == {"forecast": 0, "historical": 0, "unavailable": 3}
 
 
@@ -350,7 +351,7 @@ def test_weather_summary_names_each_kind() -> None:
     mixed = WeatherResult(days=[forecast(day, 1).days[0], typical, no_weather(day, "x")])
     counts = Counter({"forecast": 1, "historical": 1, "unavailable": 1})
     assert summary(mixed, counts) == (
-        "Weather: a forecast for 1 day, typical weather for 1 day, nothing for 1 day"
+        "Forecast for 1 day, typical weather for 1 day, no weather for 1 day"
     )
 
 
@@ -457,9 +458,12 @@ def test_costs_convert_to_the_trips_currency() -> None:
     assert costs.fx is not None
     assert (costs.fx.rate.value, costs.fx.rate_date) == (Decimal("0.01198"), date(2026, 12, 21))
     done = world.progress.of("estimate_costs")[-1]
-    # Amber Fort, Hawa Mahal and Albert Hall from the dataset; Central Park is free.
-    assert done.message == "Estimated costs in INR; entry fees known for 4 of 34 sights"
-    assert done.data is not None and done.data["fx"] == "available"
+    # Priced: stay, lunch, dinner, taxi, a transit ride, and the fees of Amber Fort, Hawa
+    # Mahal and Albert Hall (dataset) and Central Park (free). Unavailable: breakfast and
+    # the other 30 sights' fees.
+    assert done.message == "9 items priced, 31 unavailable"
+    assert done.data is not None
+    assert (done.data["priced"], done.data["unavailable"], done.data["fx"]) == (9, 31, "available")
 
 
 def test_a_failed_exchange_rate_keeps_the_local_currency() -> None:
@@ -519,7 +523,7 @@ def test_a_cancelled_step_is_not_reported_as_failed() -> None:
     state = run(world, load_context)
 
     async def stop_part_way() -> None:
-        task = asyncio.create_task(check_weather(state, world.runtime()))
+        task = asyncio.create_task(fetch_weather(state, world.runtime()))
         async with asyncio.timeout(10):
             await world.weather.called.wait()
         task.cancel()
@@ -527,4 +531,4 @@ def test_a_cancelled_step_is_not_reported_as_failed() -> None:
             await task
 
     asyncio.run(stop_part_way())
-    assert [e.event for e in world.progress.of("check_weather")] == ["started"]
+    assert [e.event for e in world.progress.of("fetch_weather")] == ["started"]

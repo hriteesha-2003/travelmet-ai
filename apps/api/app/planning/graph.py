@@ -1,6 +1,6 @@
 """The planning graph (§10.1, PLAN-02) and the workflow the worker runs (§13.1).
 
-    load_context → research_places → check_weather ∥ estimate_costs → (T-122…)
+    load_context → research_places → fetch_weather ∥ estimate_costs → cluster_days → (T-123…)
 
 Each node returns a partial update of `PlanState`; LangGraph saves a checkpoint
 after every step (`durability="sync"`: written before the next step starts), keyed
@@ -8,9 +8,10 @@ by the job's thread id. When arq runs a crashed job again (§13.3), the run resu
 from the last checkpoint: finished nodes are not repeated, and a parallel branch
 that had finished keeps its result.
 
-The nodes after cost estimates arrive in T-122–T-125. Until then a run that gets
-this far fails `planner_not_ready`, after real research, so no job reports a plan
-that was not made.
+Node names are the stage names the planning screen shows (§S6). The Planner,
+validation and save-version nodes arrive in T-123–T-125. Until then a run that gets
+this far fails `planner_not_ready`, after real research and clustering, so no job
+reports a plan that was not made.
 """
 
 import logging
@@ -23,10 +24,11 @@ from langgraph.graph.state import CompiledStateGraph
 from langsmith import tracing_context
 
 from app.planning.deps import PlanDeps, Services
+from app.planning.nodes.clusters import cluster_days
 from app.planning.nodes.context import load_context
 from app.planning.nodes.costs import estimate_costs
 from app.planning.nodes.research import research_places
-from app.planning.nodes.weather import check_weather
+from app.planning.nodes.weather import fetch_weather
 from app.planning.state import PlanState
 from app.planning.workflow import JobContext, PlanningFailed, WorkflowResult
 
@@ -39,15 +41,16 @@ def build_graph() -> StateGraph[PlanState, PlanDeps, PlanState, PlanState]:
     graph = StateGraph(PlanState, context_schema=PlanDeps)
     graph.add_node("load_context", load_context)
     graph.add_node("research_places", research_places)
-    graph.add_node("check_weather", check_weather)
+    graph.add_node("fetch_weather", fetch_weather)
     graph.add_node("estimate_costs", estimate_costs)
+    graph.add_node("cluster_days", cluster_days)
     graph.add_edge(START, "load_context")
     graph.add_edge("load_context", "research_places")
     # Weather and costs run in parallel (§10.2); costs need the candidates' ids.
-    graph.add_edge("research_places", "check_weather")
+    graph.add_edge("research_places", "fetch_weather")
     graph.add_edge("research_places", "estimate_costs")
-    graph.add_edge("check_weather", END)
-    graph.add_edge("estimate_costs", END)
+    graph.add_edge(["fetch_weather", "estimate_costs"], "cluster_days")  # after both
+    graph.add_edge("cluster_days", END)
     return graph
 
 

@@ -1,8 +1,8 @@
 """The planning graph's state (§10.6): what each node reads and writes.
 
 `PlanState` is a TypedDict of Pydantic models. Each node returns only the keys it
-writes; later tasks add theirs (clusters T-122, draft T-123, issues and attempts
-T-124, version id T-125, review decision T-130).
+writes; later tasks add theirs (draft T-123, issues and attempts T-124, version id
+T-125, review decision T-130).
 
 The checkpointer stores these models and revives exactly the classes in
 `STATE_TYPES`. LangGraph's serializer rebuilds a model as `cls(**obj.model_dump())`
@@ -134,12 +134,42 @@ class CostEstimates(_State):
     fx: Conversion | None  # None: nothing to convert
 
 
+class DayCluster(_State):
+    """One trip day's share of the candidates (ids into `candidates`)."""
+
+    day: int  # 1, 2, …
+    date: date
+    attractions: list[str]  # what the Planner may choose from, best first
+    food: list[str]  # places to eat near them, nearest first; each on one day only
+    # The day's best sights that fit its pace and the critic's travel checks, in visiting
+    # order: proof the day can be planned within its limits, and a fallback order. The
+    # Planner may choose others.
+    suggested: list[str]
+    visit_min: int  # of the suggested stops
+    travel_min: int  # between them, by the trip's transport (legs ≤ 1.5 km walked)
+
+
+class Clusters(_State):
+    """`cluster_days`: one group of nearby candidates per trip day (§10.2)."""
+
+    days: list[DayCluster]
+    approximate: bool  # True: OSRM failed and travel times are straight-line estimates
+    travel_source: SourceRef  # where the travel times came from (OSRM, or the estimate)
+
+
 class PlanState(TypedDict, total=False):
     context: PlanContext
     candidates: Candidates
     weather: WeatherResult
     costs: CostEstimates
+    clusters: Clusters
 
 
 # Every model stored at the top of a state key; nested models are rebuilt by validation.
-STATE_TYPES: tuple[type[BaseModel], ...] = (PlanContext, Candidates, WeatherResult, CostEstimates)
+STATE_TYPES: tuple[type[BaseModel], ...] = (
+    PlanContext,
+    Candidates,
+    WeatherResult,
+    CostEstimates,
+    Clusters,
+)

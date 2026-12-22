@@ -16,17 +16,25 @@ from pydantic import BaseModel
 
 from app.integrations.base import Unavailable
 from app.planning.checkpointer import state_serializer
+from app.planning.nodes.clusters import cluster_days
 from app.planning.nodes.context import load_context
 from app.planning.nodes.costs import estimate_costs
 from app.planning.nodes.research import research_places
-from app.planning.nodes.weather import check_weather
+from app.planning.nodes.weather import fetch_weather
 from app.planning.state import STATE_TYPES, PlanState
-from tests.unit.planning_fakes import FakeRates, FakeWeather, World, all_unavailable, trip_doc
+from tests.unit.planning_fakes import (
+    FakeRates,
+    FakeRouting,
+    FakeWeather,
+    World,
+    all_unavailable,
+    trip_doc,
+)
 
 
 def full_state(world: World) -> PlanState:
     state: PlanState = {}
-    for node in (load_context, research_places, check_weather, estimate_costs):
+    for node in (load_context, research_places, fetch_weather, estimate_costs, cluster_days):
         state.update(asyncio.run(node(state, world.runtime())))
     return state
 
@@ -41,6 +49,7 @@ WORLDS: dict[str, Callable[[], World]] = {
         trip=trip_doc(budget={"amount_minor": 50_000, "currency": "USD"}),
         weather=FakeWeather(all_unavailable(date(2027, 1, 14), 3)),
         rates=FakeRates(Unavailable("frankfurter", "fx_unavailable", "down")),
+        routing=FakeRouting(down=True),
     ),
 }
 
@@ -49,7 +58,7 @@ WORLDS: dict[str, Callable[[], World]] = {
 def test_every_state_value_round_trips(name: str) -> None:
     state = full_state(WORLDS[name]())
     serde = state_serializer()
-    assert set(state) == {"context", "candidates", "weather", "costs"}
+    assert set(state) == {"context", "candidates", "weather", "costs", "clusters"}
     for key, value in state.items():
         assert isinstance(value, BaseModel)
         assert type(value)(**value.model_dump()) == value, key  # what the serializer does

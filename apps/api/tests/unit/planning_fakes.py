@@ -20,6 +20,7 @@ from app.core.provenance import SourceRef
 from app.integrations.base import Unavailable
 from app.integrations.fx import FxRate, same_currency
 from app.integrations.places import Place, PlacesResult, osm_url
+from app.integrations.routing import Matrix, Point, fallback_matrix, straight_line_m
 from app.integrations.weather import DayWeather, Weather, WeatherResult, forecast_source
 from app.integrations.weather import unavailable as no_weather
 from app.modules.destinations.dataset import (
@@ -276,6 +277,36 @@ class FakeRates:
         )
 
 
+class FakeRouting:
+    """A road matrix shaped like OSRM's: road distance = straight line × 1.25, driven at
+    25 km/h. `down=True` returns the adapter's labelled straight-line estimate instead,
+    as the real adapter does when OSRM fails."""
+
+    def __init__(self, *, down: bool = False) -> None:
+        self.down = down
+        self.calls: list[list[Point]] = []
+
+    async def matrix(self, points: list[Point]) -> Matrix:
+        self.calls.append(points)
+        if self.down:
+            return fallback_matrix(points, "routing_unavailable")
+        distance = [[round(straight_line_m(a, b) * 1.25, 1) for b in points] for a in points]
+        return Matrix(
+            points=points,
+            distance_m=distance,
+            duration_s=[[round(d / (25 / 3.6), 1) for d in row] for row in distance],
+            approximate=False,
+            source=SourceRef(
+                type="api_live",
+                name="OSRM",
+                url="https://router.project-osrm.org/table/v1/driving/",
+                retrieved_at=NOW,
+                status="verified",
+                confidence="high",
+            ),
+        )
+
+
 @dataclass
 class Event:
     event: NodeEvent
@@ -310,6 +341,7 @@ class World:
     places: FakePlaces = field(default_factory=FakePlaces)
     weather: FakeWeather = field(default_factory=FakeWeather)
     rates: FakeRates = field(default_factory=FakeRates)
+    routing: FakeRouting = field(default_factory=FakeRouting)
     progress: RecordingProgress = field(default_factory=RecordingProgress)
     now: datetime = NOW
     thread_id: str = "job-thread-1"
@@ -321,6 +353,7 @@ class World:
             places=self.places,
             weather=self.weather,
             rates=self.rates,
+            routing=self.routing,
             clock=lambda: self.now,
             default_radius_m=10_000,
         )
