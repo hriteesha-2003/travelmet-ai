@@ -17,6 +17,7 @@ from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
 from app.integrations import cache
 from app.integrations.base import Throttle, make_http_client
+from app.llm import calls as llm_calls
 from app.modules.auth import repository as users_repository
 from app.modules.auth import router as auth
 from app.modules.auth import sessions_repository
@@ -32,6 +33,7 @@ INDEXES: dict[str, list[IndexModel]] = {
     cache.COLLECTION: cache.INDEXES,
     destinations_repository.COLLECTION: destinations_repository.INDEXES,
     trips_repository.COLLECTION: trips_repository.INDEXES,
+    llm_calls.COLLECTION: llm_calls.INDEXES,
 }
 
 # All API routes live under /api/v1 (§16.1 scopes the refresh cookie to

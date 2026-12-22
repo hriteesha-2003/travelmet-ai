@@ -27,13 +27,19 @@ class Settings(BaseSettings):
     # Host port 6380 maps to the compose Redis (see docker-compose.yml).
     redis_url: str = "redis://localhost:6380/0"
 
-    # LLM provider (blueprint §10.7). The adapter itself arrives in T-117.
+    # LLM provider (blueprint §10.7, T-117: app/llm/). Local Ollama is the default; a
+    # hosted OpenAI-compatible provider is opt-in and its data terms must be checked
+    # first (§16.6). For OpenRouter: LLM_BASE_URL=https://openrouter.ai/api/v1.
     llm_provider: Literal["ollama", "openai_compatible"] = "ollama"
     # Spike result (A-08/A-09): qwen3:4b is ~205 s per Planner call on this CPU,
     # qwen3:8b ~325 s. The default dev model is still to be confirmed.
     llm_model: str = "qwen3:4b"
     llm_base_url: str = "http://localhost:11434"
     llm_timeout_s: float = 300.0
+    llm_api_key: SecretStr | None = None  # hosted providers only; never logged
+    # Connection errors, 429 and 5xx are retried (§13.3: 2 transport retries). A timeout
+    # is not: a local model that ran out of time would only time out again.
+    llm_retries: int = 2
 
     # --- Auth (§16.1) ---
     # HS256 signing key for access tokens: at least 32 random bytes. Required in
