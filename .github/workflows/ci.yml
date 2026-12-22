@@ -34,9 +34,20 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
+      # Real Redis for the job queue and rate-limit integration tests (T-119).
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
     env:
       APP_ENV: test
       MONGODB_URL: mongodb://localhost:27017
+      REDIS_URL: redis://localhost:6379/0
     steps:
       - uses: actions/checkout@v5
 
@@ -55,7 +66,7 @@ jobs:
       - name: Type check (mypy)
         run: mypy
 
-      - name: Tests (pytest, unit + integration)
+      - name: Tests (pytest, unit + integration against MongoDB and Redis)
         run: pytest
 
       - name: OpenAPI spec is up to date (T-008)

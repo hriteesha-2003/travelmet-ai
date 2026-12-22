@@ -1,0 +1,225 @@
+"""Starting and reading generation jobs (§13.1, PLAN-01, PLAT-01, PLAT-06).
+
+`POST /trips/{id}/generate`, in order:
+
+1. The trip must be yours (404 `trip_not_found`) and still ahead: a trip whose start
+   date has passed can't be planned (409 `trip_invalid`).
+2. Its coverage tier must allow planning (409 `coverage_insufficient`, §8.7).
+3. No job may be active for it (409 `job_active`, with the job's id so the UI can
+   follow it, §13.4). A job lost to a crash doesn't count: see `settle_if_lost`.
+4. The user must be under the generation limit (429 `rate_limited` with `Retry-After`).
+   Only accepted requests count; a refusal after this point gives the slot back.
+5. The job is saved `queued`, the trip set to `planning` (§11.2), and the job queued.
+   If the queue is down, the job fails at once, the trip goes back, and the user gets
+   503 `service_unavailable`: never a job that no worker will run.
+"""
+
+import logging
+import math
+from datetime import date, datetime, timedelta
+from typing import Any
+
+from bson import ObjectId
+
+from app.core.db import Document
+from app.core.errors import AppError, DependencyDown, service_unavailable
+from app.core.ownership import not_found
+from app.core.rate_limit import RateLimiter
+from app.modules.destinations import coverage
+from app.modules.destinations.repository import DestinationRepository
+from app.modules.jobs.queue import JobQueue
+from app.modules.jobs.repository import ActiveJobExists, JobRepository
+from app.modules.jobs.schemas import ACTIVE_STATES, Job, JobError, JobResult
+from app.modules.trips.repository import TripRepository
+from app.modules.trips.service import start_date_window
+
+logger = logging.getLogger(__name__)
+
+# A job younger than this is never called lost: it may be between "saved" and "queued".
+LOST_GRACE = timedelta(seconds=60)
+LOST_ERROR = {"code": "job_lost", "message": "Planning stopped unexpectedly. Try again."}
+QUEUE_DOWN_ERROR = {"code": "service_unavailable", "message": "The planner couldn't be reached."}
+
+
+def job_active(job_id: str) -> AppError:
+    return AppError(
+        409, "job_active", "This trip is already being planned.", details={"job_id": job_id}
+    )
+
+
+def rate_limited(retry_after_s: int) -> AppError:
+    minutes = max(1, math.ceil(retry_after_s / 60))
+    return AppError(
+        429,
+        "rate_limited",
+        f"You can plan again in {minutes} minute{'s' if minutes != 1 else ''}.",
+        details={"retry_after_s": retry_after_s},
+        headers={"Retry-After": str(retry_after_s)},
+    )
+
+
+def resting_status(trip: Document) -> str:
+    """Where the trip goes back to when a job ends without a new version."""
+    if trip["status"] != "planning":
+        return str(trip["status"])
+    if trip.get("approved_version_id") and trip["approved_version_id"] == trip.get(
+        "current_version_id"
+    ):
+        return "approved"
+    return "in_review" if trip.get("current_version_id") else "draft"
+
+
+def to_job(doc: Document) -> Job:
+    error, result = doc.get("error"), doc.get("result")
+    return Job(
+        id=str(doc["_id"]),
+        trip_id=doc["trip_id"],
+        type=doc["type"],
+        status=doc["status"],
+        attempts=doc["attempts"],
+        error=JobError(**error) if error else None,
+        result=JobResult(**result) if result else None,
+        created_at=doc["created_at"],
+        started_at=doc.get("started_at"),
+        finished_at=doc.get("finished_at"),
+        updated_at=doc["updated_at"],
+    )
+
+
+async def end_job(
+    jobs: JobRepository,
+    trips: TripRepository,
+    job: Document,
+    *,
+    error: dict[str, str],
+    now: datetime,
+) -> bool:
+    """Fail an active job and put its trip back where it was."""
+    ended = await jobs.finish(
+        user_id=job["user_id"], job_id=str(job["_id"]), status="failed", error=error, now=now
+    )
+    if ended:
+        await trips.set_status(
+            user_id=job["user_id"],
+            trip_id=job["trip_id"],
+            status=job.get("trip_status_before", "draft"),
+            only_if="planning",
+            now=now,
+        )
+    return ended
+
+
+async def settle_if_lost(
+    jobs: JobRepository,
+    trips: TripRepository,
+    queue: JobQueue,
+    job: Document | None,
+    now: datetime,
+) -> Document | None:
+    """Return the job if it is still active; fail it as `job_lost` if no worker will
+    ever finish it. If the queue can't be asked, assume the job is fine."""
+    if job is None or job["status"] not in ACTIVE_STATES:
+        return job
+    if job["created_at"] > now - LOST_GRACE:
+        return job
+    try:
+        if await queue.is_alive(str(job["_id"])):
+            return job
+    except DependencyDown:
+        return job
+    logger.warning("job_lost", extra={"job_id": str(job["_id"]), "user_id": job["user_id"]})
+    await end_job(jobs, trips, job, error=LOST_ERROR, now=now)
+    return None
+
+
+async def start_generation(
+    jobs: JobRepository,
+    trips: TripRepository,
+    destinations: DestinationRepository,
+    queue: JobQueue,
+    limiter: RateLimiter,
+    *,
+    user_id: str,
+    trip_id: str,
+    limit: int,
+    window_s: int,
+    now: datetime,
+) -> str:
+    trip = await trips.get(user_id=user_id, trip_id=trip_id)
+    if trip is None:
+        raise not_found("trip")
+    earliest, _ = start_date_window(now, trip["destination"]["tz"])
+    if date.fromisoformat(trip["start_date"]) < earliest:
+        raise AppError(
+            409,
+            "trip_invalid",
+            "This trip's start date has passed, so it can't be planned. "
+            "Create a new trip with new dates.",
+        )
+    tier = trip["destination"]["tier"]
+    if not coverage.RULES[tier].can_generate:
+        coverage.ensure_can_generate(tier, await coverage.supported(destinations))
+
+    active = await jobs.active_for_trip(user_id=user_id, trip_id=trip_id)
+    active = await settle_if_lost(jobs, trips, queue, active, now)
+    if active is not None:
+        raise job_active(str(active["_id"]))
+
+    rate_key = f"generate:{user_id}"
+    try:
+        decision = await limiter.hit(rate_key, limit=limit, window_s=window_s, now=now)
+    except DependencyDown:
+        raise service_unavailable() from None
+    if not decision.allowed:
+        raise rate_limited(decision.retry_after_s)
+    token = decision.token or ""
+
+    oid = ObjectId()
+    job_id = str(oid)
+    doc: dict[str, Any] = {
+        "_id": oid,
+        "user_id": user_id,
+        "trip_id": trip_id,
+        "type": "generate",
+        "status": "queued",
+        "thread_id": job_id,  # one LangGraph checkpoint thread per generation run (§10.6)
+        "attempts": 0,
+        "error": None,
+        "result": None,
+        "trip_status_before": resting_status(trip),
+        "created_at": now,
+        "updated_at": now,
+    }
+    try:
+        await jobs.insert(doc)
+    except ActiveJobExists:  # another request for this trip won the race
+        await limiter.release(rate_key, token)
+        raced = await jobs.active_for_trip(user_id=user_id, trip_id=trip_id)
+        raise job_active(str(raced["_id"]) if raced else "") from None
+    await trips.set_status(user_id=user_id, trip_id=trip_id, status="planning", now=now)
+
+    try:
+        await queue.enqueue_generation(job_id=job_id, user_id=user_id)
+    except DependencyDown:
+        logger.warning("job_queue_unreachable", extra={"job_id": job_id, "user_id": user_id})
+        await end_job(jobs, trips, doc, error=QUEUE_DOWN_ERROR, now=now)
+        await limiter.release(rate_key, token)
+        raise service_unavailable() from None
+    return job_id
+
+
+async def get_job(
+    jobs: JobRepository,
+    trips: TripRepository,
+    queue: JobQueue,
+    *,
+    user_id: str,
+    job_id: str,
+    now: datetime,
+) -> Job:
+    doc = await jobs.get(user_id=user_id, job_id=job_id)
+    if doc is None:
+        raise not_found("job")
+    if await settle_if_lost(jobs, trips, queue, doc, now) is None:  # it was lost: re-read
+        doc = await jobs.get(user_id=user_id, job_id=job_id) or doc
+    return to_job(doc)

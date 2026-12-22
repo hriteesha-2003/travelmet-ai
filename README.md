@@ -25,10 +25,10 @@ _To be filled in as M0 tasks land (T-001 to T-008)._
 
 ### Backend
 
-Start MongoDB first (from the repository root, Docker Desktop running):
+Start MongoDB and Redis first (from the repository root, Docker Desktop running):
 
 ```powershell
-docker compose up -d --wait mongodb
+docker compose up -d --wait mongodb redis
 ```
 
 Then from `apps/api` (PowerShell):
@@ -41,8 +41,17 @@ python -m venv .venv
 
 Then open http://localhost:8000/health (returns `{"status":"ok","database":"ok"}`) or http://localhost:8000/docs.
 
+Trip planning runs in the background worker (T-119), in a second terminal from `apps/api`:
+
+```powershell
+.venv\Scripts\arq app.workers.settings.WorkerSettings
+```
+
+`POST /api/v1/trips/{id}/generate` answers `202 {job_id}`; poll `GET /api/v1/jobs/{job_id}`.
+Until the planning graph lands (T-121), jobs end `failed` with `planner_not_ready`.
+
 Checks: `.venv\Scripts\python -m pytest`, `... -m ruff check .`, `... -m mypy`.
-Fast tests only (no MongoDB needed): `.venv\Scripts\python -m pytest -m "not integration"`.
+Fast tests only (no MongoDB or Redis needed): `.venv\Scripts\python -m pytest -m "not integration"`.
 
 ### Frontend
 

@@ -2,14 +2,22 @@
 
 Start a worker:   arq app.workers.settings.WorkerSettings
 Health check:     arq --check app.workers.settings.WorkerSettings
+
+Jobs: `ping` (queue check, T-002) and `generate_trip` (one planning run, T-119).
 """
 
 from typing import Any, ClassVar
 
 from arq.connections import RedisSettings
 
+from app.core.clock import system_clock
 from app.core.config import get_settings
+from app.core.db import make_client
 from app.core.logging import configure_logging
+from app.modules.jobs.repository import JobRepository
+from app.modules.trips.repository import TripRepository
+from app.planning.workflow import PlannerNotReady
+from app.workers.generation import GenerationDeps, generate_trip
 from app.workers.jobs import ping
 
 
@@ -18,13 +26,32 @@ def redis_settings() -> RedisSettings:
 
 
 async def startup(ctx: dict[str, Any]) -> None:
-    configure_logging(get_settings().log_level)
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    client = make_client(settings)
+    db = client[settings.mongodb_db]
+    ctx["mongo"] = client
+    ctx["generation"] = GenerationDeps(
+        jobs=JobRepository(db),
+        trips=TripRepository(db),
+        workflow=PlannerNotReady(),  # the planning graph replaces this in T-121
+        clock=system_clock,
+        timeout_s=settings.job_timeout_s,
+    )
+
+
+async def shutdown(ctx: dict[str, Any]) -> None:
+    await ctx["mongo"].close()
 
 
 class WorkerSettings:
-    functions: ClassVar[list[Any]] = [ping]
+    functions: ClassVar[list[Any]] = [ping, generate_trip]
     on_startup = startup
+    on_shutdown = shutdown
     redis_settings = redis_settings()
-    # Retries are bounded everywhere (blueprint §17); per-job limits come with T-119.
+    # A crashed worker's job runs once more (§13.3: "arq retries the job once").
     max_tries = 2
+    # Backstop only: the job enforces JOB_TIMEOUT_S itself and records job_timeout.
+    job_timeout = int(get_settings().job_timeout_s) + 60
+    max_jobs = get_settings().worker_max_jobs
     health_check_interval = 10

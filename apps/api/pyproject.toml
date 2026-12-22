@@ -36,7 +36,7 @@ include = ["app*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-markers = ["integration: needs a running MongoDB (deselect with -m 'not integration')"]
+markers = ["integration: needs a running MongoDB and Redis (deselect with -m 'not integration')"]
 
 [tool.ruff]
 line-length = 100

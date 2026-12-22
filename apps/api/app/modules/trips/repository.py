@@ -6,7 +6,7 @@ don't pretend to carry a time or a time zone.
 """
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Any, Literal
 
 from bson import ObjectId
@@ -55,6 +55,27 @@ class TripRepository:
     async def get(self, *, user_id: str, trip_id: str) -> Document | None:
         query = owned_filter(user_id=user_id, resource_id=trip_id)
         return await self._trips.find_one(query) if query else None
+
+    async def set_status(
+        self,
+        *,
+        user_id: str,
+        trip_id: str,
+        status: str,
+        now: datetime,
+        only_if: str | None = None,
+    ) -> bool:
+        """Move the trip along its state machine (§11.2). With `only_if`, change it only
+        when it still has that status, so a late writer never undoes a newer change."""
+        query = owned_filter(user_id=user_id, resource_id=trip_id)
+        if query is None:
+            return False
+        if only_if is not None:
+            query["status"] = only_if
+        result = await self._trips.update_one(
+            query, {"$set": {"status": status, "updated_at": now}}
+        )
+        return result.modified_count == 1
 
     async def list(
         self, *, user_id: str, group: Group, today: date, after: PageKey | None, limit: int

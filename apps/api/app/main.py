@@ -6,8 +6,10 @@ Run from apps/api:  .venv\\Scripts\\python -m uvicorn app.main:app --reload
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+from arq.connections import ArqRedis
 from fastapi import APIRouter, FastAPI
 from pymongo import IndexModel
+from redis.asyncio import ConnectionPool
 
 from app.core import health
 from app.core.config import Settings, get_settings
@@ -23,6 +25,8 @@ from app.modules.auth import router as auth
 from app.modules.auth import sessions_repository
 from app.modules.destinations import repository as destinations_repository
 from app.modules.destinations import router as destinations
+from app.modules.jobs import repository as jobs_repository
+from app.modules.jobs import router as jobs
 from app.modules.trips import repository as trips_repository
 from app.modules.trips import router as trips
 
@@ -34,6 +38,7 @@ INDEXES: dict[str, list[IndexModel]] = {
     destinations_repository.COLLECTION: destinations_repository.INDEXES,
     trips_repository.COLLECTION: trips_repository.INDEXES,
     llm_calls.COLLECTION: llm_calls.INDEXES,
+    jobs_repository.COLLECTION: jobs_repository.INDEXES,
 }
 
 # All API routes live under /api/v1 (§16.1 scopes the refresh cookie to
@@ -60,8 +65,12 @@ def create_app(
         app.state.photon_throttle = Throttle(settings.photon_min_interval_s)
         app.state.overpass_throttle = Throttle(settings.overpass_min_interval_s)
         app.state.osrm_throttle = Throttle(settings.osrm_min_interval_s)
+        # Redis: the job queue and rate-limit counters. It connects on first use, so the
+        # API starts (and everything but generation works) even while Redis is down.
+        app.state.redis = ArqRedis(ConnectionPool.from_url(settings.redis_url))
         yield
         # Shutdown.
+        await app.state.redis.aclose(close_connection_pool=True)
         await app.state.http.aclose()
         await client.close()
 
@@ -81,6 +90,7 @@ def create_app(
     api.include_router(auth.router)
     api.include_router(destinations.router)
     api.include_router(trips.router)
+    api.include_router(jobs.router)
     app.include_router(api)
     # Plain /health as well, for container health checks and quick curl checks.
     app.include_router(health.router, include_in_schema=False)

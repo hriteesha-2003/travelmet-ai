@@ -41,6 +41,13 @@ class Settings(BaseSettings):
     # is not: a local model that ran out of time would only time out again.
     llm_retries: int = 2
 
+    # --- Generation jobs (T-119, §13, §16.3) ---
+    job_timeout_s: float = 600.0  # whole job (§13.3); the job then fails job_timeout
+    generation_limit: int = 5  # generations per user per window (PLAT-06)
+    generation_window_s: int = 3600
+    # Jobs one worker runs at once. Low because a local CPU model serves one plan at a time.
+    worker_max_jobs: int = 2
+
     # --- Auth (§16.1) ---
     # HS256 signing key for access tokens: at least 32 random bytes. Required in
     # production. In development and test, a random key is made per process if

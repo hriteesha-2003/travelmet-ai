@@ -178,6 +178,86 @@ export type HealthResponse = {
 };
 
 /**
+ * Job
+ */
+export type Job = {
+    /**
+     * Attempts
+     */
+    attempts: number;
+    /**
+     * Created At
+     */
+    created_at: string;
+    error: JobError | null;
+    /**
+     * Finished At
+     */
+    finished_at: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    result: JobResult | null;
+    /**
+     * Started At
+     */
+    started_at: string | null;
+    /**
+     * Status
+     */
+    status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+    /**
+     * Trip Id
+     */
+    trip_id: string;
+    /**
+     * Type
+     */
+    type: 'generate' | 'resume_review';
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * JobAccepted
+ *
+ * `202` body of `POST /trips/{id}/generate`: poll `GET /jobs/{job_id}`.
+ */
+export type JobAccepted = {
+    /**
+     * Job Id
+     */
+    job_id: string;
+};
+
+/**
+ * JobError
+ */
+export type JobError = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Message
+     */
+    message: string;
+};
+
+/**
+ * JobResult
+ */
+export type JobResult = {
+    /**
+     * Version Id
+     */
+    version_id: string | null;
+};
+
+/**
  * LoginRequest
  */
 export type LoginRequest = {
@@ -802,6 +882,36 @@ export type HealthApiV1HealthGetResponses = {
 
 export type HealthApiV1HealthGetResponse = HealthApiV1HealthGetResponses[keyof HealthApiV1HealthGetResponses];
 
+export type GetJobApiV1JobsJobIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: string;
+    };
+    query?: never;
+    url: '/api/v1/jobs/{job_id}';
+};
+
+export type GetJobApiV1JobsJobIdGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetJobApiV1JobsJobIdGetError = GetJobApiV1JobsJobIdGetErrors[keyof GetJobApiV1JobsJobIdGetErrors];
+
+export type GetJobApiV1JobsJobIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: Job;
+};
+
+export type GetJobApiV1JobsJobIdGetResponse = GetJobApiV1JobsJobIdGetResponses[keyof GetJobApiV1JobsJobIdGetResponses];
+
 export type ListTripsApiV1TripsGetData = {
     body?: never;
     path?: never;
@@ -894,3 +1004,33 @@ export type GetTripApiV1TripsTripIdGetResponses = {
 };
 
 export type GetTripApiV1TripsTripIdGetResponse = GetTripApiV1TripsTripIdGetResponses[keyof GetTripApiV1TripsTripIdGetResponses];
+
+export type GenerateApiV1TripsTripIdGeneratePostData = {
+    body?: never;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+    };
+    query?: never;
+    url: '/api/v1/trips/{trip_id}/generate';
+};
+
+export type GenerateApiV1TripsTripIdGeneratePostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type GenerateApiV1TripsTripIdGeneratePostError = GenerateApiV1TripsTripIdGeneratePostErrors[keyof GenerateApiV1TripsTripIdGeneratePostErrors];
+
+export type GenerateApiV1TripsTripIdGeneratePostResponses = {
+    /**
+     * Successful Response
+     */
+    202: JobAccepted;
+};
+
+export type GenerateApiV1TripsTripIdGeneratePostResponse = GenerateApiV1TripsTripIdGeneratePostResponses[keyof GenerateApiV1TripsTripIdGeneratePostResponses];
