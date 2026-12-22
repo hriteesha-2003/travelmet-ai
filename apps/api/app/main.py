@@ -30,6 +30,7 @@ from app.modules.jobs import repository as jobs_repository
 from app.modules.jobs import router as jobs
 from app.modules.trips import repository as trips_repository
 from app.modules.trips import router as trips
+from app.planning import checkpointer
 
 # Every collection's indexes, created at startup. Add each new module's here.
 INDEXES: dict[str, list[IndexModel]] = {
@@ -41,6 +42,7 @@ INDEXES: dict[str, list[IndexModel]] = {
     llm_calls.COLLECTION: llm_calls.INDEXES,
     jobs_repository.COLLECTION: jobs_repository.INDEXES,
     job_events.COLLECTION: job_events.INDEXES,
+    **checkpointer.INDEXES,  # the planning graph's checkpoints (T-121); the worker writes them
 }
 
 # All API routes live under /api/v1 (§16.1 scopes the refresh cookie to

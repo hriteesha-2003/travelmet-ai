@@ -3,7 +3,8 @@
 Start a worker:   arq app.workers.settings.WorkerSettings
 Health check:     arq --check app.workers.settings.WorkerSettings
 
-Jobs: `ping` (queue check, T-002) and `generate_trip` (one planning run, T-119).
+Jobs: `ping` (queue check, T-002) and `generate_trip` (one planning run, T-119),
+which runs the planning graph (T-121) with its checkpoints in MongoDB.
 """
 
 from typing import Any, ClassVar
@@ -14,10 +15,18 @@ from app.core.clock import system_clock
 from app.core.config import get_settings
 from app.core.db import make_client
 from app.core.logging import configure_logging
+from app.integrations.base import make_http_client
+from app.integrations.cache import MongoCache
+from app.integrations.fx import FrankfurterRates
+from app.integrations.places import OverpassPlaces
+from app.integrations.weather import OpenMeteoWeather
+from app.modules.destinations.repository import DestinationRepository
 from app.modules.jobs.events import EventStore, RedisDoorbell
 from app.modules.jobs.repository import JobRepository
 from app.modules.trips.repository import TripRepository
-from app.planning.workflow import PlannerNotReady
+from app.planning.checkpointer import MongoCheckpointer
+from app.planning.deps import Services
+from app.planning.graph import GraphWorkflow
 from app.workers.generation import GenerationDeps, generate_trip
 from app.workers.jobs import ping
 
@@ -32,18 +41,33 @@ async def startup(ctx: dict[str, Any]) -> None:
     client = make_client(settings)
     db = client[settings.mongodb_db]
     ctx["mongo"] = client
+    # One HTTP client per worker process, shared by every run's adapters. Each adapter
+    # throttles itself per process (Overpass: one query per OVERPASS_MIN_INTERVAL_S).
+    http = ctx["http"] = make_http_client(settings)
+    cache = MongoCache(db)
+    trips = TripRepository(db)
+    services = Services(
+        trips=trips,
+        destinations=DestinationRepository(db),
+        places=OverpassPlaces(client=http, cache=cache, settings=settings),
+        weather=OpenMeteoWeather(client=http, cache=cache, settings=settings),
+        rates=FrankfurterRates(client=http, cache=cache, settings=settings),
+        clock=system_clock,
+        default_radius_m=settings.places_radius_m,
+    )
     ctx["generation"] = GenerationDeps(
         jobs=JobRepository(db),
-        trips=TripRepository(db),
+        trips=trips,
         # Rings go out on the worker's own Redis connection; only the API listens.
         events=EventStore(db, RedisDoorbell(ctx["redis"])),
-        workflow=PlannerNotReady(),  # the planning graph replaces this in T-121
+        workflow=GraphWorkflow(services, MongoCheckpointer(db)),
         clock=system_clock,
         timeout_s=settings.job_timeout_s,
     )
 
 
 async def shutdown(ctx: dict[str, Any]) -> None:
+    await ctx["http"].aclose()
     await ctx["mongo"].close()
 
 

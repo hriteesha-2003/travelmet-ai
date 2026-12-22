@@ -29,7 +29,7 @@ from app.modules.jobs.repository import JobRepository
 from app.modules.jobs.service import start_generation
 from app.modules.trips import repository as trips_repository
 from app.modules.trips.repository import TripRepository
-from app.planning.workflow import JobContext, PlannerNotReady, PlanningWorkflow, WorkflowResult
+from app.planning.workflow import JobContext, PlanningFailed, PlanningWorkflow, WorkflowResult
 from app.workers.generation import GenerationDeps, generate_trip
 from tests.integration.test_jobs_mongodb import trip_for
 from tests.unit.test_rate_limit import check_sliding_window
@@ -81,6 +81,13 @@ def test_arq_queue_enqueues_once_and_reports_alive() -> None:
     asyncio.run(scenario())
 
 
+class NotReady:
+    """Fails as the graph does until the Planner exists (T-123)."""
+
+    async def run(self, job: JobContext) -> WorkflowResult:
+        raise PlanningFailed("planner_not_ready", "Trip planning isn't available yet.")
+
+
 class Succeeds:
     async def run(self, job: JobContext) -> WorkflowResult:
         await job.progress.node("started", "load_trip", "Loading the trip")
@@ -100,7 +107,7 @@ class Succeeds:
                 + ["job.awaiting_review"],
             ),
         ),
-        (PlannerNotReady(), ("failed", "draft", ["job.queued", "job.started", "job.failed"])),
+        (NotReady(), ("failed", "draft", ["job.queued", "job.started", "job.failed"])),
     ],
 )
 def test_a_real_worker_runs_the_job(

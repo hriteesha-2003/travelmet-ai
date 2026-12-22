@@ -14,7 +14,7 @@ supports is written as `unavailable` with a reason, never guessed.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -22,10 +22,23 @@ from typing import Annotated, Any, Literal
 import yaml  # type: ignore[import-untyped]  # no stubs; avoids a new dev dependency
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from app.core.provenance import SourceRef
 from app.modules.trips.options import CURRENCIES
 
-DATA_DIR = Path(__file__).resolve().parents[5] / "data" / "destinations"
+
+def _repo_data_dir() -> Path:
+    """data/destinations at the repo root. Only the scripts read these files; the app and
+    the worker read the seeded copies in MongoDB (the API image has no data/ folder, and
+    this file sits less deep there, so the lookup must not assume the repo layout)."""
+    here = Path(__file__).resolve()
+    root = here.parents[5] if len(here.parents) > 5 else here.parents[-1]
+    return root / "data" / "destinations"
+
+
+DATA_DIR = _repo_data_dir()
 DEFAULTS_FILE = "_defaults.yaml"
+# §8.2: curated values reviewed within 6 months have medium confidence, older ones low.
+FRESH_FOR = timedelta(days=183)
 
 Slug = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{1,40}$")]
 RefId = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9_-]{0,60}$")]
@@ -249,6 +262,25 @@ def _read(path: Path) -> Any:
         return yaml.safe_load(path.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError) as exc:
         raise DatasetError(f"{path.name}: cannot read: {exc}") from exc
+
+
+def curated_source(
+    *,
+    type: Literal["cost_index", "curated"],
+    name: str,
+    reviewed_at: date,
+    now: datetime,
+) -> SourceRef:
+    """The SourceRef of a value from a curated dataset (§8.2): an estimate, never a live
+    price, whose confidence follows its review date. The refs behind it stay in the file."""
+    fresh = now.date() - reviewed_at <= FRESH_FOR
+    return SourceRef(
+        type=type,
+        name=name,
+        reviewed_at=reviewed_at,
+        status="estimated",
+        confidence="medium" if fresh else "low",
+    )
 
 
 def load_dataset(path: Path) -> Dataset:

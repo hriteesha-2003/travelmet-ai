@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from httpx import Response
+from httpx2 import Response  # Starlette's TestClient uses httpx2 when it is installed
 from pydantic import SecretStr
 
 from app.core.config import Settings, get_app_settings

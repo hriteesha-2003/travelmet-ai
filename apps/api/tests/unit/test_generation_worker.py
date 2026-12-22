@@ -15,7 +15,6 @@ from app.modules.jobs.repository import JobRepository
 from app.modules.trips.repository import TripRepository
 from app.planning.workflow import (
     JobContext,
-    PlannerNotReady,
     PlanningFailed,
     PlanningWorkflow,
     WorkflowResult,
@@ -189,11 +188,6 @@ def test_a_job_settled_as_lost_meanwhile_does_not_move_the_trip() -> None:
     run(deps, job_id)
     assert jobs.docs[job_id]["status"] == "failed"
     assert trips.docs[trip_id]["status"] == "draft"
-
-
-def test_until_the_graph_exists_jobs_fail_honestly() -> None:
-    jobs, _, _, job_id, deps = setup(PlannerNotReady())
-    assert run(deps, job_id) == {"outcome": "failed", "code": "planner_not_ready"}
 
 
 def test_the_arq_entry_point_uses_the_worker_dependencies() -> None:

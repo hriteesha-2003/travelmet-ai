@@ -47,10 +47,20 @@ Trip planning runs in the background worker (T-119), in a second terminal from `
 .venv\Scripts\arq app.workers.settings.WorkerSettings
 ```
 
+The worker reads the curated datasets and the shared visit times from MongoDB. Load
+them once, and again after editing `data/destinations/`:
+
+```powershell
+.venv\Scripts\python scripts\seed_destinations.py
+```
+
 `POST /api/v1/trips/{id}/generate` answers `202 {job_id}`. Follow the job's progress on
 `GET /api/v1/jobs/{job_id}/events` (server-sent events; send `Last-Event-ID` to resume),
 or poll `GET /api/v1/jobs/{job_id}?after=<last seq>` (T-120).
-Until the planning graph lands (T-121), jobs end `failed` with `planner_not_ready`.
+The planning graph (T-121) runs load context → research places → weather ∥ costs and
+saves a checkpoint in MongoDB after every step, so a crashed worker's job resumes where
+it stopped. Until the Planner lands (T-123–T-125), jobs then end `failed` with
+`planner_not_ready`.
 
 Checks: `.venv\Scripts\python -m pytest`, `... -m ruff check .`, `... -m mypy`.
 Fast tests only (no MongoDB or Redis needed): `.venv\Scripts\python -m pytest -m "not integration"`.

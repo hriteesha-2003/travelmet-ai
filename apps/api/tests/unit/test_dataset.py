@@ -20,13 +20,14 @@ from app.modules.destinations.dataset import (
     DATA_DIR,
     Dataset,
     DatasetError,
+    Defaults,
     load_all,
     load_dataset,
     load_defaults,
 )
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
-from seed_destinations import document  # noqa: E402
+from seed_destinations import defaults_document, document  # noqa: E402
 
 NOW = datetime(2026, 12, 16, 9, 0, tzinfo=UTC)
 
@@ -188,6 +189,15 @@ def test_the_seeded_document_keeps_exact_amounts_and_the_tier() -> None:
     assert doc["tier"] == "curated"  # its audit passed (data/destinations/kolkata.yaml)
     assert doc["stay"]["budget"]["per_room_night"]["typical"] == "2750.5"  # a string, never a float
     assert doc["seeded_at"] == NOW
+
+
+def test_the_shared_defaults_are_seeded_as_one_reserved_document() -> None:
+    defaults = load_defaults()
+    doc = defaults_document(defaults, NOW)
+    assert (doc["slug"], doc["kind"], doc["seeded_at"]) == ("_defaults", "defaults", NOW)
+    assert doc["durations"]["minutes"]["fort"] == 150
+    stored = {k: v for k, v in doc.items() if k not in ("slug", "kind", "seeded_at")}
+    assert Defaults.model_validate(stored) == defaults
 
 
 # --- the audit ---

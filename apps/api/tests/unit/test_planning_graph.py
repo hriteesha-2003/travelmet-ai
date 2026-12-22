@@ -1,0 +1,201 @@
+"""The planning graph as the worker runs it (T-121, §10.1, §10.6, §13.3), on
+LangGraph's InMemorySaver. The MongoDB checkpointer runs the same scenarios in
+tests/integration/test_checkpointer_mongodb.py.
+"""
+
+import asyncio
+from collections import defaultdict
+from collections.abc import Sequence
+from contextlib import suppress
+from typing import Any, cast
+
+import pytest
+from langchain_core.runnables import RunnableConfig
+from langgraph.checkpoint.base import CheckpointTuple
+from langgraph.checkpoint.memory import InMemorySaver
+from langsmith import utils as langsmith_utils
+
+from app.integrations.base import Unavailable
+from app.integrations.places import PlacesResult
+from app.planning.checkpointer import state_serializer
+from app.planning.graph import GraphWorkflow, build_graph
+from app.planning.workflow import PlanningFailed
+from tests.unit.planning_fakes import FakePlaces, World
+
+STATE_KEYS = {"context", "candidates", "weather", "costs"}
+
+
+def memory() -> InMemorySaver:
+    """LangGraph's in-memory saver, with the production serializer (strict allowlist)."""
+    return InMemorySaver(serde=state_serializer())
+
+
+class WatchedSaver(InMemorySaver):
+    """Signals when a channel's write has been saved: the moment a node's result is safe."""
+
+    def __init__(self) -> None:
+        super().__init__(serde=state_serializer())
+        self.saved: defaultdict[str, asyncio.Event] = defaultdict(asyncio.Event)
+
+    async def aput_writes(
+        self,
+        config: RunnableConfig,
+        writes: Sequence[tuple[str, Any]],
+        task_id: str,
+        task_path: str = "",
+    ) -> None:
+        await super().aput_writes(config, writes, task_id, task_path)
+        for channel, _ in writes:
+            self.saved[channel].set()
+
+
+def config(world: World) -> RunnableConfig:
+    return {"configurable": {"thread_id": world.thread_id}}
+
+
+async def history(saver: InMemorySaver, world: World) -> list[CheckpointTuple]:
+    return [t async for t in saver.alist(config(world))][::-1]  # oldest first
+
+
+def run(world: World, saver: InMemorySaver, *, worker_try: int = 1) -> PlanningFailed:
+    with pytest.raises(PlanningFailed) as failure:
+        asyncio.run(GraphWorkflow(world.services(), saver).run(world.job(worker_try)))
+    return failure.value
+
+
+def test_the_graph_has_the_blueprints_shape() -> None:
+    graph = build_graph().compile().get_graph()
+    edges = {(e.source, e.target) for e in graph.edges}
+    assert edges == {
+        ("__start__", "load_context"),
+        ("load_context", "research_places"),
+        ("research_places", "check_weather"),
+        ("research_places", "estimate_costs"),
+        ("check_weather", "__end__"),
+        ("estimate_costs", "__end__"),
+    }
+
+
+def test_a_run_saves_a_checkpoint_after_every_step() -> None:
+    world, saver = World(), memory()
+    failure = run(world, saver)
+
+    # Research, weather and costs ran for real; the steps after them come in T-122+.
+    assert failure.code == "planner_not_ready"
+    saved = asyncio.run(history(saver, world))
+    assert [t.metadata["step"] for t in saved] == [-1, 0, 1, 2, 3]
+    held = [STATE_KEYS & set(t.checkpoint["channel_values"]) for t in saved]
+    assert held == [
+        set(),  # the input
+        set(),  # the run started
+        {"context"},  # after load_context
+        {"context", "candidates"},  # after research_places
+        STATE_KEYS,  # after check_weather ∥ estimate_costs
+    ]
+    final = saved[-1].checkpoint["channel_values"]
+    assert final["context"].destination == "Jaipur"
+    assert final["costs"].currency == "INR"
+    assert len(final["weather"].days) == 3
+    # A step's results are saved as it finishes, against the checkpoint it ran from.
+    written = [sorted(STATE_KEYS & {w[1] for w in t.pending_writes or []}) for t in saved]
+    assert written == [[], ["context"], ["candidates"], ["costs", "weather"], []]
+
+    kinds = world.progress.kinds()
+    assert kinds[:4] == [
+        ("load_context", "started"),
+        ("load_context", "completed"),
+        ("research_places", "started"),
+        ("research_places", "completed"),
+    ]
+    assert sorted(kinds[4:]) == [  # in parallel: either may report first
+        ("check_weather", "completed"),
+        ("check_weather", "started"),
+        ("estimate_costs", "completed"),
+        ("estimate_costs", "started"),
+    ]
+
+
+def test_a_stopped_run_resumes_from_its_last_checkpoint() -> None:
+    """A worker dies while the weather call hangs and costs has finished (§13.3).
+    arq runs the job again: only the weather step runs; costs keeps its result."""
+    world, saver = World(), WatchedSaver()
+    world.weather.hold = asyncio.Event()
+
+    async def stop_part_way() -> None:
+        first = asyncio.create_task(GraphWorkflow(world.services(), saver).run(world.job()))
+        async with asyncio.timeout(10):
+            await world.weather.called.wait()
+            await saver.saved["costs"].wait()
+        first.cancel()
+        with suppress(asyncio.CancelledError):
+            await first
+
+    asyncio.run(stop_part_way())
+    graph = build_graph().compile(checkpointer=saver)
+    stopped = asyncio.run(graph.aget_state(config(world)))
+    assert stopped.next == ("check_weather",)
+    events_before = len(world.progress.events)
+
+    world.weather.hold = None
+    failure = run(world, saver, worker_try=2)
+
+    assert failure.code == "planner_not_ready"
+    assert len(world.places.calls) == 1  # research was not repeated
+    assert len(world.rates.calls) == 1  # nor were costs
+    assert len(world.weather.calls) == 2
+    assert world.progress.kinds()[events_before:] == [
+        ("check_weather", "started"),
+        ("check_weather", "completed"),
+    ]
+    done = asyncio.run(graph.aget_state(config(world)))
+    assert done.next == ()
+    assert STATE_KEYS <= set(done.values)
+
+
+def test_a_finished_run_is_not_repeated() -> None:
+    world, saver = World(), memory()
+    run(world, saver)
+    events = len(world.progress.events)
+
+    failure = run(world, saver, worker_try=2)  # e.g. the worker stopped before recording it
+
+    assert failure.code == "planner_not_ready"
+    assert len(world.progress.events) == events
+    assert len(world.places.calls) == 1
+
+
+def test_an_expected_failure_ends_the_run() -> None:
+    down = Unavailable("overpass", "places_unavailable", "Overpass could not finish the search.")
+    world, saver = World(places=FakePlaces(down)), memory()
+    failure = run(world, saver)
+
+    assert failure.code == "places_unavailable"
+    assert world.weather.calls == [] and world.rates.calls == []
+    assert world.progress.kinds()[-1] == ("research_places", "failed")
+
+
+@pytest.fixture
+def tracing_on(monkeypatch: pytest.MonkeyPatch) -> Any:
+    """The environment asks for LangSmith tracing (it must not matter, §16.8)."""
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    monkeypatch.setenv("LANGSMITH_ENDPOINT", "http://127.0.0.1:9")  # nothing listens there
+    cast(Any, langsmith_utils.get_env_var).cache_clear()
+    yield
+    monkeypatch.undo()
+    cast(Any, langsmith_utils.get_env_var).cache_clear()
+
+
+def test_runs_are_never_traced(tracing_on: Any) -> None:
+    seen: list[bool | str] = []
+
+    class Spy(FakePlaces):
+        async def around(
+            self, lat: float, lon: float, *, radius_m: int | None = None
+        ) -> PlacesResult | Unavailable:
+            seen.append(langsmith_utils.tracing_is_enabled())
+            return await super().around(lat, lon, radius_m=radius_m)
+
+    assert langsmith_utils.tracing_is_enabled()  # outside a run the environment would win
+    world = World(places=Spy())
+    run(world, memory())
+    assert seen == [False]

@@ -1,0 +1,98 @@
+"""What the planning graph's nodes run with: LangGraph's runtime context (§10.6).
+
+The context is not checkpointed: it holds connections and the job's ids, which the
+worker builds again when it resumes a run. Nodes depend on these protocols, so their
+unit tests run with fakes (tests/unit/planning_fakes.py); the real adapters and
+repositories satisfy them.
+"""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from datetime import date, datetime
+from typing import Protocol
+
+from app.core.clock import Clock
+from app.core.db import Document
+from app.integrations.base import Unavailable
+from app.integrations.fx import FxRate
+from app.integrations.places import PlacesResult
+from app.integrations.weather import WeatherResult
+from app.modules.destinations.dataset import Dataset, Defaults
+from app.planning.workflow import JobContext, PlanningFailed
+
+
+class Trips(Protocol):
+    async def get(self, *, user_id: str, trip_id: str) -> Document | None: ...
+
+
+class Datasets(Protocol):
+    async def dataset(self, slug: str) -> Dataset | None: ...
+    async def defaults(self) -> Defaults | None: ...
+
+
+class Places(Protocol):
+    async def around(
+        self, lat: float, lon: float, *, radius_m: int | None = None
+    ) -> PlacesResult | Unavailable: ...
+
+
+class WeatherSource(Protocol):
+    async def for_dates(
+        self,
+        lat: float,
+        lon: float,
+        *,
+        tz: str | None,
+        start: date,
+        end: date,
+        now: datetime | None = None,
+    ) -> WeatherResult: ...
+
+
+class Rates(Protocol):
+    async def rate(self, base: str, quote: str) -> FxRate | Unavailable: ...
+
+
+@dataclass(frozen=True)
+class Services:
+    """Built once per worker (app/workers/settings.py) and shared by every run."""
+
+    trips: Trips
+    destinations: Datasets
+    places: Places
+    weather: WeatherSource
+    rates: Rates
+    clock: Clock
+    default_radius_m: int  # PLACES_RADIUS_M: the search radius outside curated areas
+
+
+@dataclass(frozen=True)
+class PlanDeps:
+    """One run's context: the shared services and the job being planned."""
+
+    services: Services
+    job: JobContext
+
+
+FAILED = "This step ran into a problem."
+
+
+@asynccontextmanager
+async def step(deps: PlanDeps, node: str, started: str) -> AsyncIterator[None]:
+    """Reports `node.started` now and `node.failed` if the step raises (§13.2).
+
+    The node reports `node.completed` itself, with a message from its results.
+    Cancellation is not a failure: a worker shutting down leaves the job for arq
+    to run again, and the graph resumes from its last checkpoint (§13.3).
+    """
+    progress = deps.job.progress
+    await progress.node("started", node, started)
+    try:
+        yield
+    except PlanningFailed as failure:
+        await progress.node("failed", node, failure.message, {"code": failure.code})
+        raise
+    except Exception:
+        await progress.node("failed", node, FAILED, {"code": "internal_error"})
+        raise

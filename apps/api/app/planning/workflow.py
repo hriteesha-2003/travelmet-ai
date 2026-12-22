@@ -2,9 +2,8 @@
 
 The job runner (app/workers/generation.py) owns the job's lifecycle: claiming it,
 the whole-job timeout, the final status and the trip's status. A `PlanningWorkflow`
-owns the work: load the trip, research, plan, validate, save a version. T-121 brings
-the LangGraph workflow; until then `PlannerNotReady` stands in and fails honestly,
-so no job ever reports a plan that was not made.
+owns the work: load the trip, research, plan, validate, save a version. The worker
+runs the LangGraph one (app/planning/graph.py); tests run fakes.
 """
 
 from dataclasses import dataclass
@@ -51,10 +50,3 @@ class PlanningFailed(Exception):
 
 class PlanningWorkflow(Protocol):
     async def run(self, job: JobContext) -> WorkflowResult: ...
-
-
-class PlannerNotReady:
-    """Placeholder until the planning graph exists (T-121–T-125)."""
-
-    async def run(self, job: JobContext) -> WorkflowResult:
-        raise PlanningFailed("planner_not_ready", "Trip planning isn't available yet.")
