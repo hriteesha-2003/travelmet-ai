@@ -25,6 +25,7 @@ from app.modules.auth import router as auth
 from app.modules.auth import sessions_repository
 from app.modules.destinations import repository as destinations_repository
 from app.modules.destinations import router as destinations
+from app.modules.jobs import events as job_events
 from app.modules.jobs import repository as jobs_repository
 from app.modules.jobs import router as jobs
 from app.modules.trips import repository as trips_repository
@@ -39,6 +40,7 @@ INDEXES: dict[str, list[IndexModel]] = {
     trips_repository.COLLECTION: trips_repository.INDEXES,
     llm_calls.COLLECTION: llm_calls.INDEXES,
     jobs_repository.COLLECTION: jobs_repository.INDEXES,
+    job_events.COLLECTION: job_events.INDEXES,
 }
 
 # All API routes live under /api/v1 (§16.1 scopes the refresh cookie to
@@ -68,8 +70,14 @@ def create_app(
         # Redis: the job queue and rate-limit counters. It connects on first use, so the
         # API starts (and everything but generation works) even while Redis is down.
         app.state.redis = ArqRedis(ConnectionPool.from_url(settings.redis_url))
+        # One Redis subscription wakes every open event stream in this process (T-120).
+        # It retries in the background while Redis is down; streams poll MongoDB meanwhile.
+        app.state.doorbell = job_events.RedisDoorbell(app.state.redis)
+        app.state.doorbell.start()
+        app.state.events = job_events.EventStore(app.state.db, app.state.doorbell)
         yield
         # Shutdown.
+        await app.state.doorbell.stop()
         await app.state.redis.aclose(close_connection_pool=True)
         await app.state.http.aclose()
         await client.close()

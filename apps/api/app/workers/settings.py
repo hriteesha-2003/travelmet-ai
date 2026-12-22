@@ -14,6 +14,7 @@ from app.core.clock import system_clock
 from app.core.config import get_settings
 from app.core.db import make_client
 from app.core.logging import configure_logging
+from app.modules.jobs.events import EventStore, RedisDoorbell
 from app.modules.jobs.repository import JobRepository
 from app.modules.trips.repository import TripRepository
 from app.planning.workflow import PlannerNotReady
@@ -34,6 +35,8 @@ async def startup(ctx: dict[str, Any]) -> None:
     ctx["generation"] = GenerationDeps(
         jobs=JobRepository(db),
         trips=TripRepository(db),
+        # Rings go out on the worker's own Redis connection; only the API listens.
+        events=EventStore(db, RedisDoorbell(ctx["redis"])),
         workflow=PlannerNotReady(),  # the planning graph replaces this in T-121
         clock=system_clock,
         timeout_s=settings.job_timeout_s,

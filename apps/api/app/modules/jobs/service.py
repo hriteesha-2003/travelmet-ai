@@ -9,27 +9,43 @@
    follow it, §13.4). A job lost to a crash doesn't count: see `settle_if_lost`.
 4. The user must be under the generation limit (429 `rate_limited` with `Retry-After`).
    Only accepted requests count; a refusal after this point gives the slot back.
-5. The job is saved `queued`, the trip set to `planning` (§11.2), and the job queued.
-   If the queue is down, the job fails at once, the trip goes back, and the user gets
-   503 `service_unavailable`: never a job that no worker will run.
+5. The job is saved `queued`, the trip set to `planning` (§11.2), event `job.queued`
+   written, and the job queued. If the queue is down, the job fails at once (event
+   `job.failed`), the trip goes back, and the user gets 503 `service_unavailable`:
+   never a job that no worker will run.
+
+Progress (§13.1 step 2, PLAT-02): `GET /jobs/{id}/events` streams the job's events as
+SSE, replaying those after `Last-Event-ID` first; `GET /jobs/{id}?after=N` is the
+polling fallback and returns the same events. See `stream_events`.
 """
 
 import logging
 import math
+import time
+from collections.abc import AsyncGenerator
 from datetime import date, datetime, timedelta
 from typing import Any
 
 from bson import ObjectId
 
+from app.core.clock import Clock
 from app.core.db import Document
 from app.core.errors import AppError, DependencyDown, service_unavailable
 from app.core.ownership import not_found
 from app.core.rate_limit import RateLimiter
 from app.modules.destinations import coverage
 from app.modules.destinations.repository import DestinationRepository
+from app.modules.jobs.events import EventStore
 from app.modules.jobs.queue import JobQueue
 from app.modules.jobs.repository import ActiveJobExists, JobRepository
-from app.modules.jobs.schemas import ACTIVE_STATES, Job, JobError, JobResult
+from app.modules.jobs.schemas import (
+    ACTIVE_STATES,
+    TERMINAL_EVENTS,
+    Job,
+    JobError,
+    JobEvent,
+    JobResult,
+)
 from app.modules.trips.repository import TripRepository
 from app.modules.trips.service import start_date_window
 
@@ -39,6 +55,10 @@ logger = logging.getLogger(__name__)
 LOST_GRACE = timedelta(seconds=60)
 LOST_ERROR = {"code": "job_lost", "message": "Planning stopped unexpectedly. Try again."}
 QUEUE_DOWN_ERROR = {"code": "service_unavailable", "message": "The planner couldn't be reached."}
+POLL_EVENTS_LIMIT = 500  # events returned by one GET /jobs/{id}; a plan writes about 30
+STREAM_BATCH = 100
+RETRY_MS = 3000  # SSE `retry:`: the browser waits 3 s before reconnecting (§13.1)
+LOST_CHECK_S = 15.0  # how often an open stream asks whether its job's worker is gone
 
 
 def job_active(job_id: str) -> AppError:
@@ -69,7 +89,7 @@ def resting_status(trip: Document) -> str:
     return "in_review" if trip.get("current_version_id") else "draft"
 
 
-def to_job(doc: Document) -> Job:
+def to_job(doc: Document, events: list[JobEvent] | None = None) -> Job:
     error, result = doc.get("error"), doc.get("result")
     return Job(
         id=str(doc["_id"]),
@@ -83,18 +103,21 @@ def to_job(doc: Document) -> Job:
         started_at=doc.get("started_at"),
         finished_at=doc.get("finished_at"),
         updated_at=doc["updated_at"],
+        events=events or [],
     )
 
 
 async def end_job(
     jobs: JobRepository,
     trips: TripRepository,
+    events: EventStore,
     job: Document,
     *,
     error: dict[str, str],
     now: datetime,
 ) -> bool:
-    """Fail an active job and put its trip back where it was."""
+    """Fail an active job and put its trip back where it was, then write `job.failed`:
+    last, so whoever reads the event finds the job and trip already settled."""
     ended = await jobs.finish(
         user_id=job["user_id"], job_id=str(job["_id"]), status="failed", error=error, now=now
     )
@@ -106,12 +129,21 @@ async def end_job(
             only_if="planning",
             now=now,
         )
+        await events.append(
+            user_id=job["user_id"],
+            job_id=str(job["_id"]),
+            type="job.failed",
+            message=error["message"],
+            data={"code": error["code"]},
+            now=now,
+        )
     return ended
 
 
 async def settle_if_lost(
     jobs: JobRepository,
     trips: TripRepository,
+    events: EventStore,
     queue: JobQueue,
     job: Document | None,
     now: datetime,
@@ -128,7 +160,7 @@ async def settle_if_lost(
     except DependencyDown:
         return job
     logger.warning("job_lost", extra={"job_id": str(job["_id"]), "user_id": job["user_id"]})
-    await end_job(jobs, trips, job, error=LOST_ERROR, now=now)
+    await end_job(jobs, trips, events, job, error=LOST_ERROR, now=now)
     return None
 
 
@@ -138,6 +170,7 @@ async def start_generation(
     destinations: DestinationRepository,
     queue: JobQueue,
     limiter: RateLimiter,
+    events: EventStore,
     *,
     user_id: str,
     trip_id: str,
@@ -161,7 +194,7 @@ async def start_generation(
         coverage.ensure_can_generate(tier, await coverage.supported(destinations))
 
     active = await jobs.active_for_trip(user_id=user_id, trip_id=trip_id)
-    active = await settle_if_lost(jobs, trips, queue, active, now)
+    active = await settle_if_lost(jobs, trips, events, queue, active, now)
     if active is not None:
         raise job_active(str(active["_id"]))
 
@@ -197,12 +230,16 @@ async def start_generation(
         raced = await jobs.active_for_trip(user_id=user_id, trip_id=trip_id)
         raise job_active(str(raced["_id"]) if raced else "") from None
     await trips.set_status(user_id=user_id, trip_id=trip_id, status="planning", now=now)
+    # Before enqueueing, so it is always seq 1: a quick worker can't write job.started first.
+    await events.append(
+        user_id=user_id, job_id=job_id, type="job.queued", message="Queued for planning", now=now
+    )
 
     try:
         await queue.enqueue_generation(job_id=job_id, user_id=user_id)
     except DependencyDown:
         logger.warning("job_queue_unreachable", extra={"job_id": job_id, "user_id": user_id})
-        await end_job(jobs, trips, doc, error=QUEUE_DOWN_ERROR, now=now)
+        await end_job(jobs, trips, events, doc, error=QUEUE_DOWN_ERROR, now=now)
         await limiter.release(rate_key, token)
         raise service_unavailable() from None
     return job_id
@@ -211,15 +248,85 @@ async def start_generation(
 async def get_job(
     jobs: JobRepository,
     trips: TripRepository,
+    events: EventStore,
     queue: JobQueue,
     *,
     user_id: str,
     job_id: str,
+    after: int,
     now: datetime,
 ) -> Job:
+    """The job and its events after `after` (the polling fallback, §13.1)."""
     doc = await jobs.get(user_id=user_id, job_id=job_id)
     if doc is None:
         raise not_found("job")
-    if await settle_if_lost(jobs, trips, queue, doc, now) is None:  # it was lost: re-read
+    if await settle_if_lost(jobs, trips, events, queue, doc, now) is None:  # lost: re-read
         doc = await jobs.get(user_id=user_id, job_id=job_id) or doc
-    return to_job(doc)
+    listed = await events.after(
+        user_id=user_id, job_id=job_id, after_seq=after, limit=POLL_EVENTS_LIMIT
+    )
+    return to_job(doc, listed)
+
+
+def sse(event: JobEvent) -> str:
+    """One SSE frame. The JSON is a single line, so one `data:` field is enough."""
+    return f"id: {event.seq}\nevent: {event.type}\ndata: {event.model_dump_json()}\n\n"
+
+
+async def stream_events(
+    jobs: JobRepository,
+    trips: TripRepository,
+    events: EventStore,
+    queue: JobQueue,
+    *,
+    user_id: str,
+    job_id: str,
+    after: int,
+    clock: Clock,
+    poll_s: float,
+    keepalive_s: float,
+    max_s: float,
+) -> AsyncGenerator[str, None]:
+    """The job's events after `after`, then each new one as it is written (PLAT-02).
+
+    It listens for the doorbell before reading, so an event written in between is
+    either in the read or wakes the next one, and it only ever sends seq > the last it
+    sent: a reconnect with Last-Event-ID resumes with no gap and no duplicate. It ends
+    after a terminal event; after a job that ended without one (a pre-T-120 job, or a
+    failed write), once nothing more comes; or after `max_s`, when the client simply
+    reconnects. A quiet stream sends a comment every `keepalive_s` so proxies keep it.
+    """
+    yield f"retry: {RETRY_MS}\n\n"
+    last = after
+    opened = sent_at = next_lost_check = time.monotonic()
+    finishing = False
+    with events.listen(job_id) as doorbell:
+        while True:
+            batch = await events.after(
+                user_id=user_id, job_id=job_id, after_seq=last, limit=STREAM_BATCH
+            )
+            for event in batch:
+                yield sse(event)
+                last = event.seq
+                if event.type in TERMINAL_EVENTS:
+                    return
+            if batch:
+                sent_at = time.monotonic()
+                if len(batch) == STREAM_BATCH:
+                    continue  # more is waiting: send it now
+            elif finishing:
+                return  # the job has ended and nothing more came
+            else:
+                job = await jobs.get(user_id=user_id, job_id=job_id)
+                if job is not None and time.monotonic() >= next_lost_check:
+                    next_lost_check = time.monotonic() + LOST_CHECK_S
+                    job = await settle_if_lost(jobs, trips, events, queue, job, clock())
+                if job is None or job["status"] not in ACTIVE_STATES:
+                    # Its terminal event is written just after the status: give it a moment.
+                    finishing = True
+            if time.monotonic() - opened >= max_s:
+                return  # the client reconnects with Last-Event-ID and carries on
+            rung = await doorbell.wait(poll_s)
+            if not rung and time.monotonic() - sent_at >= keepalive_s:
+                yield ": keepalive\n\n"
+                sent_at = time.monotonic()

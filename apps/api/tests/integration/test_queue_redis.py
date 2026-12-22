@@ -1,4 +1,5 @@
-"""The job queue and rate limits against real Redis, and a real arq worker run (T-119).
+"""The job queue and rate limits against real Redis, and a real arq worker run (T-119),
+with the events it writes (T-120).
 
 Each test uses its own arq queue name and rate-limit key, so a dev worker listening on
 the default queue never picks up a test job. Needs Redis at REDIS_URL and MongoDB.
@@ -20,7 +21,9 @@ from app.core.config import Settings
 from app.core.db import ensure_indexes, make_client
 from app.core.rate_limit import PREFIX, RedisRateLimiter
 from app.modules.destinations.repository import DestinationRepository
+from app.modules.jobs import events as job_events
 from app.modules.jobs import repository
+from app.modules.jobs.events import EventStore, RedisDoorbell
 from app.modules.jobs.queue import GENERATE_FUNCTION, ArqJobQueue
 from app.modules.jobs.repository import JobRepository
 from app.modules.jobs.service import start_generation
@@ -80,14 +83,29 @@ def test_arq_queue_enqueues_once_and_reports_alive() -> None:
 
 class Succeeds:
     async def run(self, job: JobContext) -> WorkflowResult:
+        await job.progress.node("started", "load_trip", "Loading the trip")
+        await job.progress.node("completed", "load_trip", "Loaded a 3-day trip", {"days": 3})
         return WorkflowResult(version_id=f"version_of_{job.job_id}")
 
 
 @pytest.mark.parametrize(
     ("workflow", "expected"),
-    [(Succeeds(), ("succeeded", "in_review")), (PlannerNotReady(), ("failed", "draft"))],
+    [
+        (
+            Succeeds(),
+            (
+                "succeeded",
+                "in_review",
+                ["job.queued", "job.started", "node.started", "node.completed"]
+                + ["job.awaiting_review"],
+            ),
+        ),
+        (PlannerNotReady(), ("failed", "draft", ["job.queued", "job.started", "job.failed"])),
+    ],
 )
-def test_a_real_worker_runs_the_job(workflow: PlanningWorkflow, expected: tuple[str, str]) -> None:
+def test_a_real_worker_runs_the_job(
+    workflow: PlanningWorkflow, expected: tuple[str, str, list[str]]
+) -> None:
     """API side (service) → Redis → arq worker → MongoDB, with nothing faked but the
     workflow and the clock."""
 
@@ -101,10 +119,17 @@ def test_a_real_worker_runs_the_job(workflow: PlanningWorkflow, expected: tuple[
         rate_key = f"generate:{user_id}"
         job_id = ""
         try:
-            await ensure_indexes(db, {repository.COLLECTION: repository.INDEXES})
+            await ensure_indexes(
+                db,
+                {
+                    repository.COLLECTION: repository.INDEXES,
+                    job_events.COLLECTION: job_events.INDEXES,
+                },
+            )
             trip = await db[trips_repository.COLLECTION].insert_one(trip_for(user_id))
             trip_id = str(trip.inserted_id)
             jobs, trips = JobRepository(db), TripRepository(db)
+            events = EventStore(db, RedisDoorbell(redis))
             now = datetime.now(UTC)
 
             job_id = await start_generation(
@@ -113,6 +138,7 @@ def test_a_real_worker_runs_the_job(workflow: PlanningWorkflow, expected: tuple[
                 DestinationRepository(db),
                 ArqJobQueue(redis),
                 RedisRateLimiter(redis),
+                events,
                 user_id=user_id,
                 trip_id=trip_id,
                 limit=5,
@@ -125,6 +151,7 @@ def test_a_real_worker_runs_the_job(workflow: PlanningWorkflow, expected: tuple[
             deps = GenerationDeps(
                 jobs=jobs,
                 trips=trips,
+                events=events,
                 workflow=workflow,
                 clock=lambda: datetime.now(UTC),
                 timeout_s=30,
@@ -153,6 +180,13 @@ def test_a_real_worker_runs_the_job(workflow: PlanningWorkflow, expected: tuple[
                 assert done["error"]["code"] == "planner_not_ready"
             status = await ArqJob(job_id, redis, _queue_name=queue_name).status()
             assert status == JobStatus.complete  # finished in arq too: no longer "alive"
+            written = await events.after(user_id=user_id, job_id=job_id, after_seq=0, limit=50)
+            assert [e.type for e in written] == expected[2]
+            assert [e.seq for e in written] == list(range(1, len(expected[2]) + 1))
+            if expected[0] == "succeeded":
+                assert written[-1].data == {"version_id": f"version_of_{job_id}"}
+            else:
+                assert written[-1].data == {"code": "planner_not_ready"}
         finally:
             await redis.delete(queue_name, PREFIX + rate_key)
             if job_id:

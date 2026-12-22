@@ -1,9 +1,12 @@
-"""In-memory stand-ins for the jobs and trips repositories and the job queue (T-119).
+"""In-memory stand-ins for the jobs and trips repositories, the job queue (T-119) and
+the job event log (T-120).
 
-They follow the real repositories' rules, including "one active job per trip"; the
-real ones run against MongoDB in tests/integration/test_jobs_mongodb.py.
+They follow the real ones' rules, including "one active job per trip" and "seq is the
+job's last plus one"; the real ones run against MongoDB and Redis in
+tests/integration/test_jobs_mongodb.py, test_queue_redis.py and test_job_events.py.
 """
 
+from contextlib import AbstractContextManager
 from datetime import datetime
 from typing import Any
 
@@ -11,8 +14,9 @@ from bson import ObjectId
 
 from app.core.db import Document
 from app.core.errors import DependencyDown
+from app.modules.jobs.events import Listener, LocalDoorbell
 from app.modules.jobs.repository import ActiveJobExists
-from app.modules.jobs.schemas import ACTIVE_STATES
+from app.modules.jobs.schemas import ACTIVE_STATES, EventType, JobEvent
 
 
 class FakeJobs:
@@ -123,3 +127,50 @@ class FakeQueue:
         if self.down:
             raise DependencyDown("queue down")
         return job_id in self.alive
+
+
+class FakeEvents:
+    """The event log in memory, numbered like the real one, with an in-process doorbell."""
+
+    def __init__(self) -> None:
+        self.rows: list[tuple[str, JobEvent]] = []  # (user_id, event), in write order
+        self.doorbell = LocalDoorbell()
+        self.down = False  # writes fail and return None, as when MongoDB is unreachable
+
+    async def append(
+        self,
+        *,
+        user_id: str,
+        job_id: str,
+        type: EventType,
+        message: str,
+        now: datetime,
+        node: str | None = None,
+        data: dict[str, Any] | None = None,
+    ) -> JobEvent | None:
+        if self.down:
+            return None
+        seq = 1 + max((e.seq for _, e in self.rows if e.job_id == job_id), default=0)
+        event = JobEvent(
+            job_id=job_id, seq=seq, type=type, node=node, message=message, data=data or {}, at=now
+        )
+        self.rows.append((user_id, event))
+        await self.doorbell.ring(job_id)
+        return event
+
+    async def after(
+        self, *, user_id: str, job_id: str, after_seq: int, limit: int
+    ) -> list[JobEvent]:
+        found = [
+            e for u, e in self.rows if u == user_id and e.job_id == job_id and e.seq > after_seq
+        ]
+        return sorted(found, key=lambda e: e.seq)[:limit]
+
+    def listen(self, job_id: str) -> AbstractContextManager[Listener]:
+        return self.doorbell.listen(job_id)
+
+    def of(self, job_id: str) -> list[JobEvent]:
+        return [e for _, e in self.rows if e.job_id == job_id]
+
+    def types(self, job_id: str) -> list[str]:
+        return [e.type for e in self.of(job_id)]

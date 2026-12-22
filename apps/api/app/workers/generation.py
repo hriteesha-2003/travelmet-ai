@@ -1,10 +1,14 @@
 """The `generate_trip` job: one planning run, start to finish (§13.1, §13.3, PLAT-01).
 
 1. Claim the job: queued (or running, when arq re-runs it after a worker crash) →
-   running, attempts + 1. A job that already ended is skipped, never run twice.
+   running, attempts + 1, event `job.started`. A job that already ended is skipped,
+   never run twice.
 2. Run the planning workflow within the whole-job timeout (§13.3, default 10 min).
-3. Record the outcome. Success: `succeeded` with the version id, trip `in_review`.
-   Failure: `failed` with a §17 code and message, trip back to its earlier status.
+   Its nodes report progress through `JobContext.progress` (node.* events, §13.2).
+3. Record the outcome. Success: `succeeded` with the version id, trip `in_review`,
+   then event `job.awaiting_review` with the version id (§13.1 step 4). Failure:
+   `failed` with a §17 code and message, trip back to its earlier status, then
+   event `job.failed`.
 
 Expected failures carry their own code (`PlanningFailed`). LLM errors map to the
 two codes users see: `llm_invalid_output`, or `llm_unavailable` for every transport
@@ -20,6 +24,7 @@ from typing import Any
 
 from app.core.clock import Clock
 from app.llm.base import LlmError
+from app.modules.jobs.events import EventStore, JobProgress
 from app.modules.jobs.repository import JobRepository
 from app.modules.jobs.service import end_job
 from app.modules.trips.repository import TripRepository
@@ -39,6 +44,7 @@ MESSAGES = {  # §17 "User sees"
 class GenerationDeps:
     jobs: JobRepository
     trips: TripRepository
+    events: EventStore
     workflow: PlanningWorkflow
     clock: Clock
     timeout_s: float
@@ -56,14 +62,24 @@ async def run_generation(deps: GenerationDeps, *, job_id: str, user_id: str) -> 
         logger.info("job_skipped", extra={"job_id": job_id, "user_id": user_id})
         return {"outcome": "skipped"}
 
-    log = {"job_id": job_id, "user_id": user_id, "attempt": job["attempts"]}
+    attempt = job["attempts"]
+    log = {"job_id": job_id, "user_id": user_id, "attempt": attempt}
     logger.info("job_started", extra=log)
+    await deps.events.append(
+        user_id=user_id,
+        job_id=job_id,
+        type="job.started",
+        message="Planning started" if attempt == 1 else "Planning restarted after an interruption",
+        data={"attempt": attempt},
+        now=deps.clock(),
+    )
     context = JobContext(
         job_id=job_id,
         user_id=user_id,
         trip_id=job["trip_id"],
         thread_id=job["thread_id"],
-        worker_try=job["attempts"],
+        worker_try=attempt,
+        progress=JobProgress(deps.events, user_id=user_id, job_id=job_id, clock=deps.clock),
     )
     try:
         async with asyncio.timeout(deps.timeout_s):
@@ -87,9 +103,17 @@ async def run_generation(deps: GenerationDeps, *, job_id: str, user_id: str) -> 
         result={"version_id": result.version_id},
         now=now,
     )
-    if finished:
+    if finished:  # else it already ended (lost, cancelled) and has its terminal event
         await deps.trips.set_status(
             user_id=user_id, trip_id=job["trip_id"], status="in_review", only_if="planning", now=now
+        )
+        await deps.events.append(
+            user_id=user_id,
+            job_id=job_id,
+            type="job.awaiting_review",
+            message="Your plan is ready to review",
+            data={"version_id": result.version_id},
+            now=now,
         )
     logger.info("job_succeeded", extra={**log, "version_id": result.version_id})
     return {"outcome": "succeeded", "version_id": result.version_id}
@@ -104,7 +128,12 @@ async def _fail(
     detail: str | None = None,
 ) -> dict[str, Any]:
     await end_job(
-        deps.jobs, deps.trips, job, error={"code": code, "message": message}, now=deps.clock()
+        deps.jobs,
+        deps.trips,
+        deps.events,
+        job,
+        error={"code": code, "message": message},
+        now=deps.clock(),
     )
     ids = {"job_id": str(job["_id"]), "user_id": job["user_id"]}
     logger.info("job_failed", extra={**ids, "code": code, "detail": detail})

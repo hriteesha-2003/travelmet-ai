@@ -1,9 +1,13 @@
 """T-119: `POST /trips/{id}/generate` and `GET /jobs/{id}` (PLAN-01, PLAT-01, PLAT-06).
+T-120: the events they write, `GET /jobs/{id}?after=` and `GET /jobs/{id}/events`
+(PLAN-07, PLAT-02).
 
 Check: a second request while a job is active → 409. (That the job survives an API
 restart runs against real MongoDB in tests/integration/test_jobs_mongodb.py.)
 """
 
+import asyncio
+import json
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -21,12 +25,15 @@ from app.core.rate_limit import Decision, MemoryRateLimiter, get_rate_limiter
 from app.modules.auth.repository import UserRecord, get_user_repository
 from app.modules.auth.tokens import create_access_token
 from app.modules.destinations.repository import get_destination_repo
+from app.modules.jobs.events import get_event_store
 from app.modules.jobs.queue import get_job_queue
 from app.modules.jobs.repository import get_job_repo
+from app.modules.jobs.schemas import EventType
 from app.modules.trips.repository import get_trip_repo
-from tests.unit.job_fakes import FakeJobs, FakeQueue, FakeTrips
+from tests.unit.job_fakes import FakeEvents, FakeJobs, FakeQueue, FakeTrips
 
-SETTINGS = Settings(app_env="test", jwt_secret=SecretStr("t" * 64))
+# A short poll so a stream waiting out its last moment ends in milliseconds.
+SETTINGS = Settings(app_env="test", jwt_secret=SecretStr("t" * 64), sse_poll_s=0.02)
 ALICE, BOB = str(ObjectId()), str(ObjectId())
 NOW = datetime(2027, 1, 3, 10, 0, tzinfo=UTC)
 
@@ -86,6 +93,11 @@ def clock() -> Clock:
 
 
 @pytest.fixture
+def events() -> FakeEvents:
+    return FakeEvents()
+
+
+@pytest.fixture
 def client(
     app: FastAPI,
     jobs: FakeJobs,
@@ -93,6 +105,7 @@ def client(
     queue: FakeQueue,
     limiter: MemoryRateLimiter,
     clock: Clock,
+    events: FakeEvents,
 ) -> Iterator[TestClient]:
     app.state.settings = SETTINGS
     app.dependency_overrides[get_app_settings] = lambda: SETTINGS
@@ -103,6 +116,7 @@ def client(
     app.dependency_overrides[get_job_queue] = lambda: queue
     app.dependency_overrides[get_rate_limiter] = lambda: limiter
     app.dependency_overrides[get_clock] = lambda: clock
+    app.dependency_overrides[get_event_store] = lambda: events
     yield TestClient(app)
 
 
@@ -360,3 +374,189 @@ def test_while_the_queue_is_down_a_job_reads_as_it_is(
     clock.advance(minutes=5)
     response = job(client, job_id)
     assert response.status_code == 200 and response.json()["status"] == "queued"
+
+
+# --- T-120: events, polling and the stream -----------------------------------------------
+
+
+def stream(
+    client: TestClient, job_id: str, user_id: str = ALICE, last_event_id: str | None = None
+) -> Any:
+    headers = auth(user_id)
+    if last_event_id is not None:
+        headers["Last-Event-ID"] = last_event_id
+    return client.get(f"/api/v1/jobs/{job_id}/events", headers=headers)
+
+
+def frames(body: str) -> list[dict[str, str]]:
+    """An SSE body as one dict of fields per frame; comments dropped."""
+    parsed = []
+    for block in body.split("\n\n"):
+        fields = dict(
+            line.split(": ", 1) for line in block.splitlines() if line and not line.startswith(":")
+        )
+        if fields:
+            parsed.append(fields)
+    return parsed
+
+
+def ran(client: TestClient, trips: FakeTrips, jobs: FakeJobs, events: FakeEvents) -> str:
+    """A job that ran and failed: events 1-5, queued … failed."""
+    job_id: str = generate(client, trips.add(ALICE)).json()["job_id"]
+    steps: list[tuple[EventType, str | None]] = [
+        ("job.started", None),
+        ("node.started", "load_trip"),
+        ("node.completed", "load_trip"),
+    ]
+    for type_, node in steps:
+        asyncio.run(
+            events.append(
+                user_id=ALICE, job_id=job_id, type=type_, node=node, message=type_, now=NOW
+            )
+        )
+    jobs.docs[job_id]["status"] = "failed"
+    asyncio.run(
+        events.append(
+            user_id=ALICE,
+            job_id=job_id,
+            type="job.failed",
+            message="Failed",
+            data={"code": "x"},
+            now=NOW,
+        )
+    )
+    return job_id
+
+
+def test_generate_writes_job_queued_before_it_queues(
+    client: TestClient, trips: FakeTrips, queue: FakeQueue, events: FakeEvents
+) -> None:
+    """NFR-002: progress shows at once. Seq 1 is always job.queued: a worker that starts
+    straight away can't write job.started ahead of it."""
+    at_enqueue: list[list[str]] = []
+    enqueue = queue.enqueue_generation
+
+    async def watched(*, job_id: str, user_id: str) -> None:
+        at_enqueue.append(events.types(job_id))
+        await enqueue(job_id=job_id, user_id=user_id)
+
+    queue.enqueue_generation = watched  # type: ignore[method-assign]
+    job_id = generate(client, trips.add(ALICE)).json()["job_id"]
+    assert at_enqueue == [["job.queued"]]
+    [queued] = events.of(job_id)
+    assert (queued.seq, queued.type, queued.message) == (1, "job.queued", "Queued for planning")
+
+
+def test_queue_down_ends_the_job_with_job_failed(
+    client: TestClient, trips: FakeTrips, queue: FakeQueue, events: FakeEvents
+) -> None:
+    queue.down = True
+    generate(client, trips.add(ALICE))
+    [(_, failed)] = [row for row in events.rows if row[1].type == "job.failed"]
+    assert failed.seq == 2 and failed.data == {"code": "service_unavailable"}
+    assert failed.message == "The planner couldn't be reached."
+
+
+def test_a_lost_job_ends_with_job_failed(
+    client: TestClient, trips: FakeTrips, queue: FakeQueue, clock: Clock, events: FakeEvents
+) -> None:
+    job_id = generate(client, trips.add(ALICE)).json()["job_id"]
+    queue.alive.discard(job_id)
+    clock.advance(minutes=5)
+    job(client, job_id)
+    assert events.types(job_id) == ["job.queued", "job.failed"]
+    assert events.of(job_id)[-1].data == {"code": "job_lost"}
+
+
+def test_polling_returns_the_events_after_a_seq(
+    client: TestClient, trips: FakeTrips, jobs: FakeJobs, events: FakeEvents
+) -> None:
+    """The fallback when SSE fails (§13.1 step 2): every 3 s, `?after=` the last seq."""
+    job_id = ran(client, trips, jobs, events)
+    body = job(client, job_id).json()
+    assert [e["seq"] for e in body["events"]] == [1, 2, 3, 4, 5]
+    assert body["events"][0] == {
+        "job_id": job_id,
+        "seq": 1,
+        "type": "job.queued",
+        "node": None,
+        "message": "Queued for planning",
+        "data": {},
+        "at": "2027-01-03T10:00:00Z",
+    }
+    later = client.get(f"/api/v1/jobs/{job_id}?after=3", headers=auth()).json()
+    assert [e["seq"] for e in later["events"]] == [4, 5]
+    assert client.get(f"/api/v1/jobs/{job_id}?after=5", headers=auth()).json()["events"] == []
+    assert client.get(f"/api/v1/jobs/{job_id}?after=-1", headers=auth()).status_code == 422
+
+
+def test_the_stream_replays_a_finished_job_and_ends(
+    client: TestClient, trips: FakeTrips, jobs: FakeJobs, events: FakeEvents
+) -> None:
+    job_id = ran(client, trips, jobs, events)
+    response = stream(client, job_id)
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert response.headers["cache-control"] == "no-cache"
+    assert response.headers["x-accel-buffering"] == "no"  # nginx sends each event at once
+
+    first, *sent = frames(response.text)
+    assert first == {"retry": "3000"}  # the browser reconnects after 3 s (§13.1)
+    assert [(f["id"], f["event"]) for f in sent] == [
+        ("1", "job.queued"),
+        ("2", "job.started"),
+        ("3", "node.started"),
+        ("4", "node.completed"),
+        ("5", "job.failed"),
+    ]
+    assert json.loads(sent[2]["data"])["node"] == "load_trip"
+    assert json.loads(sent[-1]["data"])["data"] == {"code": "x"}
+
+
+def test_last_event_id_resumes_right_after_it(
+    client: TestClient, trips: FakeTrips, jobs: FakeJobs, events: FakeEvents
+) -> None:
+    job_id = ran(client, trips, jobs, events)
+    sent = frames(stream(client, job_id, last_event_id="3").text)
+    assert [f["id"] for f in sent if "id" in f] == ["4", "5"]
+    assert [f for f in frames(stream(client, job_id, last_event_id="5").text) if "id" in f] == []
+
+
+@pytest.mark.parametrize("value", ["", "abc", "-4", "3.5"])
+def test_an_unreadable_last_event_id_replays_everything(
+    client: TestClient, trips: FakeTrips, jobs: FakeJobs, events: FakeEvents, value: str
+) -> None:
+    job_id = ran(client, trips, jobs, events)
+    sent = frames(stream(client, job_id, last_event_id=value).text)
+    assert [f["id"] for f in sent if "id" in f] == ["1", "2", "3", "4", "5"]
+
+
+def test_the_stream_settles_a_lost_job_and_ends(
+    client: TestClient, trips: FakeTrips, queue: FakeQueue, clock: Clock
+) -> None:
+    job_id = generate(client, trips.add(ALICE)).json()["job_id"]
+    queue.alive.discard(job_id)
+    clock.advance(minutes=5)
+    _, *sent = frames(stream(client, job_id).text)
+    assert [f["event"] for f in sent] == ["job.queued", "job.failed"]
+    assert json.loads(sent[-1]["data"])["data"] == {"code": "job_lost"}
+
+
+def test_a_job_from_before_events_streams_nothing_and_ends(
+    client: TestClient, trips: FakeTrips, jobs: FakeJobs, events: FakeEvents
+) -> None:
+    job_id = generate(client, trips.add(ALICE)).json()["job_id"]
+    jobs.docs[job_id]["status"] = "failed"
+    events.rows.clear()
+    assert frames(stream(client, job_id).text) == [{"retry": "3000"}]
+
+
+def test_someone_elses_stream_is_404_and_signed_out_is_401(
+    client: TestClient, trips: FakeTrips
+) -> None:
+    job_id = generate(client, trips.add(ALICE)).json()["job_id"]
+    for target, user_id in [(job_id, BOB), (str(ObjectId()), ALICE), ("not-an-id", ALICE)]:
+        response = stream(client, target, user_id)
+        assert response.status_code == 404 and error_code(response) == "job_not_found"
+    response = client.get(f"/api/v1/jobs/{job_id}/events")
+    assert response.status_code == 401

@@ -1,17 +1,22 @@
 """HTTP routes for generation jobs (§12.2), mounted under /api/v1. Thin: parse, call, respond.
 
 Lookups are by id *and* user id: someone else's trip or job is a 404 (AUTH-04).
-Progress events and the SSE stream arrive with T-120; until then, poll `GET /jobs/{id}`.
+Progress: stream `GET /jobs/{id}/events` (SSE), or poll `GET /jobs/{id}?after=N`.
 """
 
-from fastapi import APIRouter, status
+from typing import Annotated
+
+from fastapi import APIRouter, Header, Query, status
+from fastapi.responses import StreamingResponse
 
 from app.core.clock import ClockDep
 from app.core.config import SettingsDep
+from app.core.ownership import not_found
 from app.core.rate_limit import RateLimiterDep
 from app.modules.auth.dependencies import CurrentUserDep
 from app.modules.destinations.repository import DestinationRepoDep
 from app.modules.jobs import service
+from app.modules.jobs.events import EventStoreDep
 from app.modules.jobs.queue import JobQueueDep
 from app.modules.jobs.repository import JobRepoDep
 from app.modules.jobs.schemas import Job, JobAccepted
@@ -29,6 +34,7 @@ async def generate(
     destinations: DestinationRepoDep,
     queue: JobQueueDep,
     limiter: RateLimiterDep,
+    events: EventStoreDep,
     settings: SettingsDep,
     clock: ClockDep,
 ) -> JobAccepted:
@@ -44,6 +50,7 @@ async def generate(
         destinations,
         queue,
         limiter,
+        events,
         user_id=user.id,
         trip_id=trip_id,
         limit=settings.generation_limit,
@@ -59,8 +66,76 @@ async def get_job(
     user: CurrentUserDep,
     jobs: JobRepoDep,
     trips: TripRepoDep,
+    events: EventStoreDep,
     queue: JobQueueDep,
     clock: ClockDep,
+    after: Annotated[int, Query(ge=0, description="Only events with a higher seq")] = 0,
 ) -> Job:
-    """A job's status, attempts, result and error (PLAT-01). 404 `job_not_found`."""
-    return await service.get_job(jobs, trips, queue, user_id=user.id, job_id=job_id, now=clock())
+    """A job's status, attempts, result and error (PLAT-01), with its progress events.
+
+    The polling fallback for the event stream (§13.1): every 3 s, pass the last seq you
+    have as `after`. 404 `job_not_found`.
+    """
+    return await service.get_job(
+        jobs, trips, events, queue, user_id=user.id, job_id=job_id, after=after, now=clock()
+    )
+
+
+def _resume_from(last_event_id: str | None) -> int:
+    """Last-Event-ID as a seq; anything unreadable means "from the start"."""
+    try:
+        return max(0, int((last_event_id or "0").strip()))
+    except ValueError:
+        return 0
+
+
+@router.get(
+    "/jobs/{job_id}/events",
+    response_class=StreamingResponse,
+    responses={
+        200: {
+            "description": "Server-sent events: `id` is the seq, `event` the type, "
+            "`data` a JobEvent as JSON. Ends after a terminal event.",
+            "content": {"text/event-stream": {"schema": {"type": "string"}}},
+        }
+    },
+)
+async def job_events(
+    job_id: str,
+    user: CurrentUserDep,
+    jobs: JobRepoDep,
+    trips: TripRepoDep,
+    events: EventStoreDep,
+    queue: JobQueueDep,
+    settings: SettingsDep,
+    clock: ClockDep,
+    last_event_id: Annotated[str | None, Header(alias="Last-Event-ID")] = None,
+) -> StreamingResponse:
+    """Stream a job's progress (PLAN-07, PLAT-02). Replays the events after
+    `Last-Event-ID`, then sends new ones as they happen, so a reconnect resumes with no
+    gap and no duplicate. Needs the bearer token like every route, so browsers read it
+    with fetch() rather than EventSource. 404 `job_not_found`.
+    """
+    if await jobs.get(user_id=user.id, job_id=job_id) is None:
+        raise not_found("job")
+    stream = service.stream_events(
+        jobs,
+        trips,
+        events,
+        queue,
+        user_id=user.id,
+        job_id=job_id,
+        after=_resume_from(last_event_id),
+        clock=clock,
+        poll_s=settings.sse_poll_s,
+        keepalive_s=settings.sse_keepalive_s,
+        max_s=settings.job_timeout_s + 120,
+    )
+    return StreamingResponse(
+        stream,
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",  # nginx: send each event at once (nginx.conf too)
+        },
+    )

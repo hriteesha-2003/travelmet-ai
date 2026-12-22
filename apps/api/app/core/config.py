@@ -47,6 +47,10 @@ class Settings(BaseSettings):
     generation_window_s: int = 3600
     # Jobs one worker runs at once. Low because a local CPU model serves one plan at a time.
     worker_max_jobs: int = 2
+    # Event stream (T-120): how often an open stream re-reads MongoDB when the Redis
+    # doorbell is quiet, and how often a quiet stream sends a keepalive comment.
+    sse_poll_s: float = 2.0
+    sse_keepalive_s: float = 15.0
 
     # --- Auth (§16.1) ---
     # HS256 signing key for access tokens: at least 32 random bytes. Required in

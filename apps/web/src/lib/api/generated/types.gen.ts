@@ -191,6 +191,10 @@ export type Job = {
     created_at: string;
     error: JobError | null;
     /**
+     * Events
+     */
+    events: Array<JobEvent>;
+    /**
      * Finished At
      */
     finished_at: string | null;
@@ -245,6 +249,44 @@ export type JobError = {
      * Message
      */
     message: string;
+};
+
+/**
+ * JobEvent
+ *
+ * One event, as stored, streamed (SSE `data`) and polled (§13.2).
+ */
+export type JobEvent = {
+    /**
+     * At
+     */
+    at: string;
+    /**
+     * Data
+     */
+    data: {
+        [key: string]: unknown;
+    };
+    /**
+     * Job Id
+     */
+    job_id: string;
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Node
+     */
+    node: string | null;
+    /**
+     * Seq
+     */
+    seq: number;
+    /**
+     * Type
+     */
+    type: 'job.queued' | 'job.started' | 'node.started' | 'node.progress' | 'node.retrying' | 'node.completed' | 'node.failed' | 'job.awaiting_review' | 'job.succeeded' | 'job.failed' | 'job.cancelled';
 };
 
 /**
@@ -890,7 +932,14 @@ export type GetJobApiV1JobsJobIdGetData = {
          */
         job_id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * After
+         *
+         * Only events with a higher seq
+         */
+        after?: number;
+    };
     url: '/api/v1/jobs/{job_id}';
 };
 
@@ -911,6 +960,42 @@ export type GetJobApiV1JobsJobIdGetResponses = {
 };
 
 export type GetJobApiV1JobsJobIdGetResponse = GetJobApiV1JobsJobIdGetResponses[keyof GetJobApiV1JobsJobIdGetResponses];
+
+export type JobEventsApiV1JobsJobIdEventsGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Last-Event-Id
+         */
+        'Last-Event-ID'?: string | null;
+    };
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: string;
+    };
+    query?: never;
+    url: '/api/v1/jobs/{job_id}/events';
+};
+
+export type JobEventsApiV1JobsJobIdEventsGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type JobEventsApiV1JobsJobIdEventsGetError = JobEventsApiV1JobsJobIdEventsGetErrors[keyof JobEventsApiV1JobsJobIdEventsGetErrors];
+
+export type JobEventsApiV1JobsJobIdEventsGetResponses = {
+    /**
+     * Server-sent events: `id` is the seq, `event` the type, `data` a JobEvent as JSON. Ends after a terminal event.
+     */
+    200: string;
+};
+
+export type JobEventsApiV1JobsJobIdEventsGetResponse = JobEventsApiV1JobsJobIdEventsGetResponses[keyof JobEventsApiV1JobsJobIdEventsGetResponses];
 
 export type ListTripsApiV1TripsGetData = {
     body?: never;

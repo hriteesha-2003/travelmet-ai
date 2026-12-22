@@ -47,7 +47,9 @@ Trip planning runs in the background worker (T-119), in a second terminal from `
 .venv\Scripts\arq app.workers.settings.WorkerSettings
 ```
 
-`POST /api/v1/trips/{id}/generate` answers `202 {job_id}`; poll `GET /api/v1/jobs/{job_id}`.
+`POST /api/v1/trips/{id}/generate` answers `202 {job_id}`. Follow the job's progress on
+`GET /api/v1/jobs/{job_id}/events` (server-sent events; send `Last-Event-ID` to resume),
+or poll `GET /api/v1/jobs/{job_id}?after=<last seq>` (T-120).
 Until the planning graph lands (T-121), jobs end `failed` with `planner_not_ready`.
 
 Checks: `.venv\Scripts\python -m pytest`, `... -m ruff check .`, `... -m mypy`.

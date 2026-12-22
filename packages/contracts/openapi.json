@@ -361,6 +361,13 @@
               }
             ]
           },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/JobEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          },
           "finished_at": {
             "anyOf": [
               {
@@ -439,7 +446,8 @@
           "created_at",
           "started_at",
           "finished_at",
-          "updated_at"
+          "updated_at",
+          "events"
         ],
         "title": "Job",
         "type": "object"
@@ -474,6 +482,72 @@
           "message"
         ],
         "title": "JobError",
+        "type": "object"
+      },
+      "JobEvent": {
+        "description": "One event, as stored, streamed (SSE `data`) and polled (§13.2).",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "node": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "type": {
+            "enum": [
+              "job.queued",
+              "job.started",
+              "node.started",
+              "node.progress",
+              "node.retrying",
+              "node.completed",
+              "node.failed",
+              "job.awaiting_review",
+              "job.succeeded",
+              "job.failed",
+              "job.cancelled"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "seq",
+          "type",
+          "node",
+          "message",
+          "data",
+          "at"
+        ],
+        "title": "JobEvent",
         "type": "object"
       },
       "JobResult": {
@@ -1675,7 +1749,7 @@
     },
     "/api/v1/jobs/{job_id}": {
       "get": {
-        "description": "A job's status, attempts, result and error (PLAT-01). 404 `job_not_found`.",
+        "description": "A job's status, attempts, result and error (PLAT-01), with its progress events.\n\nThe polling fallback for the event stream (§13.1): every 3 s, pass the last seq you\nhave as `after`. 404 `job_not_found`.",
         "operationId": "get_job_api_v1_jobs__job_id__get",
         "parameters": [
           {
@@ -1685,6 +1759,19 @@
             "schema": {
               "title": "Job Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "Only events with a higher seq",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Only events with a higher seq",
+              "minimum": 0,
+              "title": "After",
+              "type": "integer"
             }
           }
         ],
@@ -1716,6 +1803,70 @@
           }
         ],
         "summary": "Get Job",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/events": {
+      "get": {
+        "description": "Stream a job's progress (PLAN-07, PLAT-02). Replays the events after\n`Last-Event-ID`, then sends new ones as they happen, so a reconnect resumes with no\ngap and no duplicate. Needs the bearer token like every route, so browsers read it\nwith fetch() rather than EventSource. 404 `job_not_found`.",
+        "operationId": "job_events_api_v1_jobs__job_id__events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Last-Event-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Server-sent events: `id` is the seq, `event` the type, `data` a JobEvent as JSON. Ends after a terminal event."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Job Events",
         "tags": [
           "jobs"
         ]

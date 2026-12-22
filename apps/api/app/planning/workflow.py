@@ -8,7 +8,19 @@ so no job ever reports a plan that was not made.
 """
 
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Literal, Protocol
+
+NodeEvent = Literal["started", "progress", "retrying", "completed", "failed"]
+
+
+class Progress(Protocol):
+    """Where nodes report what really happened (§13.2, PLAN-07): one event per call,
+    e.g. node("completed", "research_places", "Found 38 candidate places", {"places": 38}).
+    Messages come from real results, never from a script."""
+
+    async def node(
+        self, event: NodeEvent, node: str, message: str, data: dict[str, Any] | None = None
+    ) -> None: ...
 
 
 @dataclass(frozen=True)
@@ -20,6 +32,7 @@ class JobContext:
     trip_id: str
     thread_id: str  # LangGraph checkpoint thread: one per generation run (§10.6)
     worker_try: int  # 1, or 2 when arq re-runs the job after a worker crash (§13.3)
+    progress: Progress
 
 
 @dataclass(frozen=True)
