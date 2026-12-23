@@ -9,7 +9,11 @@ counted but then refused for another reason (a job already running, the queue do
 so the user is never charged for work that didn't start.
 
 The check and the add run as one Lua script, so two requests cannot both take the last
-slot. If Redis is unreachable, the limiter raises `DependencyDown`.
+slot. If Redis is unreachable, the limiter raises `DependencyDown`; each caller decides
+what that means (generation refuses with 503; autocomplete goes on unlimited, ADR 0029).
+
+Every limit answers with `rate_limited(...)`: 429 `rate_limited`, `Retry-After` in
+whole seconds and the same number in `details.retry_after_s` (§12.3, §16.3).
 """
 
 import math
@@ -22,7 +26,7 @@ from fastapi import Depends, Request
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
-from app.core.errors import DependencyDown
+from app.core.errors import AppError, DependencyDown
 
 PREFIX = "rl:"
 
@@ -55,6 +59,17 @@ class RateLimiter(Protocol):
     async def hit(self, key: str, *, limit: int, window_s: int, now: datetime) -> Decision: ...
 
     async def release(self, key: str, token: str) -> None: ...
+
+
+def rate_limited(retry_after_s: int, message: str) -> AppError:
+    """The 429 every limit answers with; `message` says when the user can try again."""
+    return AppError(
+        429,
+        "rate_limited",
+        message,
+        details={"retry_after_s": retry_after_s},
+        headers={"Retry-After": str(retry_after_s)},
+    )
 
 
 def _wait_s(wait_ms: float) -> int:

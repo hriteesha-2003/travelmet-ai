@@ -73,9 +73,11 @@ export function DestinationCombobox({
     if (value) onChange(null); // typing again means choosing again
   }
 
+  // The API's own words when it says why: an outage, or too many searches (§16.3, T-404).
   const errorMessage =
     search.error instanceof ApiError &&
-    search.error.code === "geocoding_unavailable"
+    (search.error.code === "geocoding_unavailable" ||
+      search.error.code === "rate_limited")
       ? search.error.message
       : "Search isn't working right now. Please try again.";
 

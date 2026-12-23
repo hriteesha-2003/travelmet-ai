@@ -49,6 +49,10 @@ class Settings(BaseSettings):
     job_timeout_s: float = 600.0  # whole job (§13.3); the job then fails job_timeout
     generation_limit: int = 5  # generations per user per window (PLAT-06)
     generation_window_s: int = 3600
+    # Destination autocomplete (§16.3, T-404): searches per user per window. The web app
+    # waits for a pause in typing, so a person typing normally stays well under it.
+    autocomplete_limit: int = 60
+    autocomplete_window_s: int = 60
     # The demo account may start generations only when this is on (§16.2, §20).
     # Off by default: the public demo shows seeded trips and calls no LLM (AC-13).
     demo_live_generation: bool = False

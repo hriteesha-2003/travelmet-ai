@@ -3159,7 +3159,7 @@
     },
     "/api/v1/destinations/search": {
       "get": {
-        "description": "Autocomplete with coverage tier (DATA-01, TRIP-03, TRIP-08).\n\nQueries under 2 characters return no items without calling the geocoder.\n503 `geocoding_unavailable` when Photon fails and nothing is cached.",
+        "description": "Autocomplete with coverage tier (DATA-01, TRIP-03, TRIP-08).\n\nQueries under 2 characters return no items without calling the geocoder.\n429 `rate_limited` with `Retry-After` past AUTOCOMPLETE_LIMIT searches a window per\nuser (default 60 a minute, §16.3).\n503 `geocoding_unavailable` when Photon fails and nothing is cached.",
         "operationId": "search_destinations_api_v1_destinations_search_get",
         "parameters": [
           {

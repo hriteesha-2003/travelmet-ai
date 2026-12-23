@@ -186,6 +186,28 @@ describe("DestinationCombobox (T-108)", () => {
     expect(await screen.findByText("Rajasthan, India")).toBeInTheDocument();
     expect(urls).toHaveLength(2);
   });
+
+  it("says when to search again after too many searches (T-404, §16.3)", async () => {
+    const limited: Reply = {
+      status: 429,
+      body: {
+        error: {
+          code: "rate_limited",
+          message: "Too many searches. You can search again in 40 seconds.",
+          details: { retry_after_s: 40 },
+          request_id: "r2",
+        },
+      },
+    };
+    const urls = fakeApi(limited);
+    const input = renderBox();
+    type(input, "jaipur");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Too many searches. You can search again in 40 seconds.",
+    );
+    expect(urls).toHaveLength(1); // no retry of its own: that would only use up more of the limit
+  });
 });
 
 describe("placeLabel", () => {

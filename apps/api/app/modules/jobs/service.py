@@ -33,6 +33,7 @@ from app.core.db import Document
 from app.core.errors import AppError, DependencyDown, service_unavailable
 from app.core.ownership import not_found
 from app.core.rate_limit import RateLimiter
+from app.core.rate_limit import rate_limited as limit_error
 from app.llm.calls import CallReader
 from app.llm.metrics import summarise
 from app.modules.auth.permissions import ensure_can_generate
@@ -75,12 +76,8 @@ def job_active(job_id: str) -> AppError:
 
 def rate_limited(retry_after_s: int) -> AppError:
     minutes = max(1, math.ceil(retry_after_s / 60))
-    return AppError(
-        429,
-        "rate_limited",
-        f"You can plan again in {minutes} minute{'s' if minutes != 1 else ''}.",
-        details={"retry_after_s": retry_after_s},
-        headers={"Retry-After": str(retry_after_s)},
+    return limit_error(
+        retry_after_s, f"You can plan again in {minutes} minute{'s' if minutes != 1 else ''}."
     )
 
 

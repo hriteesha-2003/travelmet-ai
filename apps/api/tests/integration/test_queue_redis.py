@@ -19,8 +19,10 @@ from redis.asyncio import ConnectionPool
 
 from app.core.config import Settings
 from app.core.db import ensure_indexes, make_client
+from app.core.errors import AppError
 from app.core.rate_limit import PREFIX, RedisRateLimiter
 from app.modules.destinations.repository import DestinationRepository
+from app.modules.destinations.service import within_search_limit
 from app.modules.jobs import events as job_events
 from app.modules.jobs import repository
 from app.modules.jobs.events import EventStore, RedisDoorbell
@@ -43,6 +45,28 @@ def redis_for(queue_name: str) -> ArqRedis:
         ConnectionPool.from_url(Settings(app_env="test").redis_url),
         default_queue_name=queue_name,
     )
+
+
+def test_search_limit_answers_429_from_real_redis() -> None:
+    """T-404: the autocomplete limit (§16.3) with counters in Redis, not the memory fake."""
+
+    async def scenario() -> None:
+        redis = redis_for("unused")
+        user_id = f"test-{uuid.uuid4().hex}"
+        limiter = RedisRateLimiter(redis)
+        now = datetime.now(UTC)
+        try:
+            for _ in range(3):
+                await within_search_limit(limiter, user_id=user_id, limit=3, window_s=60, now=now)
+            with pytest.raises(AppError) as refused:
+                await within_search_limit(limiter, user_id=user_id, limit=3, window_s=60, now=now)
+            assert (refused.value.status_code, refused.value.code) == (429, "rate_limited")
+            assert refused.value.headers == {"Retry-After": "60"}
+        finally:
+            await redis.delete(f"{PREFIX}autocomplete:{user_id}")
+            await redis.aclose(close_connection_pool=True)
+
+    asyncio.run(scenario())
 
 
 def test_redis_rate_limiter_slides() -> None:

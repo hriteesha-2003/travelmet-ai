@@ -63,6 +63,10 @@ answers `403 demo_read_only`. `DEMO_LIVE_GENERATION=true` lets it plan again (AD
 `POST /api/v1/trips/{id}/generate` answers `202 {job_id}`. Follow the job's progress on
 `GET /api/v1/jobs/{job_id}/events` (server-sent events; send `Last-Event-ID` to resume),
 or poll `GET /api/v1/jobs/{job_id}?after=<last seq>` (T-120).
+Two limits apply per user (§16.3): 5 generations an hour (`GENERATION_LIMIT`,
+`GENERATION_WINDOW_S`) and 60 destination searches a minute (`AUTOCOMPLETE_LIMIT`,
+`AUTOCOMPLETE_WINDOW_S`). Past either, the API answers `429 rate_limited` with
+`Retry-After` in seconds (T-119, T-404, ADR 0029).
 The planning graph (T-121–T-125) runs load context → research places → weather ∥ costs
 → cluster into days → Planner (one LLM call, plus one schema repair if needed) →
 validate (the deterministic critic: auto-fix, then re-plan only the days with critical

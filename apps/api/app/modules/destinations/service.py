@@ -1,8 +1,17 @@
-"""Destination search: Photon results plus each one's coverage tier (TRIP-03, TRIP-08)."""
+"""Destination search: Photon results plus each one's coverage tier (TRIP-03, TRIP-08).
 
+Search is limited per user (§16.3, T-404): past the limit it answers 429 `rate_limited`
+with `Retry-After`, and Photon is not asked. If the limit store is down the search goes
+on unlimited, with a warning: Photon is still held to one request a second per process,
+and a Redis outage shouldn't stop anyone filling in a trip (ADR 0029).
+"""
+
+import logging
 import math
+from datetime import datetime
 
-from app.core.errors import AppError
+from app.core.errors import AppError, DependencyDown
+from app.core.rate_limit import RateLimiter, rate_limited
 from app.integrations.base import Unavailable
 from app.integrations.geocoding import PhotonGeocoder, Place
 from app.modules.destinations.repository import CuratedArea, DestinationRepository
@@ -65,9 +74,43 @@ def merge_lookalikes(places: list[Place]) -> list[Place]:
     return kept
 
 
+logger = logging.getLogger(__name__)
+
+
+async def within_search_limit(
+    limiter: RateLimiter, *, user_id: str, limit: int, window_s: int, now: datetime
+) -> None:
+    """Count one search; raise 429 past `limit` in any `window_s` seconds."""
+    try:
+        decision = await limiter.hit(
+            f"autocomplete:{user_id}", limit=limit, window_s=window_s, now=now
+        )
+    except DependencyDown:
+        logger.warning("autocomplete_limit_unchecked")
+        return
+    if not decision.allowed:
+        wait = decision.retry_after_s
+        raise rate_limited(
+            wait,
+            f"Too many searches. You can search again in {wait} second{'s' if wait != 1 else ''}.",
+        )
+
+
 async def search(
-    geocoder: PhotonGeocoder, repo: DestinationRepository, query: str, limit: int
+    geocoder: PhotonGeocoder,
+    repo: DestinationRepository,
+    limiter: RateLimiter,
+    query: str,
+    limit: int,
+    *,
+    user_id: str,
+    rate_limit: int,
+    rate_window_s: int,
+    now: datetime,
 ) -> DestinationSearchResponse:
+    await within_search_limit(
+        limiter, user_id=user_id, limit=rate_limit, window_s=rate_window_s, now=now
+    )
     result = await geocoder.search(query, limit=limit)
     if isinstance(result, Unavailable):
         raise AppError(

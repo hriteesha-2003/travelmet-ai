@@ -4,6 +4,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
+from app.core.clock import ClockDep
+from app.core.config import SettingsDep
+from app.core.rate_limit import RateLimiterDep
 from app.integrations.geocoding import MAX_QUERY_LENGTH, MAX_RESULTS, GeocoderDep
 from app.integrations.places import PlacesDep
 from app.modules.auth.dependencies import CurrentUserDep
@@ -20,18 +23,33 @@ router = APIRouter(prefix="/destinations", tags=["destinations"])
 
 @router.get("/search")
 async def search_destinations(
-    _user: CurrentUserDep,
+    user: CurrentUserDep,
     geocoder: GeocoderDep,
     repo: DestinationRepoDep,
+    limiter: RateLimiterDep,
+    settings: SettingsDep,
+    clock: ClockDep,
     q: Annotated[str, Query(max_length=MAX_QUERY_LENGTH, description="What the user typed")],
     limit: Annotated[int, Query(ge=1, le=MAX_RESULTS)] = 5,
 ) -> DestinationSearchResponse:
     """Autocomplete with coverage tier (DATA-01, TRIP-03, TRIP-08).
 
     Queries under 2 characters return no items without calling the geocoder.
+    429 `rate_limited` with `Retry-After` past AUTOCOMPLETE_LIMIT searches a window per
+    user (default 60 a minute, §16.3).
     503 `geocoding_unavailable` when Photon fails and nothing is cached.
     """
-    return await service.search(geocoder, repo, q, limit)
+    return await service.search(
+        geocoder,
+        repo,
+        limiter,
+        q,
+        limit,
+        user_id=user.id,
+        rate_limit=settings.autocomplete_limit,
+        rate_window_s=settings.autocomplete_window_s,
+        now=clock(),
+    )
 
 
 @router.get("/supported")
