@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import random
 from collections import defaultdict
+from dataclasses import dataclass
 from typing import Any
 
 from app.evaluation.metrics import Metric, node_latency, quality, robustness
+from app.llm.metrics import LlmSummary, summarise
 
 Results = dict[str, Any]
 RATED_PLANS = 10  # §19.3: the developer rates 10 sampled plans, 1–5
@@ -112,6 +114,19 @@ def render(
             add(f"| `{node}` | {fmt(p50, 's')} | {fmt(p95, 's')} |")
         add("")
         add(_cost_line(config))
+        add("")
+        add("### Model calls in this run (PLAT-04)")
+        add("")
+        add(
+            "The same summary as each job's `GET /jobs/{id}/llm-calls`. Tokens are what the "
+            "provider reported; calls with no count aren't in the sums."
+        )
+        add("")
+        add(
+            _calls_table(
+                summarise(_Call(**_figures(c)) for r in runs for c in r.get("planner_calls", []))
+            )
+        )
         add("")
     if robust:
         recovery = robustness(robust)
@@ -256,3 +271,34 @@ def _not_measured(results: Results, metrics: list[Metric]) -> list[str]:
         "answers well unless told otherwise; they say nothing about plan quality."
     )
     return lines
+
+
+@dataclass(frozen=True)
+class _Call:
+    outcome: str
+    input_tokens: int | None
+    output_tokens: int | None
+    latency_ms: float
+
+
+def _figures(call: dict[str, Any]) -> dict[str, Any]:
+    return {k: call[k] for k in ("outcome", "input_tokens", "output_tokens", "latency_ms")}
+
+
+def _calls_table(summary: LlmSummary) -> str:
+    outcomes = ", ".join(f"{k} {v}" for k, v in summary.outcomes.items()) or "none"
+    rows = [
+        ("Calls", f"{summary.calls} ({outcomes})"),
+        ("Answered by the model", str(summary.answered)),
+        ("Input tokens", f"{summary.input_tokens:,}"),
+        ("Output tokens", f"{summary.output_tokens:,}"),
+        ("Calls with no token count", str(summary.calls_without_tokens)),
+        ("Time in model calls", fmt(summary.latency_ms / 1000, "s")),
+        ("Call latency, p50", fmt(_seconds(summary.latency_p50_ms), "s")),
+        ("Call latency, p95", fmt(_seconds(summary.latency_p95_ms), "s")),
+    ]
+    return "\n".join(["| | |", "| --- | --- |", *(f"| {a} | {b} |" for a, b in rows)])
+
+
+def _seconds(ms: float | None) -> float | None:
+    return None if ms is None else ms / 1000

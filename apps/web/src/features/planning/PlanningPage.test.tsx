@@ -4,7 +4,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TripCard } from "@/features/trips/TripCard";
-import type { Job, JobEvent, Trip } from "@/lib/api/generated";
+import type { Job, JobEvent, JobLlmCalls, Trip } from "@/lib/api/generated";
 
 import { PlanningPage } from "./PlanningPage";
 
@@ -94,11 +94,13 @@ function fakeApi({
   jobs = {},
   generate = json({ job_id: "j2" }, 202),
   tripOver = {},
+  llmCalls = {},
 }: {
   streams?: Record<string, ReadableStream<Uint8Array>>;
   jobs?: Record<string, Job>;
   generate?: Response;
   tripOver?: Partial<Trip>;
+  llmCalls?: Record<string, JobLlmCalls>;
 }) {
   const posts: string[] = [];
   vi.stubGlobal(
@@ -111,6 +113,11 @@ function fakeApi({
         return body
           ? new Response(body, { status: 200, headers: { "Content-Type": "text/event-stream" } })
           : json({ error: { code: "job_not_found", message: "Job not found." } }, 404);
+      }
+      const calls = path.match(/^\/jobs\/(\w+)\/llm-calls$/);
+      if (calls) {
+        const found = llmCalls[calls[1]!];
+        return found ? json(found) : json({ error: { code: "job_not_found", message: "Job not found." } }, 404);
       }
       const read = path.match(/^\/jobs\/(\w+)\?after=\d+$/);
       if (read) return json(jobs[read[1]!] ?? job(read[1]!, "running"));
@@ -191,6 +198,65 @@ describe("Planning screen (T-126, S6, PLAN-07)", () => {
     fireEvent.click(await screen.findByRole("link", { name: "Review your plan" }));
     expect(await screen.findByText("Review page")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/trips/${TRIP}/review`);
+  });
+
+  it("shows the finished job's model calls, tokens and time, collapsed (T-403, PLAT-04)", async () => {
+    const live = liveStream();
+    const at = "2027-01-03T10:00:30Z";
+    const call = { node: "planner", provider: "ollama", model: "qwen2.5:7b-instruct", at };
+    fakeApi({
+      streams: { [JOB]: live.body },
+      jobs: { [JOB]: job(JOB, "succeeded") },
+      llmCalls: {
+        [JOB]: {
+          job_id: JOB,
+          calls: [
+            { ...call, kind: "generate", attempt: 1, input_tokens: 1800, output_tokens: 600, latency_ms: 21_000, outcome: "invalid_output" },
+            { ...call, kind: "repair", attempt: 1, input_tokens: 600, output_tokens: 150, latency_ms: 7_000, outcome: "ok" },
+          ],
+          summary: {
+            calls: 2,
+            answered: 2,
+            outcomes: { invalid_output: 1, ok: 1 },
+            input_tokens: 2400,
+            output_tokens: 750,
+            calls_without_tokens: 0,
+            latency_ms: 28_000,
+            latency_p50_ms: 7_000,
+            latency_p95_ms: 21_000,
+          },
+        },
+      },
+    });
+    renderAt(`/trips/${TRIP}/planning/${JOB}`);
+    expect(await screen.findByText("Planning your trip to Jaipur")).toBeInTheDocument();
+    expect(screen.queryByText(/^Model calls:/)).toBeNull(); // nothing to show while it runs
+
+    live.send(ev(1, "job.awaiting_review", "Your plan is ready to review", null, { version_id: "v1" }));
+    const summary = await screen.findByText("Model calls: 2 calls · 2,400 tokens in, 750 out · 28.0 s");
+    const details = summary.closest("details")!;
+    expect(details.open).toBe(false);
+    fireEvent.click(summary);
+    const table = within(details).getByRole("table", { name: "Each call to the planner's model" });
+    expect(
+      within(table)
+        .getAllByRole("row")
+        .map((r) => r.textContent),
+    ).toEqual([
+      "CallResultTokens inTokens outTime",
+      "Attempt 1, answerDidn't fit the plan's format1,80060021.0 s",
+      "Attempt 1, repairValid answer6001507.0 s",
+    ]);
+    expect(within(details).getByText("Model: qwen2.5:7b-instruct (ollama)")).toBeInTheDocument();
+  });
+
+  it("says quietly when the model calls can't be read", async () => {
+    const live = liveStream();
+    fakeApi({ streams: { [JOB]: live.body }, jobs: { [JOB]: job(JOB, "succeeded") } });
+    renderAt(`/trips/${TRIP}/planning/${JOB}`);
+    live.send(ev(1, "job.awaiting_review", "Your plan is ready to review", null, { version_id: "v1" }));
+    expect(await screen.findByText("Model call details aren't available right now.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Review your plan" })).toBeInTheDocument();
   });
 
   it("shows a failed stage's reason and retries with a new job", async () => {

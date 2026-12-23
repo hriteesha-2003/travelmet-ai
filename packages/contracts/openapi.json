@@ -1216,6 +1216,32 @@
         "title": "JobEvent",
         "type": "object"
       },
+      "JobLlmCalls": {
+        "description": "`GET /jobs/{id}/llm-calls`: a job's model calls, oldest first, and their totals.",
+        "properties": {
+          "calls": {
+            "items": {
+              "$ref": "#/components/schemas/LlmCallRead"
+            },
+            "title": "Calls",
+            "type": "array"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/LlmSummary"
+          }
+        },
+        "required": [
+          "job_id",
+          "calls",
+          "summary"
+        ],
+        "title": "JobLlmCalls",
+        "type": "object"
+      },
       "JobResult": {
         "properties": {
           "decision": {
@@ -1301,6 +1327,161 @@
           "url"
         ],
         "title": "Link",
+        "type": "object"
+      },
+      "LlmCallRead": {
+        "description": "One model call of a job (PLAT-04): what was asked of whom, what it cost, how it\nended. Never the prompt or the answer (§16.6).",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "attempt": {
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "input_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Tokens"
+          },
+          "kind": {
+            "enum": [
+              "generate",
+              "repair"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "latency_ms": {
+            "title": "Latency Ms",
+            "type": "number"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "node": {
+            "title": "Node",
+            "type": "string"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "output_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Tokens"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node",
+          "kind",
+          "attempt",
+          "provider",
+          "model",
+          "input_tokens",
+          "output_tokens",
+          "latency_ms",
+          "outcome",
+          "at"
+        ],
+        "title": "LlmCallRead",
+        "type": "object"
+      },
+      "LlmSummary": {
+        "properties": {
+          "answered": {
+            "description": "Calls the model answered, valid or not",
+            "title": "Answered",
+            "type": "integer"
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "calls_without_tokens": {
+            "description": "Calls with no token count: not in the sums",
+            "title": "Calls Without Tokens",
+            "type": "integer"
+          },
+          "input_tokens": {
+            "description": "Input tokens the provider reported, summed",
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "latency_ms": {
+            "description": "Time spent in the model's calls, in all",
+            "title": "Latency Ms",
+            "type": "number"
+          },
+          "latency_p50_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Median call; None with no calls",
+            "title": "Latency P50 Ms"
+          },
+          "latency_p95_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency P95 Ms"
+          },
+          "outcomes": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Calls per outcome: ok, invalid_output, …",
+            "title": "Outcomes",
+            "type": "object"
+          },
+          "output_tokens": {
+            "description": "Output tokens the provider reported, summed",
+            "title": "Output Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "calls",
+          "answered",
+          "outcomes",
+          "input_tokens",
+          "output_tokens",
+          "calls_without_tokens",
+          "latency_ms",
+          "latency_p50_ms",
+          "latency_p95_ms"
+        ],
+        "title": "LlmSummary",
         "type": "object"
       },
       "LoginRequest": {
@@ -3231,6 +3412,54 @@
           }
         ],
         "summary": "Job Events",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/llm-calls": {
+      "get": {
+        "description": "A job's model calls, oldest first, with their tokens, latency and outcome, and\nthe totals (PLAT-04). Tokens are what the provider reported; never the prompt or\nthe answer. 404 `job_not_found`.",
+        "operationId": "get_llm_calls_api_v1_jobs__job_id__llm_calls_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobLlmCalls"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Llm Calls",
         "tags": [
           "jobs"
         ]

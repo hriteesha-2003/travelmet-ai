@@ -16,12 +16,13 @@ import logging
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
-from typing import Any, Literal, Protocol
+from typing import Annotated, Any, Literal, Protocol
 
+from fastapi import Depends
 from pymongo import ASCENDING, IndexModel
 
 from app.core.clock import Clock, system_clock
-from app.core.db import Database
+from app.core.db import Database, DbDep
 from app.llm.base import GenerateOptions, JsonSchema, LlmError, LlmProvider, LlmResponse, Message
 
 logger = logging.getLogger(__name__)
@@ -72,6 +73,10 @@ class CallLog(Protocol):
     async def record(self, call: LlmCall) -> None: ...
 
 
+class CallReader(Protocol):
+    async def list_for_job(self, job_id: str) -> list[LlmCall]: ...
+
+
 class MongoCallLog:
     def __init__(self, db: Database) -> None:
         self._calls = db[COLLECTION]
@@ -88,6 +93,13 @@ class MongoCallLog:
         return [LlmCall(**doc) async for doc in cursor]
 
 
+def get_call_log(db: DbDep) -> MongoCallLog:
+    return MongoCallLog(db)
+
+
+CallLogDep = Annotated[MongoCallLog, Depends(get_call_log)]
+
+
 class MemoryCallLog:
     """Keeps calls in a list: for tests and for scripts that run without MongoDB."""
 
@@ -96,6 +108,9 @@ class MemoryCallLog:
 
     async def record(self, call: LlmCall) -> None:
         self.calls.append(call)
+
+    async def list_for_job(self, job_id: str) -> list[LlmCall]:
+        return [c for c in self.calls if c.job_id == job_id]
 
 
 class LlmClient:

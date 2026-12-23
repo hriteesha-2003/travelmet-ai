@@ -1,17 +1,25 @@
-"""`llm_calls` against a real MongoDB: record, list per job, 90-day TTL (PLAT-04, §11.1)."""
+"""`llm_calls` against a real MongoDB: record, list per job, 90-day TTL, and read through
+`GET /jobs/{id}/llm-calls` (PLAT-04, §11.1, T-403)."""
 
 import asyncio
 import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from bson import ObjectId
+from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
 from app.core.config import Settings
-from app.core.db import ensure_indexes, make_client
+from app.core.db import Database, ensure_indexes, make_client
 from app.llm import calls
 from app.llm.base import LlmError, Message
 from app.llm.calls import CallContext, LlmClient, MongoCallLog
 from app.llm.fake import FakeProvider
+from app.main import create_app
+from app.modules.auth.tokens import create_access_token
+from app.modules.jobs import repository as jobs_repository
+from tests.integration.test_jobs_mongodb import job_doc
 
 pytestmark = pytest.mark.integration
 
@@ -66,3 +74,61 @@ async def exercise_call_log() -> None:
 
 def test_llm_call_log() -> None:
     asyncio.run(exercise_call_log())
+
+
+def test_a_jobs_calls_through_the_api() -> None:
+    """T-403 check, end to end: the owner reads a job's calls and totals from MongoDB."""
+    settings = Settings(
+        app_env="test",
+        mongodb_db=f"travelmet_test_{uuid.uuid4().hex[:8]}",
+        jwt_secret=SecretStr("j" * 64),
+    )
+    alice = str(ObjectId())
+    app = create_app(settings)
+    with TestClient(app) as client:
+        db: Database = app.state.db
+        job = job_doc("trip-1", user_id=alice, status="succeeded")
+        job["_id"] = ObjectId()
+        job_id = str(job["_id"])
+        at = datetime(2027, 1, 3, 10, 0, tzinfo=UTC)
+
+        async def insert() -> None:
+            await db[jobs_repository.COLLECTION].insert_one(job)
+            log = MongoCallLog(db)
+            for n, (outcome, latency) in enumerate([("invalid_output", 20_000.0), ("ok", 8_000.0)]):
+                await log.record(
+                    calls.LlmCall(
+                        job_id=job_id,
+                        node="planner",
+                        kind="repair" if n else "generate",
+                        attempt=1,
+                        provider="ollama",
+                        model="qwen3:4b",
+                        input_tokens=1_000,
+                        output_tokens=300,
+                        latency_ms=latency,
+                        outcome=outcome,
+                        created_at=at + timedelta(seconds=n),
+                    )
+                )
+
+        assert client.portal is not None
+        try:
+            client.portal.call(insert)
+            token = create_access_token(
+                user_id=alice, role="user", settings=settings, now=datetime.now(UTC)
+            )
+            response = client.get(
+                f"/api/v1/jobs/{job_id}/llm-calls", headers={"Authorization": f"Bearer {token}"}
+            )
+            assert response.status_code == 200, response.text
+            body = response.json()
+            assert [c["outcome"] for c in body["calls"]] == ["invalid_output", "ok"]
+            summary = body["summary"]
+            assert (summary["calls"], summary["input_tokens"], summary["latency_ms"]) == (
+                2,
+                2_000,
+                28_000.0,
+            )
+        finally:
+            client.portal.call(lambda: db.client.drop_database(settings.mongodb_db))

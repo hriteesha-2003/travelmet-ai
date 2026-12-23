@@ -72,6 +72,10 @@ after every step, so a crashed worker's job resumes where it stopped, and a repe
 save never adds a second version. The job then ends `succeeded` with the version's id
 in `itinerary_versions`, `proposed` or `needs_review`. The Planner needs the LLM
 configured by `LLM_*` (Ollama by default); every call is recorded in `llm_calls`.
+`GET /api/v1/jobs/{job_id}/llm-calls` returns the job's calls (model, tokens, latency,
+outcome) and their totals (PLAT-04, T-403). The planning page shows them under the
+outcome, collapsed. Tokens are only what the provider reported: a call without a count
+is shown as "not reported" and left out of the sums (ADR 0028).
 
 The run then waits for the user (T-130). `POST /api/v1/versions/{vid}/review` with
 `{"decision": "approve" | "reject"}` answers `202 {job_id}`. A `resume_review` job

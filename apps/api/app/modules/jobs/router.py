@@ -13,13 +13,14 @@ from app.core.clock import ClockDep
 from app.core.config import SettingsDep
 from app.core.ownership import not_found
 from app.core.rate_limit import RateLimiterDep
+from app.llm.calls import CallLogDep
 from app.modules.auth.dependencies import CurrentUserDep
 from app.modules.destinations.repository import DestinationRepoDep
 from app.modules.jobs import service
 from app.modules.jobs.events import EventStoreDep
 from app.modules.jobs.queue import JobQueueDep
 from app.modules.jobs.repository import JobRepoDep
-from app.modules.jobs.schemas import Job, JobAccepted
+from app.modules.jobs.schemas import Job, JobAccepted, JobLlmCalls
 from app.modules.trips.repository import TripRepoDep
 
 router = APIRouter(tags=["jobs"])
@@ -81,6 +82,16 @@ async def get_job(
     return await service.get_job(
         jobs, trips, events, queue, user_id=user.id, job_id=job_id, after=after, now=clock()
     )
+
+
+@router.get("/jobs/{job_id}/llm-calls")
+async def get_llm_calls(
+    job_id: str, user: CurrentUserDep, jobs: JobRepoDep, log: CallLogDep
+) -> JobLlmCalls:
+    """A job's model calls, oldest first, with their tokens, latency and outcome, and
+    the totals (PLAT-04). Tokens are what the provider reported; never the prompt or
+    the answer. 404 `job_not_found`."""
+    return await service.llm_calls(jobs, log, user_id=user.id, job_id=job_id)
 
 
 def _resume_from(last_event_id: str | None) -> int:

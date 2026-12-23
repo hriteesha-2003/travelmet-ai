@@ -44,6 +44,7 @@ OWNED: frozenset[Operation] = frozenset(
         ("GET", f"{API}/trips/{{trip_id}}/versions"),
         ("GET", f"{API}/jobs/{{job_id}}"),
         ("GET", f"{API}/jobs/{{job_id}}/events"),
+        ("GET", f"{API}/jobs/{{job_id}}/llm-calls"),
         ("GET", f"{API}/versions/{{version_id}}"),
         ("POST", f"{API}/versions/{{version_id}}/review"),
     }

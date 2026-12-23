@@ -33,6 +33,8 @@ from app.core.db import Document
 from app.core.errors import AppError, DependencyDown, service_unavailable
 from app.core.ownership import not_found
 from app.core.rate_limit import RateLimiter
+from app.llm.calls import CallReader
+from app.llm.metrics import summarise
 from app.modules.auth.permissions import ensure_can_generate
 from app.modules.auth.tokens import Role
 from app.modules.destinations import coverage
@@ -46,7 +48,9 @@ from app.modules.jobs.schemas import (
     Job,
     JobError,
     JobEvent,
+    JobLlmCalls,
     JobResult,
+    LlmCallRead,
 )
 from app.modules.trips.repository import TripRepository
 from app.modules.trips.service import start_date_window
@@ -271,6 +275,36 @@ async def get_job(
         user_id=user_id, job_id=job_id, after_seq=after, limit=POLL_EVENTS_LIMIT
     )
     return to_job(doc, listed)
+
+
+async def llm_calls(
+    jobs: JobRepository, log: CallReader, *, user_id: str, job_id: str
+) -> JobLlmCalls:
+    """The job's model calls and their summary (PLAT-04, T-403). The job is looked up
+    by its owner first: the calls carry no user id, only the job's."""
+    doc = await jobs.get(user_id=user_id, job_id=job_id)
+    if doc is None:
+        raise not_found("job")
+    calls = await log.list_for_job(str(doc["_id"]))
+    return JobLlmCalls(
+        job_id=str(doc["_id"]),
+        calls=[
+            LlmCallRead(
+                node=c.node,
+                kind=c.kind,
+                attempt=c.attempt,
+                provider=c.provider,
+                model=c.model,
+                input_tokens=c.input_tokens,
+                output_tokens=c.output_tokens,
+                latency_ms=round(c.latency_ms, 1),
+                outcome=c.outcome,
+                at=c.created_at,
+            )
+            for c in calls
+        ],
+        summary=summarise(calls),
+    )
 
 
 def sse(event: JobEvent) -> str:

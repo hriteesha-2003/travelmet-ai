@@ -246,6 +246,7 @@ def test_the_report_states_what_ran_on_what(recorded: tuple[Path, Any]) -> None:
     assert "Data-source coverage: description (V1 itineraries show no place descriptions)" in text
     assert "| E13, run 1 | not rated yet |" in text
     assert "Cost: a local model; this run reports tokens and time only" in text
+    assert "| Calls | 1 (ok 1) |" in text and "| Input tokens | 900 |" in text
 
 
 def test_failures_are_listed_with_where_their_trace_is(recorded: tuple[Path, Any]) -> None:

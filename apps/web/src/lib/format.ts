@@ -66,3 +66,13 @@ export function fullDate(iso: string): string {
 export function percent(value: number): string {
   return `${Math.round(value)}%`;
 }
+
+/** 2400 → "2,400", in the user's language. */
+export function count(value: number): string {
+  return new Intl.NumberFormat(locale()).format(value);
+}
+
+/** Milliseconds as seconds: 28000 → "28.0 s", 850 → "0.9 s". */
+export function seconds(ms: number): string {
+  return `${new Intl.NumberFormat(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(ms / 1000)} s`;
+}

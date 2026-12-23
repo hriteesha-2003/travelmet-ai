@@ -571,6 +571,23 @@ export type JobEvent = {
 };
 
 /**
+ * JobLlmCalls
+ *
+ * `GET /jobs/{id}/llm-calls`: a job's model calls, oldest first, and their totals.
+ */
+export type JobLlmCalls = {
+    /**
+     * Calls
+     */
+    calls: Array<LlmCallRead>;
+    /**
+     * Job Id
+     */
+    job_id: string;
+    summary: LlmSummary;
+};
+
+/**
  * JobResult
  */
 export type JobResult = {
@@ -610,6 +627,113 @@ export type Link = {
      * Url
      */
     url: string;
+};
+
+/**
+ * LlmCallRead
+ *
+ * One model call of a job (PLAT-04): what was asked of whom, what it cost, how it
+ * ended. Never the prompt or the answer (§16.6).
+ */
+export type LlmCallRead = {
+    /**
+     * At
+     */
+    at: string;
+    /**
+     * Attempt
+     */
+    attempt: number;
+    /**
+     * Input Tokens
+     */
+    input_tokens: number | null;
+    /**
+     * Kind
+     */
+    kind: 'generate' | 'repair';
+    /**
+     * Latency Ms
+     */
+    latency_ms: number;
+    /**
+     * Model
+     */
+    model: string;
+    /**
+     * Node
+     */
+    node: string;
+    /**
+     * Outcome
+     */
+    outcome: string;
+    /**
+     * Output Tokens
+     */
+    output_tokens: number | null;
+    /**
+     * Provider
+     */
+    provider: string;
+};
+
+/**
+ * LlmSummary
+ */
+export type LlmSummary = {
+    /**
+     * Answered
+     *
+     * Calls the model answered, valid or not
+     */
+    answered: number;
+    /**
+     * Calls
+     */
+    calls: number;
+    /**
+     * Calls Without Tokens
+     *
+     * Calls with no token count: not in the sums
+     */
+    calls_without_tokens: number;
+    /**
+     * Input Tokens
+     *
+     * Input tokens the provider reported, summed
+     */
+    input_tokens: number;
+    /**
+     * Latency Ms
+     *
+     * Time spent in the model's calls, in all
+     */
+    latency_ms: number;
+    /**
+     * Latency P50 Ms
+     *
+     * Median call; None with no calls
+     */
+    latency_p50_ms: number | null;
+    /**
+     * Latency P95 Ms
+     */
+    latency_p95_ms: number | null;
+    /**
+     * Outcomes
+     *
+     * Calls per outcome: ok, invalid_output, …
+     */
+    outcomes: {
+        [key: string]: number;
+    };
+    /**
+     * Output Tokens
+     *
+     * Output tokens the provider reported, summed
+     */
+    output_tokens: number;
 };
 
 /**
@@ -1626,6 +1750,36 @@ export type JobEventsApiV1JobsJobIdEventsGetResponses = {
 };
 
 export type JobEventsApiV1JobsJobIdEventsGetResponse = JobEventsApiV1JobsJobIdEventsGetResponses[keyof JobEventsApiV1JobsJobIdEventsGetResponses];
+
+export type GetLlmCallsApiV1JobsJobIdLlmCallsGetData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: string;
+    };
+    query?: never;
+    url: '/api/v1/jobs/{job_id}/llm-calls';
+};
+
+export type GetLlmCallsApiV1JobsJobIdLlmCallsGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetLlmCallsApiV1JobsJobIdLlmCallsGetError = GetLlmCallsApiV1JobsJobIdLlmCallsGetErrors[keyof GetLlmCallsApiV1JobsJobIdLlmCallsGetErrors];
+
+export type GetLlmCallsApiV1JobsJobIdLlmCallsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: JobLlmCalls;
+};
+
+export type GetLlmCallsApiV1JobsJobIdLlmCallsGetResponse = GetLlmCallsApiV1JobsJobIdLlmCallsGetResponses[keyof GetLlmCallsApiV1JobsJobIdLlmCallsGetResponses];
 
 export type ListTripsApiV1TripsGetData = {
     body?: never;

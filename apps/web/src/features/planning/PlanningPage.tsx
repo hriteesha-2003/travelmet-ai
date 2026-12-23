@@ -10,6 +10,7 @@ import { useTrip } from "@/features/trips/useTrips";
 import { ApiError } from "@/lib/api/client";
 import type { Trip } from "@/lib/api/generated";
 
+import { ModelCalls } from "./ModelCalls";
 import { canRetry, outcomeOfJob, type Outcome, type Stage } from "./stages";
 import { startError, useJobProgress, useStartPlanning } from "./usePlanning";
 
@@ -135,7 +136,10 @@ function PlanningView({ jobId, tripId, trip }: { jobId: string; tripId: string; 
         </ol>
       )}
       {outcome ? (
-        <OutcomePanel outcome={outcome} tripId={tripId} />
+        <>
+          <OutcomePanel outcome={outcome} tripId={tripId} />
+          <ModelCalls jobId={jobId} />
+        </>
       ) : (
         trip && <DaySkeletons days={trip.days} />
       )}

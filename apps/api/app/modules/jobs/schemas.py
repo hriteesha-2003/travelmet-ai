@@ -5,6 +5,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
+from app.llm.metrics import LlmSummary
+
 JobType = Literal["generate", "resume_review"]  # P1 adds regenerate and assistant
 JobState = Literal["queued", "running", "succeeded", "failed", "cancelled"]
 ACTIVE_STATES: tuple[JobState, ...] = ("queued", "running")
@@ -70,3 +72,27 @@ class Job(BaseModel):
     finished_at: datetime | None
     updated_at: datetime
     events: list[JobEvent]  # those after `?after=` (default: all), oldest first
+
+
+class LlmCallRead(BaseModel):
+    """One model call of a job (PLAT-04): what was asked of whom, what it cost, how it
+    ended. Never the prompt or the answer (§16.6)."""
+
+    node: str  # the graph node, e.g. "planner"
+    kind: Literal["generate", "repair"]  # "repair": the one schema-repair retry (§17)
+    attempt: int  # Planner attempt, 1 to 3 (§10.5)
+    provider: str
+    model: str
+    input_tokens: int | None  # None: the provider reported no count
+    output_tokens: int | None
+    latency_ms: float
+    outcome: str  # ok, invalid_output, truncated, llm_timeout, llm_unavailable, …
+    at: datetime
+
+
+class JobLlmCalls(BaseModel):
+    """`GET /jobs/{id}/llm-calls`: a job's model calls, oldest first, and their totals."""
+
+    job_id: str
+    calls: list[LlmCallRead]
+    summary: LlmSummary
