@@ -4,8 +4,9 @@ exports[`snapshots (T-127) > ActivityCard with a cost 1`] = `
 <DocumentFragment>
   <article
     aria-labelledby="act_01-name"
-    class="flex flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-sm"
+    class="flex scroll-mt-24 flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-sm outline-none focus:ring-2 focus:ring-ring"
     data-activity="act_01"
+    tabindex="-1"
   >
     <div
       class="flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-ink-900"
@@ -385,8 +386,9 @@ exports[`snapshots (T-127) > ActivityCard with an unavailable cost 1`] = `
 <DocumentFragment>
   <article
     aria-labelledby="act_02-name"
-    class="flex flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-sm"
+    class="flex scroll-mt-24 flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-sm outline-none focus:ring-2 focus:ring-ring"
     data-activity="act_02"
+    tabindex="-1"
   >
     <div
       class="flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-ink-900"
@@ -1168,8 +1170,9 @@ exports[`snapshots (T-127) > DaySection: day 1 of the proposed plan 1`] = `
       >
         <article
           aria-labelledby="act_01-name"
-          class="flex flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-sm"
+          class="flex scroll-mt-24 flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-sm outline-none focus:ring-2 focus:ring-ring"
           data-activity="act_01"
+          tabindex="-1"
         >
           <div
             class="flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-ink-900"
@@ -1738,8 +1741,9 @@ exports[`snapshots (T-127) > DaySection: day 1 of the proposed plan 1`] = `
         </div>
         <article
           aria-labelledby="act_02-name"
-          class="flex flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-sm"
+          class="flex scroll-mt-24 flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-sm outline-none focus:ring-2 focus:ring-ring"
           data-activity="act_02"
+          tabindex="-1"
         >
           <div
             class="flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-ink-900"

@@ -36,7 +36,9 @@ export function ActivityCard({ activity }: { activity: Activity }) {
     <article
       aria-labelledby={`${activity.id}-name`}
       data-activity={activity.id}
-      className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-sm"
+      // Focusable from code only: a marker click on the map moves focus here (T-128).
+      tabIndex={-1}
+      className="flex scroll-mt-24 flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-sm outline-none focus:ring-2 focus:ring-ring"
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-ink-900">
         <span className="tabular font-medium">

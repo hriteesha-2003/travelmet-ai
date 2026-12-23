@@ -30,7 +30,8 @@ fixtures, and there are snapshot tests.
 - **S7** is "S8 with a sticky review bar", so the review page (ADR 0017) now
   renders the same workspace. Its day list from T-130 is gone.
 - Map (T-128) and Budget (T-129) are not tabs yet. There is no tab that leads to
-  nothing; those tasks add them and the desktop split view.
+  nothing; those tasks add them and the desktop split view. T-128 has since added
+  the map, the desktop split and an Itinerary / Map switch (ADR 0020).
 
 ### Showing a day
 
@@ -112,8 +113,8 @@ for web tests.
 
 - The flow works in the browser: plan, then follow, then review on the full
   itinerary, then open the approved itinerary.
-- The workspace is the base for T-128 (the map beside the days), T-129 (Budget)
-  and T-133 (callouts, full honest-data states).
+- The workspace is the base for T-128 (the map beside the days, ADR 0020), T-129
+  (Budget) and T-133 (callouts, full honest-data states).
 - Every value's badge is a focusable button, about six per stop. That is many tab
   stops. T-133 can reconsider, for example with one source panel per card.
 - One slow Create Trip test (T-110) runs close to the 5 s default when the bigger

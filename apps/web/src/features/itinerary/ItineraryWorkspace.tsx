@@ -1,13 +1,82 @@
-import { CalendarDays, Users } from "lucide-react";
-import type { ReactNode } from "react";
+import { CalendarDays, List, Map as MapIcon, Users } from "lucide-react";
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { Skeleton } from "@/design-system/primitives/skeleton";
 import { tripDates } from "@/features/trips/trip-format";
 import type { Trip, VersionRead } from "@/lib/api/generated";
+import { cn } from "@/lib/utils";
 
 import { BudgetMeter } from "./BudgetMeter";
 import { dayAnchor, dayColour } from "./day";
 import { DaySection } from "./DaySection";
+
+// Leaflet is the biggest thing on the page: it loads in its own chunk, with the map.
+const MapPanel = lazy(() => import("./map/MapPanel"));
+
+/** Desktop (§14): the days and the map side by side. Narrower screens switch between them. */
+const SPLIT = "(min-width: 1280px)";
+
+function useSplitView(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia(SPLIT);
+      query.addEventListener("change", onChange);
+      return () => query.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(SPLIT).matches,
+    () => false,
+  );
+}
+
+type View = "itinerary" | "map";
+
+const VIEWS: { view: View; label: string; icon: ReactNode }[] = [
+  { view: "itinerary", label: "Itinerary", icon: <List /> },
+  { view: "map", label: "Map", icon: <MapIcon /> },
+];
+
+/** Tablet and mobile (S8): Itinerary or Map. The Budget view joins them with T-129. */
+function ViewSwitch({ view, onChange }: { view: View; onChange: (view: View) => void }) {
+  return (
+    <div role="group" aria-label="View" className="inline-flex w-fit rounded-full border border-line bg-surface p-1">
+      {VIEWS.map((option) => (
+        <button
+          key={option.view}
+          type="button"
+          aria-pressed={view === option.view}
+          onClick={() => onChange(option.view)}
+          className={cn(
+            "inline-flex h-11 items-center gap-2 rounded-full px-4 text-small sm:h-9 [&_svg]:size-4",
+            view === option.view ? "bg-ink-900 text-paper" : "text-ink-900 hover:bg-accent",
+          )}
+        >
+          <span aria-hidden="true">{option.icon}</span>
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function MapSkeleton() {
+  return (
+    <div role="status" aria-label="Loading the map" className="flex flex-col gap-3">
+      <Skeleton className="h-9 w-2/3" />
+      <Skeleton className="h-[60vh] min-h-80 w-full" />
+    </div>
+  );
+}
+
+/** Scrolls a stop's card into view and moves focus to it, so a marker click lands somewhere. */
+function showCard(root: HTMLElement | null, activityId: string) {
+  const card = [...(root?.querySelectorAll<HTMLElement>("[data-activity]") ?? [])].find(
+    (el) => el.dataset.activity === activityId,
+  );
+  if (!card) return;
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  card.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "center" });
+  card.focus({ preventScroll: true });
+}
 
 /** Sticky day chips (S8): jump to a day; the dot is the day's map colour. */
 function DayChips({ days }: { days: number[] }) {
@@ -32,9 +101,10 @@ function DayChips({ days }: { days: number[] }) {
 
 /**
  * S8 Itinerary workspace (T-127): the header with destination, dates, travellers
- * and budget meter, the day chips, and each day. `status` is a slot for the
- * version's pill; S7 adds its review bar below (T-130). The Map (T-128) and the
- * Budget view (T-129) join it later.
+ * and budget meter, the day chips, and each day, with the map (T-128) beside them
+ * on desktop and a switch between them on smaller screens. Clicking a marker
+ * scrolls to its card. `status` is a slot for the version's pill; S7 adds its
+ * review bar below (T-130). The Budget view (T-129) joins it later.
  */
 export function ItineraryWorkspace({
   trip,
@@ -47,8 +117,25 @@ export function ItineraryWorkspace({
 }) {
   const { name, region, country } = trip.destination;
   const place = [region, country].filter((part) => part && part !== name).join(", ");
+  const split = useSplitView();
+  const [view, setView] = useState<View>("itinerary");
+  const [selected, setSelected] = useState<{ id: string } | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+
+  // After the switch back to the itinerary has rendered, so the card can be scrolled to.
+  useEffect(() => {
+    if (selected) showCard(root.current, selected.id);
+  }, [selected]);
+
+  const selectStop = (id: string) => {
+    setView("itinerary");
+    setSelected({ id }); // a new object each time: clicking the same marker again scrolls again
+  };
+  const showMap = split || view === "map";
+  const showDays = split || view === "itinerary";
+
   return (
-    <div className="flex flex-col gap-6">
+    <div ref={root} className="flex flex-col gap-6">
       <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
@@ -75,12 +162,27 @@ export function ItineraryWorkspace({
         <BudgetMeter budget={version.budget} trip={trip} />
       </header>
 
-      <DayChips days={version.days.map((d) => d.day)} />
+      {!split && <ViewSwitch view={view} onChange={setView} />}
 
-      <div className="flex flex-col gap-10">
-        {version.days.map((day) => (
-          <DaySection key={day.day} day={day} />
-        ))}
+      <div className="flex flex-col gap-6 xl:grid xl:grid-cols-12 xl:gap-8">
+        {/* Hidden, not unmounted, while the map is up: a marker click comes back to the same scroll. */}
+        <div className={cn("flex flex-col gap-6 xl:col-span-7", !showDays && "hidden")}>
+          <DayChips days={version.days.map((d) => d.day)} />
+          <div className="flex flex-col gap-10">
+            {version.days.map((day) => (
+              <DaySection key={day.day} day={day} />
+            ))}
+          </div>
+        </div>
+        {showMap && (
+          <div className="xl:col-span-5">
+            <div className="xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto">
+              <Suspense fallback={<MapSkeleton />}>
+                <MapPanel version={version} onSelectStop={selectStop} />
+              </Suspense>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -106,6 +106,12 @@ between them. Every value carries a source badge or says "Unavailable". The gold
 itinerary fixtures in `packages/contracts/fixtures/itinerary/` are shared: the API's
 schema tests validate them, and the web tests render them.
 
+Map (T-128): the itinerary has a Leaflet map with OpenStreetMap tiles, beside the days
+on desktop and behind an Itinerary / Map switch on smaller screens. Each stop is a
+numbered pin in its day's colour, and clicking one scrolls to its card. Without route
+geometry, a day's line is a dashed straight line labelled "approximate". Tiles come
+from `tile.openstreetmap.org`; see ADR 0020 before pointing real traffic at it.
+
 Design system: tokens live in `src/index.css`; primitives in `src/design-system/primitives/`
 (shadcn/ui components restyled with the tokens). Add more with
 `npx shadcn@4 add <name>`, then check `package.json` for any package it added.

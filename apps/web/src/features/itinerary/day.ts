@@ -28,3 +28,11 @@ export function stopsOf(day: Day): Stop[] {
     return { activity, legFrom: adjacent || !previous ? null : (previous.place.name.value ?? "the previous stop") };
   });
 }
+
+// Day colours as Tailwind classes, written out so Tailwind finds them in the source.
+// Leaflet's SVG paths and marker HTML can't use CSS variables in attributes.
+const STROKE = ["stroke-day-1", "stroke-day-2", "stroke-day-3", "stroke-day-4", "stroke-day-5", "stroke-day-6", "stroke-day-7"];
+const BORDER = ["border-day-1", "border-day-2", "border-day-3", "border-day-4", "border-day-5", "border-day-6", "border-day-7"];
+
+export const dayStroke = (day: number) => STROKE[(day - 1) % 7]!;
+export const dayBorder = (day: number) => BORDER[(day - 1) % 7]!;

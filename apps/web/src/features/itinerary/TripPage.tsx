@@ -111,7 +111,7 @@ export function TripPage() {
           Your trips
         </Link>
       </header>
-      <main className="mx-auto max-w-3xl px-6 py-10">{body}</main>
+      <main className="mx-auto max-w-3xl px-6 xl:max-w-7xl py-10">{body}</main>
     </div>
   );
 }
