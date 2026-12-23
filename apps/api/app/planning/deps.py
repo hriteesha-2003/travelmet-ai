@@ -19,8 +19,10 @@ from app.integrations.fx import FxRate
 from app.integrations.places import PlacesResult
 from app.integrations.routing import Matrix, Point
 from app.integrations.weather import WeatherResult
+from app.llm.base import LlmError
+from app.llm.calls import LlmClient
 from app.modules.destinations.dataset import Dataset, Defaults
-from app.planning.workflow import JobContext, PlanningFailed
+from app.planning.workflow import LLM_FAILURES, JobContext, PlanningFailed, llm_failure_code
 
 
 class Trips(Protocol):
@@ -69,6 +71,7 @@ class Services:
     weather: WeatherSource
     rates: Rates
     routing: Routing
+    llm: LlmClient  # the Planner's model; every call recorded in llm_calls (PLAT-04)
     clock: Clock
     default_radius_m: int  # PLACES_RADIUS_M: the search radius outside curated areas
 
@@ -98,6 +101,10 @@ async def step(deps: PlanDeps, node: str, started: str) -> AsyncIterator[None]:
         yield
     except PlanningFailed as failure:
         await progress.node("failed", node, failure.message, {"code": failure.code})
+        raise
+    except LlmError as error:  # the job runner maps it to the same code (§17)
+        code = llm_failure_code(error.code)
+        await progress.node("failed", node, LLM_FAILURES[code], {"code": code})
         raise
     except Exception:
         await progress.node("failed", node, FAILED, {"code": "internal_error"})

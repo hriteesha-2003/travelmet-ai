@@ -21,6 +21,8 @@ from app.integrations.fx import FrankfurterRates
 from app.integrations.places import OverpassPlaces
 from app.integrations.routing import OsrmRouting
 from app.integrations.weather import OpenMeteoWeather
+from app.llm.calls import LlmClient, MongoCallLog
+from app.llm.factory import make_llm_provider
 from app.modules.destinations.repository import DestinationRepository
 from app.modules.jobs.events import EventStore, RedisDoorbell
 from app.modules.jobs.repository import JobRepository
@@ -54,6 +56,7 @@ async def startup(ctx: dict[str, Any]) -> None:
         weather=OpenMeteoWeather(client=http, cache=cache, settings=settings),
         rates=FrankfurterRates(client=http, cache=cache, settings=settings),
         routing=OsrmRouting(client=http, cache=cache, settings=settings),
+        llm=LlmClient(make_llm_provider(settings, http), MongoCallLog(db)),
         clock=system_clock,
         default_radius_m=settings.places_radius_m,
     )

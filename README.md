@@ -57,10 +57,12 @@ them once, and again after editing `data/destinations/`:
 `POST /api/v1/trips/{id}/generate` answers `202 {job_id}`. Follow the job's progress on
 `GET /api/v1/jobs/{job_id}/events` (server-sent events; send `Last-Event-ID` to resume),
 or poll `GET /api/v1/jobs/{job_id}?after=<last seq>` (T-120).
-The planning graph (T-121) runs load context → research places → weather ∥ costs and
-saves a checkpoint in MongoDB after every step, so a crashed worker's job resumes where
-it stopped. Until the Planner lands (T-123–T-125), jobs then end `failed` with
-`planner_not_ready`.
+The planning graph (T-121–T-123) runs load context → research places → weather ∥ costs
+→ cluster into days → Planner (one LLM call, plus one schema repair if needed) and saves
+a checkpoint in MongoDB after every step, so a crashed worker's job resumes where it
+stopped. The Planner needs the LLM configured by `LLM_*` (Ollama by default); every call
+is recorded in `llm_calls`. Until validation and saving land (T-124, T-125), jobs then
+end `failed` with `save_not_ready`.
 
 Checks: `.venv\Scripts\python -m pytest`, `... -m ruff check .`, `... -m mypy`.
 Fast tests only (no MongoDB or Redis needed): `.venv\Scripts\python -m pytest -m "not integration"`.

@@ -28,14 +28,19 @@ from app.modules.jobs.events import EventStore, JobProgress
 from app.modules.jobs.repository import JobRepository
 from app.modules.jobs.service import end_job
 from app.modules.trips.repository import TripRepository
-from app.planning.workflow import JobContext, PlanningFailed, PlanningWorkflow
+from app.planning.workflow import (
+    LLM_FAILURES,
+    JobContext,
+    PlanningFailed,
+    PlanningWorkflow,
+    llm_failure_code,
+)
 
 logger = logging.getLogger(__name__)
 
 MESSAGES = {  # §17 "User sees"
     "job_timeout": "Planning took too long. Try again.",
-    "llm_unavailable": "The planner is unavailable. Your trip is saved; try again.",
-    "llm_invalid_output": "The planner couldn't produce a valid plan. Try again.",
+    **LLM_FAILURES,
     "internal_error": "Something went wrong while planning. Try again.",
 }
 
@@ -89,7 +94,7 @@ async def run_generation(deps: GenerationDeps, *, job_id: str, user_id: str) -> 
     except PlanningFailed as failure:
         return await _fail(deps, job, failure.code, failure.message)
     except LlmError as error:
-        code = "llm_invalid_output" if error.code == "llm_invalid_output" else "llm_unavailable"
+        code = llm_failure_code(error.code)
         return await _fail(deps, job, code, MESSAGES[code], detail=error.code)
     except Exception:
         logger.exception("job_crashed", extra=log)

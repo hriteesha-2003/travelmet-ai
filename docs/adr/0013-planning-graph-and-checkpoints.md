@@ -59,7 +59,8 @@ user data into the trace service LangGraph can report to.
 ### The graph and the runs
 
 - `load_context → research_places → fetch_weather ∥ estimate_costs → cluster_days
-  → END` (T-122 added `cluster_days`, after both parallel branches). Node names are
+  → planner → END` (T-122 added `cluster_days`, after both parallel branches; T-123
+  the Planner, ADR 0014). Node names are
   §S6's stage names, which the planning screen shows. LangGraph forbids a node and a
   state key with the same name, and §S6's `fetch_weather` writes `weather`, so they
   never clash.
@@ -80,9 +81,9 @@ user data into the trace service LangGraph can report to.
   `LANGSMITH_TRACING=true`, LangGraph creates a LangSmith tracer and posts the run,
   state included. §16.8 forbids that for prompts and trip data. A test sets the
   variable and checks that nodes run untraced.
-- Until the Planner and save-version nodes exist (T-123, T-125), a run that gets
-  this far fails `planner_not_ready`, after real research. The old placeholder
-  workflow is gone.
+- Until the save-version node exists (T-125), a run that gets this far fails
+  `save_not_ready` (named `planner_not_ready` before T-123 added the Planner, ADR
+  0014), after a real draft. The old placeholder workflow is gone.
 
 ### Nodes (§10.2)
 

@@ -39,6 +39,20 @@ class WorkflowResult:
     version_id: str  # the itinerary version saved for review
 
 
+# §17 "User sees" when the model fails. Every transport failure (timeout, unreachable,
+# rate limited, bad request, unreadable body) is `llm_unavailable`; an answer that broke
+# the schema even after its repair is `llm_invalid_output`.
+LLM_FAILURES = {
+    "llm_unavailable": "The planner is unavailable. Your trip is saved; try again.",
+    "llm_invalid_output": "The planner couldn't produce a valid plan. Try again.",
+}
+
+
+def llm_failure_code(llm_error_code: str) -> str:
+    """The job code for an `LlmError` code."""
+    return "llm_invalid_output" if llm_error_code == "llm_invalid_output" else "llm_unavailable"
+
+
 class PlanningFailed(Exception):
     """An expected failure with a stable code from §17, e.g. places_unavailable."""
 

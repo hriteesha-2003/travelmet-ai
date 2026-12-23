@@ -173,7 +173,7 @@ def test_it_answers_exactly_as_the_in_memory_saver() -> None:
         for thread in ("finished", "stopped"):
             everything = await listed(memory, conf(thread))
             assert everything == await listed(mongo, conf(thread))
-            assert len(everything) == (6 if thread == "finished" else 4)
+            assert len(everything) == (7 if thread == "finished" else 4)
             assert same(await memory.aget_tuple(conf(thread))) == same(
                 await mongo.aget_tuple(conf(thread))
             )
@@ -262,7 +262,7 @@ def test_a_stopped_run_resumes_on_another_worker() -> None:
         with pytest.raises(PlanningFailed) as failure:
             await GraphWorkflow(world.services(), second_worker).run(world.job(worker_try=2))
 
-        assert failure.value.code == "planner_not_ready"
+        assert failure.value.code == "save_not_ready"
         assert (len(world.places.calls), len(world.rates.calls), len(world.weather.calls)) == (
             1,
             1,
@@ -277,10 +277,12 @@ def test_a_stopped_run_resumes_on_another_worker() -> None:
         assert state.values["costs"].currency == "INR"
         assert state.values["weather"].days[0].source.status == "forecast"
         assert state.values["clusters"].days[0].day == 1
+        assert state.values["draft"].days[0].day == 1
+        assert len(world.planner.requests) == 1  # the Planner ran once, on the second worker
         # One checkpoint per step: input, start, context, candidates, weather ∥ costs,
-        # clusters.
+        # clusters, draft.
         stored = db[checkpointer.COLLECTION]
-        assert await stored.count_documents({"thread_id": world.thread_id}) == 6
+        assert await stored.count_documents({"thread_id": world.thread_id}) == 7
 
     in_db(test)
 

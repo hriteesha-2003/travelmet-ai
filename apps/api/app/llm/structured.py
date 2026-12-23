@@ -72,11 +72,13 @@ async def generate_validated[M: BaseModel](
     context: CallContext,
     options: GenerateOptions | None = None,
     output_schema: JsonSchema | None = None,  # default: model.model_json_schema()
+    validation_context: Any = None,  # passed to `model_validate`, for per-request checks
 ) -> Structured[M]:
     schema = output_schema or model.model_json_schema()
+    check = _Check(model, validation_context)
 
     first, parsed = await _call(
-        llm, messages, schema, options, model, replace(context, kind="generate")
+        llm, messages, schema, options, check, replace(context, kind="generate")
     )
     if parsed.value is not None:
         return Structured(parsed.value, repaired=False, usage=[first.usage])
@@ -87,7 +89,7 @@ async def generate_validated[M: BaseModel](
         Message("user", repair_prompt(parsed.problems)),
     ]
     second, reparsed = await _call(
-        llm, repair_messages, schema, options, model, replace(context, kind="repair")
+        llm, repair_messages, schema, options, check, replace(context, kind="repair")
     )
     if reparsed.value is not None:
         return Structured(reparsed.value, repaired=True, usage=[first.usage, second.usage])
@@ -101,12 +103,18 @@ async def generate_validated[M: BaseModel](
     )
 
 
+@dataclass(frozen=True)
+class _Check[M: BaseModel]:
+    model: type[M]
+    context: Any
+
+
 async def _call[M: BaseModel](
     llm: LlmClient,
     messages: list[Message],
     schema: JsonSchema,
     options: GenerateOptions | None,
-    model: type[M],
+    check: _Check[M],
     context: CallContext,
 ) -> tuple[LlmResponse, Parsed[M]]:
     """One recorded call. The answer is checked once, inside the client, so the
@@ -114,7 +122,7 @@ async def _call[M: BaseModel](
     checked: list[Parsed[M]] = []
 
     def outcome_of(response: LlmResponse) -> str:
-        checked.append(parse_output(response, model))
+        checked.append(parse_output(response, check.model, context=check.context))
         return checked[-1].outcome
 
     response = await llm.generate_structured(
@@ -123,8 +131,11 @@ async def _call[M: BaseModel](
     return response, checked[-1]
 
 
-def parse_output[M: BaseModel](response: LlmResponse, model: type[M]) -> Parsed[M]:
-    """Validate an answer. Never raises: problems come back as a list of strings."""
+def parse_output[M: BaseModel](
+    response: LlmResponse, model: type[M], *, context: Any = None
+) -> Parsed[M]:
+    """Validate an answer. Never raises: problems come back as a list of strings.
+    `context` reaches the model's validators (Pydantic's validation context)."""
     truncated = response.finish_reason == "length"
     problems = ["The reply was cut off before it ended. Make it shorter."] if truncated else []
 
@@ -142,7 +153,7 @@ def parse_output[M: BaseModel](response: LlmResponse, model: type[M]) -> Parsed[
         return Parsed(None, [*problems, f"The reply is not valid JSON: {detail}."], truncated)
 
     try:
-        value = model.model_validate(data)
+        value = model.model_validate(data, context=context)
     except ValidationError as error:
         return Parsed(None, [*problems, *describe(error)], truncated)
     return Parsed(value, [], truncated)

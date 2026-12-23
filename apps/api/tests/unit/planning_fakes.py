@@ -7,6 +7,7 @@ made up here, shaped like the Overpass adapter's output.
 """
 
 import asyncio
+import json
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -23,6 +24,9 @@ from app.integrations.places import Place, PlacesResult, osm_url
 from app.integrations.routing import Matrix, Point, fallback_matrix, straight_line_m
 from app.integrations.weather import DayWeather, Weather, WeatherResult, forecast_source
 from app.integrations.weather import unavailable as no_weather
+from app.llm.base import GenerateOptions, JsonSchema, LlmError, LlmResponse, Message, Usage
+from app.llm.calls import LlmClient, MemoryCallLog
+from app.llm.fake import FakeRequest
 from app.modules.destinations.dataset import (
     DATA_DIR,
     Dataset,
@@ -307,6 +311,80 @@ class FakeRouting:
         )
 
 
+class FakePlanner:
+    """A model that answers like a well-behaved Planner, from the request itself: each
+    day's first two sights (morning and afternoon), lunch and dinner from its meal
+    candidates, each tagged with a trip interest the place serves.
+
+    Scripted replies go first, in order: a string is the model's raw text, an
+    `LlmError` is raised. It keeps every request, so tests can read exactly what was
+    sent (the payload allowlist test does)."""
+
+    name = "fake"
+    model = "fake-planner"
+
+    def __init__(self, *replies: str | LlmError) -> None:
+        self.replies = list(replies)
+        self.requests: list[FakeRequest] = []
+
+    async def generate_structured(
+        self,
+        messages: list[Message],
+        output_schema: JsonSchema,
+        options: GenerateOptions | None = None,
+    ) -> LlmResponse:
+        self.requests.append(FakeRequest(list(messages), output_schema, options))
+        reply = self.replies.pop(0) if self.replies else json.dumps(good_answer(messages))
+        if isinstance(reply, LlmError):
+            raise reply
+        return LlmResponse(
+            content=reply,
+            finish_reason="stop",
+            usage=Usage(self.name, self.model, input_tokens=900, output_tokens=300, latency_ms=5),
+        )
+
+    def payloads(self) -> list[dict[str, Any]]:
+        """The JSON each request carried in its user message."""
+        return [json.loads(r.messages[1].content) for r in self.requests]
+
+
+def good_answer(messages: list[Message]) -> dict[str, Any]:
+    payload = json.loads(messages[1].content)  # the request's user message
+    interests = payload["trip"]["interests"]
+    days = []
+    for day in payload["days"]:
+        sights, meals = day["candidates"][:2], day["meal_candidates"][:2]
+        times = [("morning", "09:30"), ("afternoon", "15:00")]
+        slots = [
+            stop(
+                slot,
+                start,
+                s["id"],
+                next((t for t in s["interest_tags"] if t in interests), interests[0]),
+            )
+            for (slot, start), s in zip(times, sights, strict=False)
+        ]
+        meal_tag = "food" if "food" in interests else interests[0]
+        meal_times = [("afternoon", "13:00"), ("evening", "19:30")]
+        slots += [
+            stop(slot, start, m["id"], meal_tag)
+            for (slot, start), m in zip(meal_times, meals, strict=False)
+        ]
+        slots.sort(key=lambda s: s["start"])
+        days.append({"day": day["day"], "title": "Old city walks", "slots": slots})
+    return {"days": days}
+
+
+def stop(slot: str, start: str, place_id: str, tag: str) -> dict[str, str]:
+    return {
+        "slot": slot,
+        "place_id": place_id,
+        "start": start,
+        "why_tag": tag,
+        "why": f"Fits your interest in {tag}",
+    }
+
+
 @dataclass
 class Event:
     event: NodeEvent
@@ -342,6 +420,8 @@ class World:
     weather: FakeWeather = field(default_factory=FakeWeather)
     rates: FakeRates = field(default_factory=FakeRates)
     routing: FakeRouting = field(default_factory=FakeRouting)
+    planner: FakePlanner = field(default_factory=FakePlanner)
+    llm_calls: MemoryCallLog = field(default_factory=MemoryCallLog)
     progress: RecordingProgress = field(default_factory=RecordingProgress)
     now: datetime = NOW
     thread_id: str = "job-thread-1"
@@ -354,6 +434,7 @@ class World:
             weather=self.weather,
             rates=self.rates,
             routing=self.routing,
+            llm=LlmClient(self.planner, self.llm_calls, clock=lambda: self.now),
             clock=lambda: self.now,
             default_radius_m=10_000,
         )

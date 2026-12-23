@@ -115,3 +115,39 @@ def interests_of(kind: str, tags: dict[str, str]) -> list[Interest]:
     if kind == "museum":
         found.update(MUSEUM_SUBJECTS.get(tags.get("museum", ""), ()))
     return sorted(found)
+
+
+# --- The Planner's request (§10.3, T-123) -----------------------------------------------
+
+# The hours the Planner schedules in (§10.3 example). The critic's feasibility check
+# allows 08:00–22:00 (§10.4), so a plan that keeps to this window passes it.
+DAY_WINDOW = ("09:00", "21:00")
+
+# Whether a place is visited indoors, for weather hints, when OSM has no `indoor` tag.
+# Kinds in neither set (forts, palaces, tombs, markets) are partly both: unknown.
+INDOOR_KINDS = frozenset({"museum", "gallery", "aquarium", "mall", "place_of_worship"})
+OUTDOOR_KINDS = frozenset(
+    {
+        "viewpoint",
+        "zoo",
+        "theme_park",
+        "monument",
+        "ruins",
+        "archaeological_site",
+        "city_gate",
+        "memorial",
+        "park",
+        "garden",
+        "nature_reserve",
+    }
+)
+
+# A sight's cost band, from its entry fee measured in the destination's own lunch
+# price (the trip's meal tier), so the band means the same in every currency:
+# free; "low" up to 1 lunch; "medium" up to 3; "high" above. Unknown without both.
+COST_BAND_LOW_LUNCHES = 1
+COST_BAND_MEDIUM_LUNCHES = 3
+
+# Text from users and maps is cut to these lengths before it reaches a model (§16.4).
+MAX_PLACE_NAME = 100
+MAX_TAG_TEXT = 100  # opening_hours, cuisine

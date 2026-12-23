@@ -1,8 +1,8 @@
 """The planning graph's state (§10.6): what each node reads and writes.
 
 `PlanState` is a TypedDict of Pydantic models. Each node returns only the keys it
-writes; later tasks add theirs (draft T-123, issues and attempts T-124, version id
-T-125, review decision T-130).
+writes; later tasks add theirs (issues and attempts T-124, version id T-125, review
+decision T-130).
 
 The checkpointer stores these models and revives exactly the classes in
 `STATE_TYPES`. LangGraph's serializer rebuilds a model as `cls(**obj.model_dump())`
@@ -13,15 +13,23 @@ aliases, for that reason.
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Literal, TypedDict
+from typing import Annotated, Literal, TypedDict
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from app.core.provenance import Fact, SourceRef
 from app.integrations.weather import WeatherResult
 from app.modules.destinations.schemas import CoverageTier
-from app.modules.itinerary.schemas import Money
-from app.modules.trips.options import Currency, Interest, Pace, StayTier, Style, Transport
+from app.modules.itinerary.schemas import ClockTime, Money, Slot
+from app.modules.trips.options import (
+    MAX_DAYS,
+    Currency,
+    Interest,
+    Pace,
+    StayTier,
+    Style,
+    Transport,
+)
 from app.planning.rules import PaceRules
 
 Meal = Literal["breakfast", "lunch", "dinner"]
@@ -157,12 +165,66 @@ class Clusters(_State):
     travel_source: SourceRef  # where the travel times came from (OSRM, or the estimate)
 
 
+# --- The Planner's answer (§10.3) ----------------------------------------------------
+# Ids, slots, start times and short text only: never prices, distances, durations,
+# opening hours or descriptions, which Python adds from sourced data (T-125).
+
+OFFERED = "offered"  # validation context key: the ids the request offered (PLAN-04)
+NOT_OFFERED = "not one of the candidates offered; use an id from that day's lists"
+
+Title = Annotated[str, Field(min_length=1, max_length=60)]
+WhyText = Annotated[str, Field(min_length=1, max_length=140)]
+
+
+class DraftSlot(_State):
+    slot: Slot
+    place_id: str = Field(max_length=100)
+    start: ClockTime
+    why_tag: Interest  # one of the trip's interests (PLAN-11; the critic checks, T-124)
+    why: WhyText
+
+    @field_validator("place_id")
+    @classmethod
+    def _offered(cls, value: str, info: ValidationInfo) -> str:
+        """PLAN-04: an id the request did not offer is rejected when the answer is read,
+        so the one schema repair (T-118) can name it by path. Stored drafts are rebuilt
+        without a context and skip this; the critic checks every draft again (T-124)."""
+        offered = (info.context or {}).get(OFFERED)
+        if offered is not None and value not in offered:
+            raise ValueError(NOT_OFFERED)  # names no value: problem lists never echo input
+        return value
+
+
+class DraftDay(_State):
+    day: int = Field(ge=1, le=MAX_DAYS)
+    title: Title
+    slots: list[DraftSlot] = Field(min_length=1, max_length=12)
+
+
+# What the model must return. Its JSON schema is the output schema; prompt.py narrows
+# the ids, tags and day numbers to the request's own. (A comment, not a docstring: a
+# docstring would become the schema's description and be sent to the model.)
+class PlannerAnswer(_State):
+    days: list[DraftDay] = Field(min_length=1, max_length=MAX_DAYS)
+
+
+class Draft(_State):
+    """`planner`: the validated answer and how it was made."""
+
+    days: list[DraftDay]
+    attempt: int = Field(ge=1, le=3)  # Planner attempts (§10.5); revisions are T-124's
+    repaired: bool  # the first answer broke the schema and its repair passed
+    provider: str
+    model: str
+
+
 class PlanState(TypedDict, total=False):
     context: PlanContext
     candidates: Candidates
     weather: WeatherResult
     costs: CostEstimates
     clusters: Clusters
+    draft: Draft
 
 
 # Every model stored at the top of a state key; nested models are rebuilt by validation.
@@ -172,4 +234,5 @@ STATE_TYPES: tuple[type[BaseModel], ...] = (
     WeatherResult,
     CostEstimates,
     Clusters,
+    Draft,
 )
