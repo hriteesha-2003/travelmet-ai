@@ -80,6 +80,12 @@ approved plan. Approving a `needs_review` version needs `"acknowledge_issues": t
 Read versions with `GET /api/v1/versions/{vid}` and `GET /api/v1/trips/{id}/versions`.
 In the web app, a trip in review links to its review page (`/trips/{id}/review`).
 
+Security tests (T-135, §16.10): `tests/unit/test_security_m1.py` names the tests behind
+each M1 check. They cover cross-user 404s on every user-owned endpoint, refresh-token
+reuse, CORS, the LLM payload allowlist, and injection in OSM names.
+`tests/security/inventory.py` lists every API operation; a new route fails
+`test_route_inventory.py` until it's listed. CORS allows only `WEB_ORIGINS` (ADR 0025).
+
 Checks: `.venv\Scripts\python -m pytest`, `... -m ruff check .`, `... -m mypy`.
 Fast tests only (no MongoDB or Redis needed): `.venv\Scripts\python -m pytest -m "not integration"`.
 

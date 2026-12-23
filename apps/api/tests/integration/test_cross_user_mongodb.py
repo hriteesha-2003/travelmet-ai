@@ -1,0 +1,159 @@
+"""T-135 check (§16.10): another user's resource is 404 on every user-owned endpoint.
+
+Through the real app: routers, services and repositories on MongoDB. Only the queue
+and the rate limiter are fakes (Redis). Alice owns a trip, its version and a job.
+Bob, signed in, asks for each through every OWNED operation in the security
+inventory, and every answer matches the one for an id that doesn't exist: same
+status, same error, nothing that tells him Alice's exists. His writes change nothing,
+and his lists don't show her trip. tests/unit/test_route_inventory.py keeps the
+inventory complete.
+"""
+
+import re
+import uuid
+from collections.abc import Awaitable, Callable, Iterator
+from datetime import UTC, datetime
+from typing import Any
+
+import pytest
+from bson import ObjectId
+from fastapi.testclient import TestClient
+from pydantic import SecretStr
+
+from app.core.config import Settings
+from app.core.db import Database
+from app.core.rate_limit import MemoryRateLimiter, get_rate_limiter
+from app.main import create_app
+from app.modules.auth.tokens import create_access_token
+from app.modules.demo.recordings import Recording, documents
+from app.modules.itinerary import repository as versions_repository
+from app.modules.jobs import repository as jobs_repository
+from app.modules.jobs.queue import get_job_queue
+from app.modules.trips import repository as trips_repository
+from tests.integration.test_jobs_mongodb import job_doc
+from tests.security import inventory
+from tests.security.inventory import Operation
+from tests.unit.job_fakes import FakeQueue
+from tests.unit.test_demo_seed import recording
+
+pytestmark = pytest.mark.integration
+
+ALICE, BOB = str(ObjectId()), str(ObjectId())
+GROUPS = ("upcoming", "in_review", "past")
+COLLECTIONS = (
+    trips_repository.COLLECTION,
+    versions_repository.COLLECTION,
+    jobs_repository.COLLECTION,
+)
+(LIST,) = inventory.OWNER_LISTS
+WRITES = sorted(op for op in inventory.OWNED if op[0] != "GET")
+READS = sorted(op for op in inventory.OWNED if op[0] == "GET" and "events" not in op[1])
+
+
+def run(client: TestClient, fn: Callable[[], Awaitable[Any]]) -> Any:
+    assert client.portal is not None, "use TestClient inside `with`"
+    return client.portal.call(fn)
+
+
+class World:
+    """Alice's trip, version and job in a fresh database, and a way to call the API."""
+
+    def __init__(self, client: TestClient, db: Database, settings: Settings, queue: FakeQueue):
+        self.client, self.db, self.queue = client, db, queue
+        now = datetime.now(UTC)
+        self.headers = {
+            who: {
+                "Authorization": "Bearer "
+                + create_access_token(user_id=who, role="user", settings=settings, now=now)
+            }
+            for who in (ALICE, BOB)
+        }
+        trip, version = documents(Recording.model_validate(recording()), user_id=ALICE)
+        job = job_doc(str(trip["_id"]), user_id=ALICE, status="succeeded")
+        job["_id"] = ObjectId()
+
+        async def insert() -> None:
+            await db[trips_repository.COLLECTION].insert_one(trip)
+            await db[versions_repository.COLLECTION].insert_one(version)
+            await db[jobs_repository.COLLECTION].insert_one(job)
+
+        run(client, insert)
+        self.ids = {
+            "trip_id": str(trip["_id"]),
+            "version_id": str(version["_id"]),
+            "job_id": str(job["_id"]),
+        }
+
+    def call(self, op: Operation, who: str, ids: dict[str, str]) -> Any:
+        method, template = op
+        path = re.sub(r"\{(\w+)\}", lambda m: ids[m.group(1)], template)
+        body = inventory.BODIES.get(op)
+        return self.client.request(method, path, headers=self.headers[who], json=body)
+
+    def trips_listed(self, who: str, group: str) -> list[str]:
+        page = self.client.get(LIST[1], params={"group": group}, headers=self.headers[who])
+        assert page.status_code == 200, page.text
+        return [item["id"] for item in page.json()["items"]]
+
+    def snapshot(self) -> list[list[dict[str, Any]]]:
+        async def read() -> list[list[dict[str, Any]]]:
+            return [await self.db[c].find({}).to_list() for c in COLLECTIONS]
+
+        result: list[list[dict[str, Any]]] = run(self.client, read)
+        return result
+
+
+@pytest.fixture
+def world() -> Iterator[World]:
+    settings = Settings(
+        app_env="test",
+        mongodb_db=f"travelmet_test_{uuid.uuid4().hex[:8]}",
+        jwt_secret=SecretStr("j" * 64),
+    )
+    queue = FakeQueue()
+    app = create_app(settings)
+    app.dependency_overrides[get_job_queue] = lambda: queue
+    app.dependency_overrides[get_rate_limiter] = lambda: MemoryRateLimiter()
+    with TestClient(app) as client:
+        db: Database = app.state.db
+        try:
+            yield World(client, db, settings, queue)
+        finally:
+            run(client, lambda: db.client.drop_database(settings.mongodb_db))
+
+
+def the_error(response: Any) -> tuple[int, dict[str, Any]]:
+    body = response.json()
+    body["error"].pop("request_id", None)
+    return response.status_code, body
+
+
+@pytest.mark.parametrize("op", sorted(inventory.OWNED))
+def test_another_users_resource_answers_as_a_missing_one(world: World, op: Operation) -> None:
+    theirs = world.call(op, BOB, world.ids)
+    missing = world.call(op, BOB, {k: str(ObjectId()) for k in world.ids})
+    malformed = world.call(op, BOB, {k: "not-an-id" for k in world.ids})
+
+    assert theirs.status_code == 404, theirs.text
+    assert the_error(theirs) == the_error(missing) == the_error(malformed)
+
+
+@pytest.mark.parametrize("op", READS)
+def test_the_owner_reads_the_same_resources(world: World, op: Operation) -> None:
+    """So each 404 above is about the owner, not a wrong id or a broken route."""
+    response = world.call(op, ALICE, world.ids)
+    assert response.status_code == 200, response.text
+
+
+def test_another_users_writes_change_nothing(world: World) -> None:
+    before = world.snapshot()
+    for op in WRITES:
+        assert world.call(op, BOB, world.ids).status_code == 404
+    assert world.snapshot() == before
+    assert world.queue.enqueued == [] and world.queue.reviews == []
+
+
+def test_another_users_lists_leave_her_trip_out(world: World) -> None:
+    assert [world.trips_listed(BOB, g) for g in GROUPS] == [[], [], []]
+    hers = [trip for g in GROUPS for trip in world.trips_listed(ALICE, g)]
+    assert hers == [world.ids["trip_id"]]

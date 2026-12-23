@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 
 from arq.connections import ArqRedis
 from fastapi import APIRouter, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from pymongo import IndexModel
 from redis.asyncio import ConnectionPool
 
@@ -51,6 +52,15 @@ INDEXES: dict[str, list[IndexModel]] = {
 # All API routes live under /api/v1 (§16.1 scopes the refresh cookie to
 # /api/v1/auth). The browser, Vite and nginx all use the same paths.
 API_PREFIX = "/api/v1"
+# What the web app sends cross-origin (§16.7): the methods its routes use, and its headers.
+CORS_METHODS = ["GET", "POST"]
+CORS_HEADERS = [
+    "Authorization",
+    "Content-Type",
+    "Last-Event-ID",
+    "X-Request-ID",
+    "X-Travelmet-CSRF",
+]
 
 
 def create_app(
@@ -98,6 +108,19 @@ def create_app(
 
     register_error_handlers(app)
     app.add_middleware(RequestContextMiddleware)
+    # §16.7: CORS for the configured web origins only, with credentials, never "*".
+    # The web app itself is same-origin (Vite's proxy, nginx), so it doesn't need this;
+    # a web app hosted on its own origin does. Any other site gets no CORS headers, so
+    # browsers keep it from reading responses. Added last, so it runs first.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.web_origins,
+        allow_credentials=True,
+        allow_methods=CORS_METHODS,
+        allow_headers=CORS_HEADERS,
+        expose_headers=["X-Request-ID"],
+        max_age=600,
+    )
     api = APIRouter(prefix=API_PREFIX)
     api.include_router(health.router)
     api.include_router(auth.router)

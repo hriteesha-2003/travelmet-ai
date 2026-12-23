@@ -4,6 +4,7 @@ Every variable is documented in the repository's `.env.example`. Values come
 from the process environment or a local, git-ignored `.env` file.
 """
 
+import re
 import secrets
 from functools import lru_cache
 from typing import Annotated, Literal
@@ -11,6 +12,9 @@ from typing import Annotated, Literal
 from fastapi import Depends, Request
 from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# An origin as browsers send it: scheme, host, optional port; no path, no trailing slash.
+_ORIGIN = re.compile(r"https?://[A-Za-z0-9.-]+(:\d{1,5})?")
 
 
 class Settings(BaseSettings):
@@ -63,7 +67,8 @@ class Settings(BaseSettings):
     jwt_secret: SecretStr | None = None
     access_token_ttl_s: int = 15 * 60
     refresh_token_ttl_days: int = 7
-    # Origins allowed to call the cookie-bearing endpoints (CSRF check, §16.1).
+    # The web app's origins (§16.1, §16.7): the only ones CORS allows, and the only ones
+    # the cookie-bearing endpoints accept (CSRF check). Exact origins, never "*".
     # Env var takes a JSON list: WEB_ORIGINS='["https://travelmet.example"]'
     web_origins: list[str] = ["http://localhost:5173", "http://localhost:8080"]
     # Secure cookies work on http://localhost too (browsers treat it as secure).
@@ -112,6 +117,16 @@ class Settings(BaseSettings):
     def _empty_is_unset(cls, value: object) -> object:
         # JWT_SECRET= (empty, as docker compose passes it through) means "not set".
         return None if value == "" else value
+
+    @field_validator("web_origins")
+    @classmethod
+    def _exact_origins(cls, origins: list[str]) -> list[str]:
+        # Browsers send "scheme://host[:port]", nothing more; anything else would match
+        # no request (and "*" would let any site call the API with the user's cookie).
+        for origin in origins:
+            if not _ORIGIN.fullmatch(origin):
+                raise ValueError(f"WEB_ORIGINS: {origin!r} is not an exact origin")
+        return origins
 
     @model_validator(mode="after")
     def _jwt_secret_ready(self) -> "Settings":
