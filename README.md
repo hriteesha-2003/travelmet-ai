@@ -67,6 +67,14 @@ save never adds a second version. The job then ends `succeeded` with the version
 in `itinerary_versions`, `proposed` or `needs_review`. The Planner needs the LLM
 configured by `LLM_*` (Ollama by default); every call is recorded in `llm_calls`.
 
+The run then waits for the user (T-130). `POST /api/v1/versions/{vid}/review` with
+`{"decision": "approve" | "reject"}` answers `202 {job_id}`. A `resume_review` job
+resumes the same run. Approving makes the version and the trip `approved`. Rejecting
+makes the version `rejected` and returns the trip to `draft`, or to its earlier
+approved plan. Approving a `needs_review` version needs `"acknowledge_issues": true`.
+Read versions with `GET /api/v1/versions/{vid}` and `GET /api/v1/trips/{id}/versions`.
+In the web app, a trip in review links to its review page (`/trips/{id}/review`).
+
 Checks: `.venv\Scripts\python -m pytest`, `... -m ruff check .`, `... -m mypy`.
 Fast tests only (no MongoDB or Redis needed): `.venv\Scripts\python -m pytest -m "not integration"`.
 

@@ -27,7 +27,6 @@ from app.integrations.routing import Route
 from app.integrations.weather import DayWeather
 from app.modules.itinerary.schemas import (
     Activity,
-    Budget,
     BudgetCategory,
     BudgetLine,
     Day,
@@ -35,6 +34,7 @@ from app.modules.itinerary.schemas import (
     Fx,
     Generation,
     Issue,
+    ItineraryBudget,
     ItineraryVersion,
     Leg,
     Link,
@@ -269,7 +269,7 @@ def _fx(state: PlanState) -> Fx | None:
     )
 
 
-def _budget(found: Estimate | None, state: PlanState) -> Budget | None:
+def _budget(found: Estimate | None, state: PlanState) -> ItineraryBudget | None:
     """§8.5's lines and totals (BUD-01–03, BUD-07). None for Map-only trips (§8.7)."""
     if found is None:
         return None
@@ -303,7 +303,7 @@ def _budget(found: Estimate | None, state: PlanState) -> Budget | None:
 
     total = money(found.total)
     compared = rate is not None
-    return Budget(
+    return ItineraryBudget(
         typical_minor=total.typical_minor,
         low_minor=total.low_minor,
         high_minor=total.high_minor,

@@ -23,6 +23,7 @@ from app.modules.destinations.schemas import CoverageTier
 from app.modules.itinerary.schemas import (
     CheckName,
     ClockTime,
+    Decision,
     Money,
     Severity,
     Slot,
@@ -296,6 +297,24 @@ class Saved(_State):
     status: VersionStatus
 
 
+class ReviewDecision(_State):
+    """`human_review`: the user's decision, passed in when the graph resumes (T-130)."""
+
+    version_id: str
+    decision: Decision
+    note: str | None = Field(default=None, max_length=500)
+    acknowledged_issues: bool
+    decided_at: datetime
+    job_id: str  # the resume_review job carrying it
+
+
+class Outcome(_State):
+    """`apply_decision`: where the version and the trip ended up (§11.2)."""
+
+    version_status: VersionStatus
+    trip_status: Literal["draft", "approved"]
+
+
 class PlanState(TypedDict, total=False):
     context: PlanContext
     candidates: Candidates
@@ -306,6 +325,8 @@ class PlanState(TypedDict, total=False):
     attempts: Attempts
     issues: Critique
     saved: Saved
+    review: ReviewDecision
+    outcome: Outcome
 
 
 # Every model stored at the top of a state key; nested models are rebuilt by validation.
@@ -319,4 +340,6 @@ STATE_TYPES: tuple[type[BaseModel], ...] = (
     Attempts,
     Critique,
     Saved,
+    ReviewDecision,
+    Outcome,
 )

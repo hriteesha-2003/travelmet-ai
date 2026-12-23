@@ -1,6 +1,8 @@
 import { CalendarDays, Users, Wallet } from "lucide-react";
+import { Link } from "react-router";
 
 import { Badge } from "@/design-system/primitives/badge";
+import { buttonVariants } from "@/design-system/primitives/button";
 import { CoverageBadge } from "@/features/destinations/CoverageBadge";
 import type { Trip } from "@/lib/api/generated";
 
@@ -53,6 +55,15 @@ export function TripCard({ trip }: { trip: Trip }) {
       <div className="flex flex-wrap items-center gap-2">
         <CoverageBadge tier={trip.destination.tier} />
         {trip.out_of_date && <Badge variant="warning">Plan out of date</Badge>}
+        {trip.status === "in_review" && trip.current_version_id && (
+          <Link
+            to={`/trips/${trip.id}/review`}
+            aria-label={`Review the plan for ${trip.destination.name}`}
+            className={buttonVariants({ variant: "secondary", size: "sm", className: "ml-auto" })}
+          >
+            Review plan
+          </Link>
+        )}
       </div>
     </article>
   );

@@ -17,7 +17,7 @@ not duplicate a version (§17: "save is idempotent per job and attempt").
 ### The node and the graph
 
 ```
-… → planner ⇄ validate → save_version → END   (T-130 will interrupt here for review)
+… → planner ⇄ validate → save_version → END   (T-130 interrupts here for review, ADR 0017)
 ```
 
 - `validate` goes to `save_version` when no revision is due. So does `planner`, when
@@ -127,14 +127,17 @@ The thresholds are starting values in `app/planning/rules.py`.
   are not saved" holds. But the job service puts the trip back to the status it had
   before the job (`draft` for a first plan), while `current_version_id` already
   points at that version. That window is the last few milliseconds of a 10-minute
-  job. Revisit with T-130, which owns the trip's review states.
+  job. T-130 left it as is (ADR 0017): no UI path leads to that version, and the
+  next generation replaces it.
 - Tests:
   - tests/unit/test_planning_save.py: the crash-and-retry run, re-reading a finished
     run, numbering, every saved field, FX with and without a rate, Map-only,
     `needs_review`, the empty day, route lines and notes;
   - tests/integration/test_versions_mongodb.py: four concurrent saves for one job
     store one version; numbering per trip; ownership.
-- Still to come:
-  - no endpoint reads versions yet. §12.2's `GET /trips/{id}/versions` and `GET
-    /versions/{vid}` have no task in §22; T-127 (S8) needs them first;
-  - T-130 adds the review interrupt after this node.
+- Later, in T-130 (ADR 0017):
+  - `GET /trips/{id}/versions` and `GET /versions/{vid}` (§12.2) were added,
+    because the review bar needs them;
+  - the review interrupt was added after this node;
+  - the budget model was renamed `ItineraryBudget`, so the trip's `Budget` keeps
+    its name in the OpenAPI contract.

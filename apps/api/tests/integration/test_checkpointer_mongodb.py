@@ -31,6 +31,8 @@ from app.core.db import Database, ensure_indexes, make_client
 from app.planning import checkpointer
 from app.planning.checkpointer import MongoCheckpointer, state_serializer
 from app.planning.graph import GraphWorkflow, build_graph
+from app.planning.state import ReviewDecision
+from app.planning.workflow import JobContext
 from tests.unit.planning_fakes import NOW, World
 
 pytestmark = pytest.mark.integration
@@ -270,7 +272,7 @@ def test_a_stopped_run_resumes_on_another_worker() -> None:
             .compile(checkpointer=second_worker)
             .aget_state(conf(world.thread_id))
         )
-        assert state.next == ()
+        assert state.next == ("human_review",)  # waiting for the user (T-130)
         assert state.values["costs"].currency == "INR"
         assert state.values["weather"].days[0].source.status == "forecast"
         assert state.values["clusters"].days[0].day == 1
@@ -282,6 +284,50 @@ def test_a_stopped_run_resumes_on_another_worker() -> None:
         # clusters, planner, validate, save_version.
         stored = db[checkpointer.COLLECTION]
         assert await stored.count_documents({"thread_id": world.thread_id}) == 9
+
+    in_db(test)
+
+
+def test_a_paused_run_is_resumed_with_the_decision_on_another_worker() -> None:
+    """T-130 (PLAN-13): the interrupt is stored in MongoDB, and a review job on a new
+    worker resumes the run from there with the user's decision."""
+
+    async def test(db: Database) -> None:
+        world = World(thread_id=f"job-{uuid.uuid4().hex[:6]}")
+        result = await GraphWorkflow(world.services(), MongoCheckpointer(db)).run(world.job())
+        review_job = JobContext(
+            job_id="review-1",
+            user_id=world.trip["user_id"],
+            trip_id=str(world.trip["_id"]),
+            thread_id=world.thread_id,
+            worker_try=1,
+            progress=world.progress,
+        )
+        review = ReviewDecision(
+            version_id=result.version_id,
+            decision="approve",
+            note=None,
+            acknowledged_issues=False,
+            decided_at=NOW,
+            job_id="review-1",
+        )
+
+        another_worker = MongoCheckpointer(db)
+        decided = await GraphWorkflow(world.services(), another_worker).resume(review_job, review)
+
+        assert (decided.version_id, decided.decision) == (result.version_id, "approve")
+        assert world.versions.by_id(result.version_id).status == "approved"
+        assert world.trip["approved_version_id"] == result.version_id
+        state = (
+            await build_graph()
+            .compile(checkpointer=another_worker)
+            .aget_state(conf(world.thread_id))
+        )
+        assert state.next == ()
+        assert state.values["review"] == review
+        # 9 to the interrupt, then human_review and apply_decision.
+        stored = db[checkpointer.COLLECTION]
+        assert await stored.count_documents({"thread_id": world.thread_id}) == 11
 
     in_db(test)
 

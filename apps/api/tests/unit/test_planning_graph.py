@@ -94,7 +94,10 @@ def test_the_graph_has_the_blueprints_shape() -> None:
         ("planner", "save_version", True),
         ("validate", "planner", True),
         ("validate", "save_version", True),
-        ("save_version", "__end__", False),
+        # Human review (T-130): the run pauses at human_review until a decision.
+        ("save_version", "human_review", False),
+        ("human_review", "apply_decision", False),
+        ("apply_decision", "__end__", False),
     }
 
 
@@ -204,7 +207,7 @@ def test_a_stopped_run_resumes_from_its_last_checkpoint() -> None:
         ("save_version", "completed"),
     ]
     done = asyncio.run(graph.aget_state(config(world)))
-    assert done.next == ()
+    assert done.next == ("human_review",)  # waiting for the user (T-130)
     assert STATE_KEYS <= set(done.values)
 
 

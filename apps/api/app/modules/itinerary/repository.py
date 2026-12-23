@@ -7,15 +7,25 @@ Saving a generation is idempotent per job (§17: "a retry never duplicates a
 version"): a unique index on `generation.job_id` allows one version per generation
 job. When arq runs a job again after a crash (§13.3) and the graph repeats the save
 step, the save finds that job's version and returns it instead of adding another.
+
+Review (T-130, ITIN-02, ITIN-03): `decide` sets `approved` or `rejected` in one
+conditional update, so only a version still under review changes, and approving one
+with open critical issues (`needs_review`) needs the acknowledgement. Applying the same
+review job again is a no-op. A newly approved version supersedes the trip's earlier
+approved one (§11.2).
 """
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
+from typing import Annotated
 
-from pymongo import ASCENDING, DESCENDING, IndexModel
+from bson import ObjectId
+from fastapi import Depends
+from pymongo import ASCENDING, DESCENDING, IndexModel, ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
-from app.core.db import Database, Document
+from app.core.db import Database, DbDep, Document
 from app.core.ownership import owned_filter
 
 COLLECTION = "itinerary_versions"
@@ -30,6 +40,7 @@ INDEXES = [
     ),
 ]
 SAVE_TRIES = 5  # another writer taking the next number first is rare: one job per trip
+REVIEWABLE = ("proposed", "needs_review")
 
 
 @dataclass(frozen=True)
@@ -81,6 +92,51 @@ class VersionRepository:
         query = owned_filter(user_id=user_id, resource_id=version_id)
         return await self._versions.find_one(query) if query else None
 
+    async def list_for_trip(self, *, user_id: str, trip_id: str) -> list[Document]:
+        """The trip's versions, newest first, without their days (a summary list)."""
+        cursor = self._versions.find(
+            {"user_id": user_id, "trip_id": trip_id},
+            projection={"days": 0},
+            sort=[("version", DESCENDING)],
+        )
+        return [doc async for doc in cursor]
+
+    async def decide(
+        self, *, user_id: str, version_id: str, review: Document, now: datetime
+    ) -> Document | None:
+        """Approve or reject a version under review; None if it can't be (decided by
+        another job, or a needs_review approval without the acknowledgement)."""
+        query = owned_filter(user_id=user_id, resource_id=version_id)
+        if query is None:
+            return None
+        approve = review["decision"] == "approve"
+        allowed = ["proposed"] if approve and not review["acknowledged_issues"] else REVIEWABLE
+        query["$or"] = [
+            {"status": {"$in": list(allowed)}},
+            {"review.job_id": review["job_id"]},  # this job applied it already
+        ]
+        status = "approved" if approve else "rejected"
+        return await self._versions.find_one_and_update(
+            query,
+            {"$set": {"status": status, "review": review, "updated_at": now}},
+            return_document=ReturnDocument.AFTER,
+        )
+
+    async def supersede_approved(
+        self, *, user_id: str, trip_id: str, keep: str, now: datetime
+    ) -> int:
+        """Mark the trip's other approved versions superseded (§11.2)."""
+        result = await self._versions.update_many(
+            {
+                "user_id": user_id,
+                "trip_id": trip_id,
+                "status": "approved",
+                "_id": {"$ne": ObjectId(keep)},
+            },
+            {"$set": {"status": "superseded", "updated_at": now}},
+        )
+        return result.modified_count
+
     async def _next_number(self, *, user_id: str, trip_id: str) -> int:
         latest = await self._versions.find_one(
             {"user_id": user_id, "trip_id": trip_id},
@@ -92,3 +148,10 @@ class VersionRepository:
 
 def _saved(doc: Document, *, created: bool) -> SavedVersion:
     return SavedVersion(str(doc["_id"]), int(doc["version"]), str(doc["status"]), created)
+
+
+def get_version_repo(db: DbDep) -> VersionRepository:
+    return VersionRepository(db)
+
+
+VersionRepoDep = Annotated[VersionRepository, Depends(get_version_repo)]

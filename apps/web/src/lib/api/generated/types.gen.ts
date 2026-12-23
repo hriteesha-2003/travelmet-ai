@@ -5,6 +5,37 @@ export type ClientOptions = {
 };
 
 /**
+ * Activity
+ */
+export type Activity = {
+    cost: FactMoney;
+    duration_min: FactInt;
+    /**
+     * Id
+     */
+    id: string;
+    leg_from_previous?: Leg | null;
+    /**
+     * Links
+     */
+    links?: Array<Link>;
+    /**
+     * Pinned
+     */
+    pinned?: boolean;
+    place: Place;
+    /**
+     * Slot
+     */
+    slot: 'morning' | 'afternoon' | 'evening';
+    /**
+     * Start
+     */
+    start: string;
+    why: Why;
+};
+
+/**
  * Budget
  */
 export type Budget = {
@@ -18,6 +49,24 @@ export type Budget = {
      * Currency
      */
     currency: 'AUD' | 'BRL' | 'CAD' | 'CHF' | 'CNY' | 'CZK' | 'DKK' | 'EUR' | 'GBP' | 'HKD' | 'HUF' | 'IDR' | 'ILS' | 'INR' | 'ISK' | 'JPY' | 'KRW' | 'MXN' | 'MYR' | 'NOK' | 'NZD' | 'PHP' | 'PLN' | 'RON' | 'SEK' | 'SGD' | 'THB' | 'TRY' | 'USD' | 'ZAR';
+};
+
+/**
+ * BudgetLine
+ *
+ * One §8.5 line (BUD-01, BUD-03). `amount` is unavailable when nothing in the line
+ * has a price; otherwise it is what is known, with `unknown_items` left out.
+ */
+export type BudgetLine = {
+    amount: FactMoney;
+    /**
+     * Category
+     */
+    category: 'stay' | 'food' | 'transport' | 'activities' | 'buffer';
+    /**
+     * Unknown Items
+     */
+    unknown_items: number;
 };
 
 /**
@@ -38,6 +87,51 @@ export type Coverage = {
      * Tier
      */
     tier: 'curated' | 'map_only' | 'insufficient' | 'unchecked';
+};
+
+/**
+ * Day
+ */
+export type Day = {
+    /**
+     * Date
+     */
+    date: string;
+    /**
+     * Day
+     */
+    day: number;
+    /**
+     * Notes
+     */
+    notes?: Array<FactStr | Prose>;
+    route?: DayRoute | null;
+    /**
+     * Slots
+     */
+    slots: Array<Activity>;
+    title: Prose;
+    weather: FactWeather;
+};
+
+/**
+ * DayRoute
+ *
+ * The day's line through its stops in order, for the map (MAP-02, T-125).
+ */
+export type DayRoute = {
+    /**
+     * Approximate
+     */
+    approximate: boolean;
+    /**
+     * Coordinates
+     */
+    coordinates: Array<[
+        number,
+        number
+    ]>;
+    source: SourceRef;
 };
 
 /**
@@ -164,6 +258,102 @@ export type ErrorEnvelope = {
 };
 
 /**
+ * Fact[Money]
+ */
+export type FactMoney = {
+    source: SourceRef;
+    value: Money | null;
+};
+
+/**
+ * Fact[Weather]
+ */
+export type FactWeather = {
+    source: SourceRef;
+    value: Weather | null;
+};
+
+/**
+ * Fact[float]
+ */
+export type FactFloat = {
+    source: SourceRef;
+    /**
+     * Value
+     */
+    value: number | null;
+};
+
+/**
+ * Fact[int]
+ */
+export type FactInt = {
+    source: SourceRef;
+    /**
+     * Value
+     */
+    value: number | null;
+};
+
+/**
+ * Fact[str]
+ */
+export type FactStr = {
+    source: SourceRef;
+    /**
+     * Value
+     */
+    value: string | null;
+};
+
+/**
+ * Fx
+ *
+ * The rate used to convert local prices to the trip currency, with its date (DATA-06).
+ */
+export type Fx = {
+    /**
+     * From
+     */
+    from: 'AUD' | 'BRL' | 'CAD' | 'CHF' | 'CNY' | 'CZK' | 'DKK' | 'EUR' | 'GBP' | 'HKD' | 'HUF' | 'IDR' | 'ILS' | 'INR' | 'ISK' | 'JPY' | 'KRW' | 'MXN' | 'MYR' | 'NOK' | 'NZD' | 'PHP' | 'PLN' | 'RON' | 'SEK' | 'SGD' | 'THB' | 'TRY' | 'USD' | 'ZAR';
+    /**
+     * Rate
+     */
+    rate?: string | null;
+    /**
+     * Rate Date
+     */
+    rate_date?: string | null;
+    source: SourceRef;
+    /**
+     * To
+     */
+    to: 'AUD' | 'BRL' | 'CAD' | 'CHF' | 'CNY' | 'CZK' | 'DKK' | 'EUR' | 'GBP' | 'HKD' | 'HUF' | 'IDR' | 'ILS' | 'INR' | 'ISK' | 'JPY' | 'KRW' | 'MXN' | 'MYR' | 'NOK' | 'NZD' | 'PHP' | 'PLN' | 'RON' | 'SEK' | 'SGD' | 'THB' | 'TRY' | 'USD' | 'ZAR';
+};
+
+/**
+ * Generation
+ */
+export type Generation = {
+    /**
+     * Attempts
+     */
+    attempts: number;
+    /**
+     * Job Id
+     */
+    job_id: string;
+    /**
+     * Model
+     */
+    model: string;
+    /**
+     * Provider
+     */
+    provider: string;
+};
+
+/**
  * HealthResponse
  */
 export type HealthResponse = {
@@ -175,6 +365,97 @@ export type HealthResponse = {
      * Status
      */
     status: string;
+};
+
+/**
+ * Issue
+ *
+ * A finding from the deterministic critic (§10.4), shown on the review screen.
+ */
+export type Issue = {
+    /**
+     * Check
+     */
+    check: 'invalid_place_id' | 'schema' | 'consistency' | 'duplicate_attraction' | 'budget' | 'schedule_feasibility' | 'excessive_travel' | 'opening_hours' | 'meal_period' | 'why_line';
+    /**
+     * Day
+     */
+    day?: number | null;
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Severity
+     */
+    severity: 'info' | 'warning' | 'critical';
+};
+
+/**
+ * IssueCounts
+ */
+export type IssueCounts = {
+    /**
+     * Critical
+     */
+    critical: number;
+    /**
+     * Info
+     */
+    info: number;
+    /**
+     * Warning
+     */
+    warning: number;
+};
+
+/**
+ * ItineraryBudget
+ *
+ * Totals, all `derived` in Python. Unknown lines are counted, never guessed (§8.5).
+ *
+ * In the trip's currency; in the destination's when there is no rate (§17 "FX
+ * unavailable"), and then `remaining_minor` and `utilisation` are None: the trip's
+ * budget can't be compared with it.
+ */
+export type ItineraryBudget = {
+    /**
+     * Currency
+     */
+    currency: 'AUD' | 'BRL' | 'CAD' | 'CHF' | 'CNY' | 'CZK' | 'DKK' | 'EUR' | 'GBP' | 'HKD' | 'HUF' | 'IDR' | 'ILS' | 'INR' | 'ISK' | 'JPY' | 'KRW' | 'MXN' | 'MYR' | 'NOK' | 'NZD' | 'PHP' | 'PLN' | 'RON' | 'SEK' | 'SGD' | 'THB' | 'TRY' | 'USD' | 'ZAR';
+    /**
+     * High Minor
+     */
+    high_minor: number;
+    /**
+     * Lines
+     */
+    lines?: Array<BudgetLine>;
+    /**
+     * Low Minor
+     */
+    low_minor: number;
+    /**
+     * Per Person Minor
+     */
+    per_person_minor: number;
+    /**
+     * Remaining Minor
+     */
+    remaining_minor: number | null;
+    source?: SourceRef | null;
+    /**
+     * Typical Minor
+     */
+    typical_minor: number;
+    /**
+     * Unknown Items
+     */
+    unknown_items: number;
+    /**
+     * Utilisation
+     */
+    utilisation: number | null;
 };
 
 /**
@@ -294,9 +575,41 @@ export type JobEvent = {
  */
 export type JobResult = {
     /**
+     * Decision
+     */
+    decision?: 'approve' | 'reject' | null;
+    /**
      * Version Id
      */
     version_id: string | null;
+};
+
+/**
+ * Leg
+ *
+ * The hop from the previous stop (§8.5, MAP-06).
+ */
+export type Leg = {
+    km: FactFloat;
+    min: FactInt;
+    /**
+     * Mode
+     */
+    mode: 'walk' | 'drive' | 'transit' | 'taxi';
+};
+
+/**
+ * Link
+ */
+export type Link = {
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Url
+     */
+    url: string;
 };
 
 /**
@@ -307,6 +620,49 @@ export type LoginRequest = {
      * Email
      */
     email: string;
+};
+
+/**
+ * Money
+ *
+ * A price as a range, in minor units. `low <= typical <= high` (§8.5).
+ */
+export type Money = {
+    /**
+     * Currency
+     */
+    currency: 'AUD' | 'BRL' | 'CAD' | 'CHF' | 'CNY' | 'CZK' | 'DKK' | 'EUR' | 'GBP' | 'HKD' | 'HUF' | 'IDR' | 'ILS' | 'INR' | 'ISK' | 'JPY' | 'KRW' | 'MXN' | 'MYR' | 'NOK' | 'NZD' | 'PHP' | 'PLN' | 'RON' | 'SEK' | 'SGD' | 'THB' | 'TRY' | 'USD' | 'ZAR';
+    /**
+     * High Minor
+     */
+    high_minor: number;
+    /**
+     * Low Minor
+     */
+    low_minor: number;
+    /**
+     * Typical Minor
+     */
+    typical_minor: number;
+};
+
+/**
+ * Place
+ */
+export type Place = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Lat
+     */
+    lat: number;
+    /**
+     * Lon
+     */
+    lon: number;
+    name: FactStr;
 };
 
 /**
@@ -337,6 +693,22 @@ export type PlaceCounts = {
 };
 
 /**
+ * Prose
+ *
+ * Words written for the user: a day title or a "why" line.
+ *
+ * Written by the model (`llm_generated`) or, when the critic replaces a line that
+ * broke the rules, by a template (`derived` or `curated`). Never unavailable.
+ */
+export type Prose = {
+    source: SourceRef;
+    /**
+     * Value
+     */
+    value: string | null;
+};
+
+/**
  * RegisterRequest
  */
 export type RegisterRequest = {
@@ -348,6 +720,58 @@ export type RegisterRequest = {
      * Name
      */
     name: string;
+};
+
+/**
+ * Review
+ *
+ * The user's decision on a version (§10.6, ITIN-02, ITIN-03, T-130).
+ */
+export type Review = {
+    /**
+     * Acknowledged Issues
+     */
+    acknowledged_issues?: boolean;
+    /**
+     * Decided At
+     */
+    decided_at: string;
+    /**
+     * Decision
+     */
+    decision: 'approve' | 'reject';
+    /**
+     * Job Id
+     */
+    job_id: string;
+    /**
+     * Note
+     */
+    note?: string | null;
+    /**
+     * Thread Expired
+     */
+    thread_expired?: boolean;
+};
+
+/**
+ * ReviewRequest
+ *
+ * `POST /versions/{vid}/review` (§12.2). `request_changes` is P1.
+ */
+export type ReviewRequest = {
+    /**
+     * Acknowledge Issues
+     */
+    acknowledge_issues?: boolean;
+    /**
+     * Decision
+     */
+    decision: 'approve' | 'reject' | 'request_changes';
+    /**
+     * Note
+     */
+    note?: string | null;
 };
 
 /**
@@ -654,6 +1078,132 @@ export type UserPublic = {
      * Name
      */
     name: string;
+};
+
+/**
+ * VersionList
+ */
+export type VersionList = {
+    /**
+     * Items
+     */
+    items: Array<VersionSummary>;
+};
+
+/**
+ * VersionRead
+ *
+ * `GET /versions/{vid}`: the whole version.
+ */
+export type VersionRead = {
+    budget: ItineraryBudget | null;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+    /**
+     * Created From
+     */
+    created_from?: 'generation' | 'edit' | 'assistant' | 'restore';
+    /**
+     * Days
+     */
+    days: Array<Day>;
+    fx?: Fx | null;
+    generation?: Generation | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Issues
+     */
+    issues?: Array<Issue>;
+    review?: Review | null;
+    /**
+     * Status
+     */
+    status: 'proposed' | 'needs_review' | 'approved' | 'rejected' | 'superseded';
+    /**
+     * Trip Id
+     */
+    trip_id: string;
+    /**
+     * Updated At
+     */
+    updated_at?: string | null;
+    /**
+     * User Id
+     */
+    user_id: string;
+    /**
+     * Version
+     */
+    version: number;
+};
+
+/**
+ * VersionSummary
+ *
+ * One row of `GET /trips/{id}/versions`, newest first.
+ */
+export type VersionSummary = {
+    /**
+     * Created At
+     */
+    created_at: string | null;
+    /**
+     * Created From
+     */
+    created_from: 'generation' | 'edit' | 'assistant' | 'restore';
+    /**
+     * Id
+     */
+    id: string;
+    issues: IssueCounts;
+    /**
+     * Status
+     */
+    status: 'proposed' | 'needs_review' | 'approved' | 'rejected' | 'superseded';
+    /**
+     * Version
+     */
+    version: number;
+};
+
+/**
+ * Weather
+ */
+export type Weather = {
+    /**
+     * Rain Prob
+     */
+    rain_prob?: number | null;
+    /**
+     * T Max C
+     */
+    t_max_c: number;
+    /**
+     * T Min C
+     */
+    t_min_c?: number | null;
+};
+
+/**
+ * Why
+ *
+ * The one-line reason a place is here. `tag` must be one of the trip's interests.
+ */
+export type Why = {
+    source: SourceRef;
+    /**
+     * Tag
+     */
+    tag: 'history' | 'culture' | 'art' | 'food' | 'nature' | 'shopping' | 'photography' | 'nightlife';
+    /**
+     * Value
+     */
+    value: string | null;
 };
 
 /**
@@ -1119,3 +1669,93 @@ export type GenerateApiV1TripsTripIdGeneratePostResponses = {
 };
 
 export type GenerateApiV1TripsTripIdGeneratePostResponse = GenerateApiV1TripsTripIdGeneratePostResponses[keyof GenerateApiV1TripsTripIdGeneratePostResponses];
+
+export type ListVersionsApiV1TripsTripIdVersionsGetData = {
+    body?: never;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+    };
+    query?: never;
+    url: '/api/v1/trips/{trip_id}/versions';
+};
+
+export type ListVersionsApiV1TripsTripIdVersionsGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListVersionsApiV1TripsTripIdVersionsGetError = ListVersionsApiV1TripsTripIdVersionsGetErrors[keyof ListVersionsApiV1TripsTripIdVersionsGetErrors];
+
+export type ListVersionsApiV1TripsTripIdVersionsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: VersionList;
+};
+
+export type ListVersionsApiV1TripsTripIdVersionsGetResponse = ListVersionsApiV1TripsTripIdVersionsGetResponses[keyof ListVersionsApiV1TripsTripIdVersionsGetResponses];
+
+export type GetVersionApiV1VersionsVersionIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Version Id
+         */
+        version_id: string;
+    };
+    query?: never;
+    url: '/api/v1/versions/{version_id}';
+};
+
+export type GetVersionApiV1VersionsVersionIdGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetVersionApiV1VersionsVersionIdGetError = GetVersionApiV1VersionsVersionIdGetErrors[keyof GetVersionApiV1VersionsVersionIdGetErrors];
+
+export type GetVersionApiV1VersionsVersionIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: VersionRead;
+};
+
+export type GetVersionApiV1VersionsVersionIdGetResponse = GetVersionApiV1VersionsVersionIdGetResponses[keyof GetVersionApiV1VersionsVersionIdGetResponses];
+
+export type ReviewVersionApiV1VersionsVersionIdReviewPostData = {
+    body: ReviewRequest;
+    path: {
+        /**
+         * Version Id
+         */
+        version_id: string;
+    };
+    query?: never;
+    url: '/api/v1/versions/{version_id}/review';
+};
+
+export type ReviewVersionApiV1VersionsVersionIdReviewPostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type ReviewVersionApiV1VersionsVersionIdReviewPostError = ReviewVersionApiV1VersionsVersionIdReviewPostErrors[keyof ReviewVersionApiV1VersionsVersionIdReviewPostErrors];
+
+export type ReviewVersionApiV1VersionsVersionIdReviewPostResponses = {
+    /**
+     * Successful Response
+     */
+    202: JobAccepted;
+};
+
+export type ReviewVersionApiV1VersionsVersionIdReviewPostResponse = ReviewVersionApiV1VersionsVersionIdReviewPostResponses[keyof ReviewVersionApiV1VersionsVersionIdReviewPostResponses];

@@ -20,11 +20,14 @@ from redis.exceptions import RedisError
 from app.core.errors import DependencyDown
 
 GENERATE_FUNCTION = "generate_trip"  # registered in app/workers/settings.py
+REVIEW_FUNCTION = "resume_review"
 _ALIVE = {JobStatus.queued, JobStatus.deferred, JobStatus.in_progress}
 
 
 class JobQueue(Protocol):
     async def enqueue_generation(self, *, job_id: str, user_id: str) -> None: ...
+
+    async def enqueue_review(self, *, job_id: str, user_id: str) -> None: ...
 
     async def is_alive(self, job_id: str) -> bool: ...
 
@@ -34,8 +37,14 @@ class ArqJobQueue:
         self._redis = redis
 
     async def enqueue_generation(self, *, job_id: str, user_id: str) -> None:
+        await self._enqueue(GENERATE_FUNCTION, job_id, user_id)
+
+    async def enqueue_review(self, *, job_id: str, user_id: str) -> None:
+        await self._enqueue(REVIEW_FUNCTION, job_id, user_id)
+
+    async def _enqueue(self, function: str, job_id: str, user_id: str) -> None:
         try:
-            await self._redis.enqueue_job(GENERATE_FUNCTION, job_id, user_id, _job_id=job_id)
+            await self._redis.enqueue_job(function, job_id, user_id, _job_id=job_id)
         except (RedisError, OSError) as error:
             raise DependencyDown("job queue unreachable") from error
 

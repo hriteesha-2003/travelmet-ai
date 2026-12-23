@@ -1,0 +1,161 @@
+"""Reading versions and starting a review (§10.6, §12.2, §13.1, T-130, PLAN-13, ITIN-03).
+
+`POST /versions/{vid}/review`, in order:
+
+1. The version must be yours (404 `version_not_found`) and still under review:
+   `proposed` or `needs_review` (409 `version_not_reviewable`). It must be the trip's
+   newest version (409 `version_not_current`).
+2. `request_changes` is P1 (422 `decision_not_available`). Approving a `needs_review`
+   version needs `acknowledge_issues: true` (422 `acknowledgement_required`, ITIN-03).
+3. No job may be active for the trip (409 `job_active`, with its id).
+4. A `resume_review` job is saved `queued` with the decision, on the generation's
+   checkpoint thread; event `job.queued`; the job is queued. If the queue is down, the
+   job fails at once and the user gets 503, as for generation. The version and trip
+   change only when the worker applies the decision (app/planning/review.py).
+"""
+
+from datetime import datetime
+from typing import Any
+
+from bson import ObjectId
+
+from app.core.db import Document
+from app.core.errors import AppError, DependencyDown, service_unavailable
+from app.core.ownership import not_found
+from app.modules.itinerary.repository import REVIEWABLE, VersionRepository
+from app.modules.itinerary.schemas import (
+    IssueCounts,
+    ReviewRequest,
+    VersionList,
+    VersionRead,
+    VersionSummary,
+)
+from app.modules.jobs.events import EventStore
+from app.modules.jobs.queue import JobQueue
+from app.modules.jobs.repository import ActiveJobExists, JobRepository
+from app.modules.jobs.service import QUEUE_DOWN_ERROR, end_job, job_active, settle_if_lost
+from app.modules.jobs.service import resting_status as trip_resting_status
+from app.modules.trips.repository import TripRepository
+
+QUEUED = {"approve": "Queued: approving your plan", "reject": "Queued: rejecting your plan"}
+
+
+async def get_version(versions: VersionRepository, *, user_id: str, version_id: str) -> VersionRead:
+    doc = await versions.get(user_id=user_id, version_id=version_id)
+    if doc is None:
+        raise not_found("version")
+    return VersionRead.model_validate({**_without_id(doc), "id": str(doc["_id"])})
+
+
+async def list_versions(
+    versions: VersionRepository, trips: TripRepository, *, user_id: str, trip_id: str
+) -> VersionList:
+    if await trips.get(user_id=user_id, trip_id=trip_id) is None:
+        raise not_found("trip")
+    docs = await versions.list_for_trip(user_id=user_id, trip_id=trip_id)
+    return VersionList(items=[_summary(d) for d in docs])
+
+
+async def start_review(
+    versions: VersionRepository,
+    trips: TripRepository,
+    jobs: JobRepository,
+    queue: JobQueue,
+    events: EventStore,
+    *,
+    user_id: str,
+    version_id: str,
+    body: ReviewRequest,
+    now: datetime,
+) -> str:
+    version = await versions.get(user_id=user_id, version_id=version_id)
+    if version is None:
+        raise not_found("version")
+    generation = version.get("generation") or {}
+    if version["status"] not in REVIEWABLE or not generation.get("job_id"):
+        raise AppError(
+            409,
+            "version_not_reviewable",
+            "This plan has already been reviewed.",
+            details={"status": version["status"]},
+        )
+    trip = await trips.get(user_id=user_id, trip_id=version["trip_id"])
+    if trip is None:
+        raise not_found("version")
+    if trip.get("current_version_id") != version_id:
+        raise AppError(409, "version_not_current", "A newer plan exists for this trip.")
+    if body.decision == "request_changes":
+        raise AppError(422, "decision_not_available", "Requesting changes isn't available yet.")
+    if body.decision == "approve" and version["status"] == "needs_review":
+        if not body.acknowledge_issues:
+            raise AppError(
+                422,
+                "acknowledgement_required",
+                "Tick \u201cI understand these issues\u201d to approve this plan.",
+            )
+
+    trip_id = version["trip_id"]
+    active = await jobs.active_for_trip(user_id=user_id, trip_id=trip_id)
+    active = await settle_if_lost(jobs, trips, events, queue, active, now)
+    if active is not None:
+        raise job_active(str(active["_id"]))
+
+    oid = ObjectId()
+    job_id = str(oid)
+    note = body.note.strip() if body.note and body.note.strip() else None
+    doc: dict[str, Any] = {
+        "_id": oid,
+        "user_id": user_id,
+        "trip_id": trip_id,
+        "type": "resume_review",
+        "status": "queued",
+        # The generation's checkpoint thread: its id is the generation job's (§10.6).
+        "thread_id": generation["job_id"],
+        "version_id": version_id,
+        "review": {
+            "decision": body.decision,
+            "note": note,
+            "acknowledged_issues": body.acknowledge_issues,
+            "decided_at": now,
+        },
+        "attempts": 0,
+        "error": None,
+        "result": None,
+        "trip_status_before": trip_resting_status(trip),
+        "created_at": now,
+        "updated_at": now,
+    }
+    try:
+        await jobs.insert(doc)
+    except ActiveJobExists:  # another request for this trip won the race
+        raced = await jobs.active_for_trip(user_id=user_id, trip_id=trip_id)
+        raise job_active(str(raced["_id"]) if raced else "") from None
+    await events.append(
+        user_id=user_id, job_id=job_id, type="job.queued", message=QUEUED[body.decision], now=now
+    )
+    try:
+        await queue.enqueue_review(job_id=job_id, user_id=user_id)
+    except DependencyDown:
+        await end_job(jobs, trips, events, doc, error=QUEUE_DOWN_ERROR, now=now)
+        raise service_unavailable() from None
+    return job_id
+
+
+def _summary(doc: Document) -> VersionSummary:
+    severities = [i["severity"] for i in doc.get("issues", [])]
+    return VersionSummary(
+        id=str(doc["_id"]),
+        version=doc["version"],
+        status=doc["status"],
+        created_from=doc.get("created_from", "generation"),
+        created_at=doc.get("created_at"),
+        issues=IssueCounts(
+            critical=severities.count("critical"),
+            warning=severities.count("warning"),
+            info=severities.count("info"),
+        ),
+    )
+
+
+def _without_id(doc: Document) -> Document:
+    return {k: v for k, v in doc.items() if k != "_id"}

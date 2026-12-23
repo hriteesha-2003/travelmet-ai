@@ -23,6 +23,8 @@ from app.modules.trips.options import MAX_DAYS, Currency, Interest
 Slot = Literal["morning", "afternoon", "evening"]
 LegMode = Literal["walk", "drive", "transit", "taxi"]
 VersionStatus = Literal["proposed", "needs_review", "approved", "rejected", "superseded"]  # §11.2
+REVIEWABLE: tuple[VersionStatus, ...] = ("proposed", "needs_review")
+Decision = Literal["approve", "reject"]  # P1 adds request_changes (§12.2)
 CreatedFrom = Literal["generation", "edit", "assistant", "restore"]
 Severity = Literal["info", "warning", "critical"]
 CheckName = Literal[  # §10.4
@@ -152,7 +154,7 @@ class BudgetLine(_Strict):
     unknown_items: int = Field(ge=0)
 
 
-class Budget(_Strict):
+class ItineraryBudget(_Strict):
     """Totals, all `derived` in Python. Unknown lines are counted, never guessed (§8.5).
 
     In the trip's currency; in the destination's when there is no rate (§17 "FX
@@ -194,6 +196,17 @@ class Generation(_Strict):
     attempts: int = Field(ge=1, le=3)  # Planner attempts: first try plus 2 revisions (§10.5)
 
 
+class Review(_Strict):
+    """The user's decision on a version (§10.6, ITIN-02, ITIN-03, T-130)."""
+
+    decision: Decision
+    note: str | None = Field(default=None, max_length=500)
+    acknowledged_issues: bool = False  # ticked "I understand these issues"
+    decided_at: datetime
+    job_id: str  # the resume_review job that applied it
+    thread_expired: bool = False  # applied directly: the graph's checkpoints had expired
+
+
 class ItineraryVersion(_Strict):
     trip_id: str
     user_id: str
@@ -201,11 +214,13 @@ class ItineraryVersion(_Strict):
     status: VersionStatus
     created_from: CreatedFrom = "generation"
     created_at: datetime | None = None
+    updated_at: datetime | None = None  # last status change (review, supersede)
     fx: Fx | None = None  # absent when no conversion was needed
     days: list[Day] = Field(min_length=1, max_length=MAX_DAYS)
-    budget: Budget | None  # None: no prices for this destination (Map-only, §8.7)
+    budget: ItineraryBudget | None  # None: no prices for this destination (Map-only, §8.7)
     issues: list[Issue] = Field(default_factory=list)
     generation: Generation | None = None  # absent for edits and restores
+    review: Review | None = None  # set when the user approves or rejects it
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -230,4 +245,53 @@ class ItineraryVersion(_Strict):
             raise ValueError("needs_review means a critical issue is still open")
         if self.status == "proposed" and any(i.severity == "critical" for i in self.issues):
             raise ValueError("a critical issue blocks 'proposed' (§10.4)")
+        decided = {"approved": "approve", "rejected": "reject", "superseded": "approve"}
+        expected = decided.get(self.status)
+        if (self.review.decision if self.review else None) != expected:
+            raise ValueError(f"a {self.status} version needs a matching review, or none")
+        critical = any(i.severity == "critical" for i in self.issues)
+        if self.review and self.review.decision == "approve" and critical:
+            if not self.review.acknowledged_issues:
+                raise ValueError("approving open critical issues needs their acknowledgement")
         return self
+
+
+# --- The API's shapes (§12.2, T-130) ---------------------------------------------------
+
+
+class VersionRead(ItineraryVersion):
+    """`GET /versions/{vid}`: the whole version."""
+
+    id: str
+
+
+class IssueCounts(BaseModel):
+    critical: int
+    warning: int
+    info: int
+
+
+class VersionSummary(BaseModel):
+    """One row of `GET /trips/{id}/versions`, newest first."""
+
+    id: str
+    version: int
+    status: VersionStatus
+    created_from: CreatedFrom
+    created_at: datetime | None
+    issues: IssueCounts
+
+
+class VersionList(BaseModel):
+    items: list[VersionSummary]
+
+
+class ReviewRequest(BaseModel):
+    """`POST /versions/{vid}/review` (§12.2). `request_changes` is P1."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    decision: Literal["approve", "reject", "request_changes"]
+    note: str | None = Field(default=None, max_length=500)
+    # Required to approve a `needs_review` version (ITIN-03): "I understand these issues".
+    acknowledge_issues: bool = False

@@ -43,7 +43,7 @@ from app.modules.destinations.dataset import (
     load_dataset,
     load_defaults,
 )
-from app.modules.itinerary.repository import SavedVersion
+from app.modules.itinerary.repository import REVIEWABLE, SavedVersion
 from app.modules.itinerary.schemas import ItineraryVersion
 from app.planning.deps import PlanDeps, Services
 from app.planning.workflow import JobContext, NodeEvent
@@ -201,6 +201,21 @@ class FakeTrips:
         doc["current_version_id"] = version_id
         return True
 
+    async def set_review_outcome(
+        self,
+        *,
+        user_id: str,
+        trip_id: str,
+        status: str,
+        approved_version_id: str | None,
+        now: datetime,
+    ) -> bool:
+        doc = self.docs.get(trip_id)
+        if doc is None or doc["user_id"] != user_id:
+            return False
+        doc.update(status=status, approved_version_id=approved_version_id)
+        return True
+
 
 class FakeVersions:
     """The versions collection, with the repository's rule: one version per job. Set
@@ -212,6 +227,7 @@ class FakeVersions:
         self.calls = 0
         self.hold: asyncio.Event | None = None
         self.inserted = asyncio.Event()
+        self.fail_decide = False  # the next decide raises, as when MongoDB is down
 
     async def save_generated(
         self, *, user_id: str, trip_id: str, job_id: str, build: Callable[[int], Document]
@@ -227,6 +243,42 @@ class FakeVersions:
         if self.hold is not None:
             await self.hold.wait()
         return SavedVersion(doc["_id"], doc["version"], doc["status"], True)
+
+    async def decide(
+        self, *, user_id: str, version_id: str, review: Document, now: datetime
+    ) -> Document | None:
+        """The repository's rule: only a version under review, and approving
+        needs_review only with the acknowledgement; the same job again is a no-op."""
+        if self.fail_decide:
+            self.fail_decide = False
+            raise RuntimeError("database unavailable")
+        doc = next((d for d in self.docs if d["_id"] == version_id), None)
+        if doc is None or doc["user_id"] != user_id:
+            return None
+        approve = review["decision"] == "approve"
+        allowed = ("proposed",) if approve and not review["acknowledged_issues"] else REVIEWABLE
+        again = (doc.get("review") or {}).get("job_id") == review["job_id"]
+        if doc["status"] not in allowed and not again:
+            return None
+        doc.update(status="approved" if approve else "rejected", review=review, updated_at=now)
+        return dict(doc)
+
+    async def supersede_approved(
+        self, *, user_id: str, trip_id: str, keep: str, now: datetime
+    ) -> int:
+        older = [
+            d
+            for d in self.docs
+            if (d["user_id"], d["trip_id"], d["status"]) == (user_id, trip_id, "approved")
+            and d["_id"] != keep
+        ]
+        for doc in older:
+            doc.update(status="superseded", updated_at=now)
+        return len(older)
+
+    def by_id(self, version_id: str) -> ItineraryVersion:
+        doc = next(d for d in self.docs if d["_id"] == version_id)
+        return ItineraryVersion.model_validate({k: v for k, v in doc.items() if k != "_id"})
 
     def only_id(self) -> str:
         (doc,) = self.docs

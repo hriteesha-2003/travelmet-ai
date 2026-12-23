@@ -1,7 +1,7 @@
 """The planning graph (§10.1, PLAN-02) and the workflow the worker runs (§13.1).
 
     load_context → research_places → fetch_weather ∥ estimate_costs → cluster_days
-        → planner ⇄ validate → save_version
+        → planner ⇄ validate → save_version → human_review ⏸ → apply_decision
 
 Revision routing (§10.5, PLAN-08): after `validate`, days with critical issues go
 back to the Planner while fewer than 3 attempts have run; otherwise the plan goes on
@@ -15,8 +15,12 @@ by the job's thread id. When arq runs a crashed job again (§13.3), the run resu
 from the last checkpoint: finished nodes are not repeated, and a parallel branch
 that had finished keeps its result.
 
-Node names are the stage names the planning screen shows (§S6). Human review (T-130)
-will interrupt after `save_version`.
+Human review (§10.6, PLAN-13, T-130): `human_review` interrupts the run, and the
+generation job ends there. A `resume_review` job later resumes the same thread with
+the user's decision (`GraphWorkflow.resume`), and `apply_decision` records it. If the
+thread's checkpoints have expired (30 days), the decision is applied directly.
+
+Node names are the stage names the planning screen shows (§S6).
 """
 
 import logging
@@ -26,6 +30,7 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
+from langgraph.types import Command, StateSnapshot
 from langsmith import tracing_context
 
 from app.planning.deps import PlanDeps, Services
@@ -34,11 +39,13 @@ from app.planning.nodes.context import load_context
 from app.planning.nodes.costs import estimate_costs
 from app.planning.nodes.planner import planner
 from app.planning.nodes.research import research_places
+from app.planning.nodes.review import APPLY_NODE, REVIEW_NODE, apply_decision, human_review
 from app.planning.nodes.save import save_version
 from app.planning.nodes.validate import validate
 from app.planning.nodes.weather import fetch_weather
+from app.planning.review import apply_review
 from app.planning.rules import MAX_ATTEMPTS
-from app.planning.state import PlanState, Saved
+from app.planning.state import PlanState, ReviewDecision, Saved
 from app.planning.workflow import JobContext, PlanningFailed, WorkflowResult
 
 logger = logging.getLogger(__name__)
@@ -56,6 +63,8 @@ def build_graph() -> StateGraph[PlanState, PlanDeps, PlanState, PlanState]:
     graph.add_node("planner", planner)
     graph.add_node("validate", validate)
     graph.add_node("save_version", save_version)
+    graph.add_node(REVIEW_NODE, human_review)
+    graph.add_node(APPLY_NODE, apply_decision)
     graph.add_edge(START, "load_context")
     graph.add_edge("load_context", "research_places")
     # Weather and costs run in parallel (§10.2); costs need the candidates' ids.
@@ -65,7 +74,9 @@ def build_graph() -> StateGraph[PlanState, PlanDeps, PlanState, PlanState]:
     graph.add_edge("cluster_days", "planner")
     graph.add_conditional_edges("planner", after_planner, ["validate", "planner", "save_version"])
     graph.add_conditional_edges("validate", after_validate, ["planner", "save_version"])
-    graph.add_edge("save_version", END)
+    graph.add_edge("save_version", REVIEW_NODE)
+    graph.add_edge(REVIEW_NODE, APPLY_NODE)
+    graph.add_edge(APPLY_NODE, END)
     return graph
 
 
@@ -97,7 +108,9 @@ class GraphWorkflow:
         # environment says. LangGraph traces only through it.
         with tracing_context(enabled=False):
             saved = await self._graph.aget_state(config)
-            if saved.next:  # a run that stopped part-way: carry on from its checkpoint
+            if waiting_for_review(saved):  # it got there before the worker stopped
+                state = saved.values
+            elif saved.next:  # a run that stopped part-way: carry on from its checkpoint
                 logger.info("graph_resumed", extra={"job_id": job.job_id, "next": list(saved.next)})
                 state = await self._graph.ainvoke(None, config, context=deps, durability="sync")
             elif saved.values:  # it finished before the worker stopped: use what it made
@@ -106,10 +119,52 @@ class GraphWorkflow:
                 state = await self._graph.ainvoke({}, config, context=deps, durability="sync")
         return result_of(state)
 
+    async def resume(self, job: JobContext, review: ReviewDecision) -> WorkflowResult:
+        """Resume the run with the user's decision; `job.thread_id` is the generation's."""
+        config: RunnableConfig = {"configurable": {"thread_id": job.thread_id}}
+        deps = PlanDeps(services=self._services, job=job)
+        decided = WorkflowResult(version_id=review.version_id, decision=review.decision)
+        with tracing_context(enabled=False):
+            snapshot = await self._graph.aget_state(config)
+            if not snapshot.values:  # §10.6: the checkpoints expired; apply it directly
+                logger.info("review_thread_expired", extra={"job_id": job.job_id})
+                await apply_review(self._services, job, review, thread_expired=True)
+                return decided
+            if snapshot.next and not waiting_for_review(snapshot):
+                if snapshot.next == (APPLY_NODE,):
+                    # An earlier review job stopped before applying its decision: this
+                    # job's decision is the one to apply.
+                    await self._graph.aupdate_state(config, {"review": review}, as_node=REVIEW_NODE)
+                # Finish what a crash cut off (the save, or applying the decision).
+                await self._graph.ainvoke(None, config, context=deps, durability="sync")
+                snapshot = await self._graph.aget_state(config)
+            if waiting_for_review(snapshot):
+                await self._graph.ainvoke(
+                    Command(resume=review.model_dump(mode="json")),
+                    config,
+                    context=deps,
+                    durability="sync",
+                )
+                snapshot = await self._graph.aget_state(config)
+        applied = snapshot.values.get("review")
+        if snapshot.next or not isinstance(applied, ReviewDecision):
+            raise unexpected()
+        if applied.version_id != review.version_id:
+            raise PlanningFailed("version_not_reviewable", "This plan can't be reviewed now.")
+        return WorkflowResult(version_id=applied.version_id, decision=applied.decision)
+
+
+def unexpected() -> PlanningFailed:
+    return PlanningFailed("internal_error", "Something went wrong while planning. Try again.")
+
+
+def waiting_for_review(snapshot: StateSnapshot) -> bool:
+    return snapshot.next == (REVIEW_NODE,) and any(t.interrupts for t in snapshot.tasks)
+
 
 def result_of(state: dict[str, Any]) -> WorkflowResult:
     """The version the finished graph saved."""
     saved = state.get("saved")
     if not isinstance(saved, Saved):  # a thread that ended before T-125's node existed
-        raise PlanningFailed("internal_error", "Something went wrong while planning. Try again.")
+        raise unexpected()
     return WorkflowResult(version_id=saved.version_id)

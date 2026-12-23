@@ -1,6 +1,76 @@
 {
   "components": {
     "schemas": {
+      "Activity": {
+        "additionalProperties": false,
+        "properties": {
+          "cost": {
+            "$ref": "#/components/schemas/Fact_Money_"
+          },
+          "duration_min": {
+            "$ref": "#/components/schemas/Fact_int_"
+          },
+          "id": {
+            "pattern": "^act_[A-Za-z0-9]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "leg_from_previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Leg"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/Link"
+            },
+            "maxItems": 5,
+            "title": "Links",
+            "type": "array"
+          },
+          "pinned": {
+            "default": false,
+            "title": "Pinned",
+            "type": "boolean"
+          },
+          "place": {
+            "$ref": "#/components/schemas/Place"
+          },
+          "slot": {
+            "enum": [
+              "morning",
+              "afternoon",
+              "evening"
+            ],
+            "title": "Slot",
+            "type": "string"
+          },
+          "start": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Start",
+            "type": "string"
+          },
+          "why": {
+            "$ref": "#/components/schemas/Why"
+          }
+        },
+        "required": [
+          "id",
+          "slot",
+          "start",
+          "place",
+          "duration_min",
+          "cost",
+          "why"
+        ],
+        "title": "Activity",
+        "type": "object"
+      },
       "Budget": {
         "additionalProperties": false,
         "properties": {
@@ -55,6 +125,38 @@
         "title": "Budget",
         "type": "object"
       },
+      "BudgetLine": {
+        "additionalProperties": false,
+        "description": "One §8.5 line (BUD-01, BUD-03). `amount` is unavailable when nothing in the line\nhas a price; otherwise it is what is known, with `unknown_items` left out.",
+        "properties": {
+          "amount": {
+            "$ref": "#/components/schemas/Fact_Money_"
+          },
+          "category": {
+            "enum": [
+              "stay",
+              "food",
+              "transport",
+              "activities",
+              "buffer"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "unknown_items": {
+            "minimum": 0.0,
+            "title": "Unknown Items",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category",
+          "amount",
+          "unknown_items"
+        ],
+        "title": "BudgetLine",
+        "type": "object"
+      },
       "Coverage": {
         "properties": {
           "counts": {
@@ -95,6 +197,106 @@
           "tier"
         ],
         "title": "Coverage",
+        "type": "object"
+      },
+      "Day": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "day": {
+            "maximum": 7.0,
+            "minimum": 1.0,
+            "title": "Day",
+            "type": "integer"
+          },
+          "notes": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Fact_str_"
+                },
+                {
+                  "$ref": "#/components/schemas/Prose"
+                }
+              ]
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "route": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DayRoute"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/Activity"
+            },
+            "title": "Slots",
+            "type": "array"
+          },
+          "title": {
+            "$ref": "#/components/schemas/Prose"
+          },
+          "weather": {
+            "$ref": "#/components/schemas/Fact_Weather_"
+          }
+        },
+        "required": [
+          "day",
+          "date",
+          "title",
+          "weather",
+          "slots"
+        ],
+        "title": "Day",
+        "type": "object"
+      },
+      "DayRoute": {
+        "additionalProperties": false,
+        "description": "The day's line through its stops in order, for the map (MAP-02, T-125).",
+        "properties": {
+          "approximate": {
+            "title": "Approximate",
+            "type": "boolean"
+          },
+          "coordinates": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "minItems": 2,
+            "title": "Coordinates",
+            "type": "array"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          }
+        },
+        "required": [
+          "coordinates",
+          "approximate",
+          "source"
+        ],
+        "title": "DayRoute",
         "type": "object"
       },
       "DestinationInput": {
@@ -322,6 +524,271 @@
         "title": "ErrorEnvelope",
         "type": "object"
       },
+      "Fact_Money_": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "value",
+          "source"
+        ],
+        "title": "Fact[Money]",
+        "type": "object"
+      },
+      "Fact_Weather_": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Weather"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "value",
+          "source"
+        ],
+        "title": "Fact[Weather]",
+        "type": "object"
+      },
+      "Fact_float_": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "source"
+        ],
+        "title": "Fact[float]",
+        "type": "object"
+      },
+      "Fact_int_": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "source"
+        ],
+        "title": "Fact[int]",
+        "type": "object"
+      },
+      "Fact_str_": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "source"
+        ],
+        "title": "Fact[str]",
+        "type": "object"
+      },
+      "Fx": {
+        "additionalProperties": false,
+        "description": "The rate used to convert local prices to the trip currency, with its date (DATA-06).",
+        "properties": {
+          "from": {
+            "enum": [
+              "AUD",
+              "BRL",
+              "CAD",
+              "CHF",
+              "CNY",
+              "CZK",
+              "DKK",
+              "EUR",
+              "GBP",
+              "HKD",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "ISK",
+              "JPY",
+              "KRW",
+              "MXN",
+              "MYR",
+              "NOK",
+              "NZD",
+              "PHP",
+              "PLN",
+              "RON",
+              "SEK",
+              "SGD",
+              "THB",
+              "TRY",
+              "USD",
+              "ZAR"
+            ],
+            "title": "From",
+            "type": "string"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          },
+          "rate_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Date"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          },
+          "to": {
+            "enum": [
+              "AUD",
+              "BRL",
+              "CAD",
+              "CHF",
+              "CNY",
+              "CZK",
+              "DKK",
+              "EUR",
+              "GBP",
+              "HKD",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "ISK",
+              "JPY",
+              "KRW",
+              "MXN",
+              "MYR",
+              "NOK",
+              "NZD",
+              "PHP",
+              "PLN",
+              "RON",
+              "SEK",
+              "SGD",
+              "THB",
+              "TRY",
+              "USD",
+              "ZAR"
+            ],
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "source"
+        ],
+        "title": "Fx",
+        "type": "object"
+      },
+      "Generation": {
+        "additionalProperties": false,
+        "properties": {
+          "attempts": {
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "provider",
+          "model",
+          "attempts"
+        ],
+        "title": "Generation",
+        "type": "object"
+      },
       "HealthResponse": {
         "properties": {
           "database": {
@@ -338,6 +805,205 @@
           "database"
         ],
         "title": "HealthResponse",
+        "type": "object"
+      },
+      "Issue": {
+        "additionalProperties": false,
+        "description": "A finding from the deterministic critic (§10.4), shown on the review screen.",
+        "properties": {
+          "check": {
+            "enum": [
+              "invalid_place_id",
+              "schema",
+              "consistency",
+              "duplicate_attraction",
+              "budget",
+              "schedule_feasibility",
+              "excessive_travel",
+              "opening_hours",
+              "meal_period",
+              "why_line"
+            ],
+            "title": "Check",
+            "type": "string"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "maximum": 7.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
+          },
+          "message": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "info",
+              "warning",
+              "critical"
+            ],
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "check",
+          "severity",
+          "message"
+        ],
+        "title": "Issue",
+        "type": "object"
+      },
+      "IssueCounts": {
+        "properties": {
+          "critical": {
+            "title": "Critical",
+            "type": "integer"
+          },
+          "info": {
+            "title": "Info",
+            "type": "integer"
+          },
+          "warning": {
+            "title": "Warning",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "critical",
+          "warning",
+          "info"
+        ],
+        "title": "IssueCounts",
+        "type": "object"
+      },
+      "ItineraryBudget": {
+        "additionalProperties": false,
+        "description": "Totals, all `derived` in Python. Unknown lines are counted, never guessed (§8.5).\n\nIn the trip's currency; in the destination's when there is no rate (§17 \"FX\nunavailable\"), and then `remaining_minor` and `utilisation` are None: the trip's\nbudget can't be compared with it.",
+        "properties": {
+          "currency": {
+            "enum": [
+              "AUD",
+              "BRL",
+              "CAD",
+              "CHF",
+              "CNY",
+              "CZK",
+              "DKK",
+              "EUR",
+              "GBP",
+              "HKD",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "ISK",
+              "JPY",
+              "KRW",
+              "MXN",
+              "MYR",
+              "NOK",
+              "NZD",
+              "PHP",
+              "PLN",
+              "RON",
+              "SEK",
+              "SGD",
+              "THB",
+              "TRY",
+              "USD",
+              "ZAR"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "high_minor": {
+            "minimum": 0.0,
+            "title": "High Minor",
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/BudgetLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "low_minor": {
+            "minimum": 0.0,
+            "title": "Low Minor",
+            "type": "integer"
+          },
+          "per_person_minor": {
+            "minimum": 0.0,
+            "title": "Per Person Minor",
+            "type": "integer"
+          },
+          "remaining_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Minor"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "typical_minor": {
+            "minimum": 0.0,
+            "title": "Typical Minor",
+            "type": "integer"
+          },
+          "unknown_items": {
+            "minimum": 0.0,
+            "title": "Unknown Items",
+            "type": "integer"
+          },
+          "utilisation": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utilisation"
+          }
+        },
+        "required": [
+          "typical_minor",
+          "low_minor",
+          "high_minor",
+          "currency",
+          "per_person_minor",
+          "remaining_minor",
+          "utilisation",
+          "unknown_items"
+        ],
+        "title": "ItineraryBudget",
         "type": "object"
       },
       "Job": {
@@ -552,6 +1218,21 @@
       },
       "JobResult": {
         "properties": {
+          "decision": {
+            "anyOf": [
+              {
+                "enum": [
+                  "approve",
+                  "reject"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
           "version_id": {
             "anyOf": [
               {
@@ -568,6 +1249,58 @@
           "version_id"
         ],
         "title": "JobResult",
+        "type": "object"
+      },
+      "Leg": {
+        "additionalProperties": false,
+        "description": "The hop from the previous stop (§8.5, MAP-06).",
+        "properties": {
+          "km": {
+            "$ref": "#/components/schemas/Fact_float_"
+          },
+          "min": {
+            "$ref": "#/components/schemas/Fact_int_"
+          },
+          "mode": {
+            "enum": [
+              "walk",
+              "drive",
+              "transit",
+              "taxi"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "km",
+          "min"
+        ],
+        "title": "Leg",
+        "type": "object"
+      },
+      "Link": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 500,
+            "pattern": "^https?://",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "url"
+        ],
+        "title": "Link",
         "type": "object"
       },
       "LoginRequest": {
@@ -591,6 +1324,104 @@
           "password"
         ],
         "title": "LoginRequest",
+        "type": "object"
+      },
+      "Money": {
+        "additionalProperties": false,
+        "description": "A price as a range, in minor units. `low <= typical <= high` (§8.5).",
+        "properties": {
+          "currency": {
+            "enum": [
+              "AUD",
+              "BRL",
+              "CAD",
+              "CHF",
+              "CNY",
+              "CZK",
+              "DKK",
+              "EUR",
+              "GBP",
+              "HKD",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "ISK",
+              "JPY",
+              "KRW",
+              "MXN",
+              "MYR",
+              "NOK",
+              "NZD",
+              "PHP",
+              "PLN",
+              "RON",
+              "SEK",
+              "SGD",
+              "THB",
+              "TRY",
+              "USD",
+              "ZAR"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "high_minor": {
+            "minimum": 0.0,
+            "title": "High Minor",
+            "type": "integer"
+          },
+          "low_minor": {
+            "minimum": 0.0,
+            "title": "Low Minor",
+            "type": "integer"
+          },
+          "typical_minor": {
+            "minimum": 0.0,
+            "title": "Typical Minor",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "low_minor",
+          "typical_minor",
+          "high_minor",
+          "currency"
+        ],
+        "title": "Money",
+        "type": "object"
+      },
+      "Place": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "pattern": "^[a-z_]+:[A-Za-z0-9/_.\\-]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "lat": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lon",
+            "type": "number"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Fact_str_"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "lat",
+          "lon"
+        ],
+        "title": "Place",
         "type": "object"
       },
       "PlaceCounts": {
@@ -628,6 +1459,32 @@
         "title": "PlaceCounts",
         "type": "object"
       },
+      "Prose": {
+        "additionalProperties": false,
+        "description": "Words written for the user: a day title or a \"why\" line.\n\nWritten by the model (`llm_generated`) or, when the critic replaces a line that\nbroke the rules, by a template (`derived` or `curated`). Never unavailable.",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "source"
+        ],
+        "title": "Prose",
+        "type": "object"
+      },
       "RegisterRequest": {
         "additionalProperties": false,
         "properties": {
@@ -658,6 +1515,95 @@
           "password"
         ],
         "title": "RegisterRequest",
+        "type": "object"
+      },
+      "Review": {
+        "additionalProperties": false,
+        "description": "The user's decision on a version (§10.6, ITIN-02, ITIN-03, T-130).",
+        "properties": {
+          "acknowledged_issues": {
+            "default": false,
+            "title": "Acknowledged Issues",
+            "type": "boolean"
+          },
+          "decided_at": {
+            "format": "date-time",
+            "title": "Decided At",
+            "type": "string"
+          },
+          "decision": {
+            "enum": [
+              "approve",
+              "reject"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "thread_expired": {
+            "default": false,
+            "title": "Thread Expired",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "decision",
+          "decided_at",
+          "job_id"
+        ],
+        "title": "Review",
+        "type": "object"
+      },
+      "ReviewRequest": {
+        "additionalProperties": false,
+        "description": "`POST /versions/{vid}/review` (§12.2). `request_changes` is P1.",
+        "properties": {
+          "acknowledge_issues": {
+            "default": false,
+            "title": "Acknowledge Issues",
+            "type": "boolean"
+          },
+          "decision": {
+            "enum": [
+              "approve",
+              "reject",
+              "request_changes"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "ReviewRequest",
         "type": "object"
       },
       "SessionResponse": {
@@ -1311,6 +2257,300 @@
           "created_at"
         ],
         "title": "UserPublic",
+        "type": "object"
+      },
+      "VersionList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VersionSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "VersionList",
+        "type": "object"
+      },
+      "VersionRead": {
+        "additionalProperties": false,
+        "description": "`GET /versions/{vid}`: the whole version.",
+        "properties": {
+          "budget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItineraryBudget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "created_from": {
+            "default": "generation",
+            "enum": [
+              "generation",
+              "edit",
+              "assistant",
+              "restore"
+            ],
+            "title": "Created From",
+            "type": "string"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/Day"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "title": "Days",
+            "type": "array"
+          },
+          "fx": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Fx"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Generation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Review"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "proposed",
+              "needs_review",
+              "approved",
+              "rejected",
+              "superseded"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "trip_id": {
+            "title": "Trip Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "trip_id",
+          "user_id",
+          "version",
+          "status",
+          "days",
+          "budget",
+          "id"
+        ],
+        "title": "VersionRead",
+        "type": "object"
+      },
+      "VersionSummary": {
+        "description": "One row of `GET /trips/{id}/versions`, newest first.",
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "created_from": {
+            "enum": [
+              "generation",
+              "edit",
+              "assistant",
+              "restore"
+            ],
+            "title": "Created From",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "issues": {
+            "$ref": "#/components/schemas/IssueCounts"
+          },
+          "status": {
+            "enum": [
+              "proposed",
+              "needs_review",
+              "approved",
+              "rejected",
+              "superseded"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "status",
+          "created_from",
+          "created_at",
+          "issues"
+        ],
+        "title": "VersionSummary",
+        "type": "object"
+      },
+      "Weather": {
+        "additionalProperties": false,
+        "properties": {
+          "rain_prob": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rain Prob"
+          },
+          "t_max_c": {
+            "maximum": 60.0,
+            "minimum": -90.0,
+            "title": "T Max C",
+            "type": "number"
+          },
+          "t_min_c": {
+            "anyOf": [
+              {
+                "maximum": 60.0,
+                "minimum": -90.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T Min C"
+          }
+        },
+        "required": [
+          "t_max_c"
+        ],
+        "title": "Weather",
+        "type": "object"
+      },
+      "Why": {
+        "additionalProperties": false,
+        "description": "The one-line reason a place is here. `tag` must be one of the trip's interests.",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          },
+          "tag": {
+            "enum": [
+              "history",
+              "culture",
+              "art",
+              "food",
+              "nature",
+              "shopping",
+              "photography",
+              "nightlife"
+            ],
+            "title": "Tag",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "source",
+          "tag"
+        ],
+        "title": "Why",
         "type": "object"
       }
     },
@@ -2092,6 +3332,160 @@
         "summary": "Generate",
         "tags": [
           "jobs"
+        ]
+      }
+    },
+    "/api/v1/trips/{trip_id}/versions": {
+      "get": {
+        "description": "The trip's itinerary versions, newest first. 404 `trip_not_found`.",
+        "operationId": "list_versions_api_v1_trips__trip_id__versions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Versions",
+        "tags": [
+          "versions"
+        ]
+      }
+    },
+    "/api/v1/versions/{version_id}": {
+      "get": {
+        "description": "One itinerary version: days, budget, issues, review (§11.4). 404 `version_not_found`.",
+        "operationId": "get_version_api_v1_versions__version_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "title": "Version Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Version",
+        "tags": [
+          "versions"
+        ]
+      }
+    },
+    "/api/v1/versions/{version_id}/review": {
+      "post": {
+        "description": "Approve or reject the plan (PLAN-13, ITIN-03). Returns at once with a\n`resume_review` job: follow it on `GET /jobs/{job_id}/events` for the outcome.\n\n404 `version_not_found`; 409 `version_not_reviewable`, `version_not_current`,\n`job_active` (details.job_id); 422 `acknowledgement_required` (approving a\n`needs_review` plan without `acknowledge_issues`), `decision_not_available`\n(`request_changes`, P1); 503 `service_unavailable` if the job queue is down.",
+        "operationId": "review_version_api_v1_versions__version_id__review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "title": "Version Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Review Version",
+        "tags": [
+          "versions"
         ]
       }
     }

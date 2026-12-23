@@ -21,13 +21,13 @@ from app.planning.workflow import (
 )
 from app.workers.generation import GenerationDeps, generate_trip, run_generation
 from app.workers.settings import WorkerSettings
-from tests.unit.job_fakes import FakeEvents, FakeJobs, FakeTrips
+from tests.unit.job_fakes import FakeEvents, FakeJobs, FakeTrips, GenerationOnly
 
 ALICE = str(ObjectId())
 NOW = datetime(2027, 1, 3, 10, 0, tzinfo=UTC)
 
 
-class Succeeds:
+class Succeeds(GenerationOnly):
     def __init__(self) -> None:
         self.seen: list[JobContext] = []
 
@@ -36,7 +36,7 @@ class Succeeds:
         return WorkflowResult(version_id="v_1")
 
 
-class Raises:
+class Raises(GenerationOnly):
     def __init__(self, error: Exception) -> None:
         self.error = error
 
@@ -44,7 +44,7 @@ class Raises:
         raise self.error
 
 
-class Slow:
+class Slow(GenerationOnly):
     async def run(self, job: JobContext) -> WorkflowResult:
         await asyncio.sleep(5)
         return WorkflowResult(version_id="never")
@@ -178,7 +178,7 @@ def test_after_a_worker_crash_the_rerun_counts_a_second_attempt() -> None:
 
 
 def test_a_job_settled_as_lost_meanwhile_does_not_move_the_trip() -> None:
-    class SettledMeanwhile:
+    class SettledMeanwhile(GenerationOnly):
         async def run(self, job: JobContext) -> WorkflowResult:
             jobs.docs[job.job_id]["status"] = "failed"  # the API marked it job_lost
             trips.docs[job.trip_id]["status"] = "draft"
@@ -205,7 +205,7 @@ def test_worker_registration_and_limits() -> None:
 # --- T-120: the events a run writes (§13.1, §13.2) ----------------------------------------
 
 
-class Reports:
+class Reports(GenerationOnly):
     """A workflow whose nodes report, as T-121's graph will."""
 
     async def run(self, job: JobContext) -> WorkflowResult:
@@ -288,7 +288,7 @@ def test_a_skipped_job_writes_nothing() -> None:
 
 
 def test_a_job_settled_meanwhile_gets_no_second_terminal_event() -> None:
-    class SettledMeanwhile:
+    class SettledMeanwhile(GenerationOnly):
         async def run(self, job: JobContext) -> WorkflowResult:
             jobs.docs[job.job_id]["status"] = "failed"  # the API marked it job_lost
             return WorkflowResult(version_id="late")

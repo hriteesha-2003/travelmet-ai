@@ -54,6 +54,7 @@ class JobError(BaseModel):
 
 class JobResult(BaseModel):
     version_id: str | None
+    decision: Literal["approve", "reject"] | None = None  # resume_review jobs (T-130)
 
 
 class Job(BaseModel):

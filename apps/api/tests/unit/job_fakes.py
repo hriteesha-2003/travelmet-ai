@@ -17,6 +17,8 @@ from app.core.errors import DependencyDown
 from app.modules.jobs.events import Listener, LocalDoorbell
 from app.modules.jobs.repository import ActiveJobExists
 from app.modules.jobs.schemas import ACTIVE_STATES, EventType, JobEvent
+from app.planning.state import ReviewDecision
+from app.planning.workflow import JobContext, WorkflowResult
 
 
 class FakeJobs:
@@ -113,7 +115,8 @@ class FakeQueue:
     """Records queued jobs. `alive` lists jobs a worker would still run."""
 
     def __init__(self) -> None:
-        self.enqueued: list[tuple[str, str]] = []
+        self.enqueued: list[tuple[str, str]] = []  # generation jobs
+        self.reviews: list[tuple[str, str]] = []  # resume_review jobs
         self.alive: set[str] = set()
         self.down = False  # enqueue and is_alive raise DependencyDown
 
@@ -121,6 +124,12 @@ class FakeQueue:
         if self.down:
             raise DependencyDown("queue down")
         self.enqueued.append((job_id, user_id))
+        self.alive.add(job_id)
+
+    async def enqueue_review(self, *, job_id: str, user_id: str) -> None:
+        if self.down:
+            raise DependencyDown("queue down")
+        self.reviews.append((job_id, user_id))
         self.alive.add(job_id)
 
     async def is_alive(self, job_id: str) -> bool:
@@ -174,3 +183,10 @@ class FakeEvents:
 
     def types(self, job_id: str) -> list[str]:
         return [e.type for e in self.of(job_id)]
+
+
+class GenerationOnly:
+    """Base for fake workflows in generation tests: a review never reaches them."""
+
+    async def resume(self, job: JobContext, review: ReviewDecision) -> WorkflowResult:
+        raise AssertionError("a generation test ran a review")

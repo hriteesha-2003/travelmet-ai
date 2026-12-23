@@ -1,8 +1,12 @@
-"""Itinerary versions against a real MongoDB (T-125, §11.1, §17).
+"""Itinerary versions against a real MongoDB (T-125, T-130, §11.1, §11.2, §17).
 
 The T-125 check at the storage level: saving a job's version again, even from two
 writers at once, never adds a second version. A whole graph run that repeats the save
 step after a crash is in tests/unit/test_planning_save.py.
+
+T-130: a review decides a version once, atomically, and approving a `needs_review`
+version needs the acknowledgement here too (ITIN-03). The graph's resume is in
+tests/unit/test_planning_review.py.
 """
 
 import asyncio
@@ -49,13 +53,15 @@ async def with_db(check: Any) -> None:
         await client.close()
 
 
-def version_of(job_id: str, trip_id: str = "trip_a", user_id: str = USER) -> Any:
+def version_of(
+    job_id: str, trip_id: str = "trip_a", user_id: str = USER, status: str = "proposed"
+) -> Any:
     def build(number: int) -> Document:
         return {
             "trip_id": trip_id,
             "user_id": user_id,
             "version": number,
-            "status": "proposed",
+            "status": status,
             "generation": {"job_id": job_id, "provider": "fake", "model": "m", "attempts": 1},
             "created_at": NOW,
         }
@@ -158,3 +164,107 @@ async def trip_points_at_its_version(db: Database) -> None:
 
 def test_the_trip_points_at_its_newest_version() -> None:
     asyncio.run(with_db(trip_points_at_its_version))
+
+
+def review_by(job_id: str, decision: str = "approve", *, ack: bool = False) -> Document:
+    return {
+        "decision": decision,
+        "note": None,
+        "acknowledged_issues": ack,
+        "decided_at": NOW,
+        "job_id": job_id,
+        "thread_expired": False,
+    }
+
+
+async def decided_once(db: Database) -> None:
+    versions = VersionRepository(db)
+    saved = await versions.save_generated(
+        user_id=USER, trip_id="trip_a", job_id="j1", build=version_of("j1")
+    )
+    vid = saved.version_id
+
+    assert (
+        await versions.decide(user_id=OTHER, version_id=vid, review=review_by("r1"), now=NOW)
+        is None
+    )
+    approved = await versions.decide(user_id=USER, version_id=vid, review=review_by("r1"), now=NOW)
+    assert approved is not None and approved["status"] == "approved"
+    assert approved["review"]["job_id"] == "r1" and approved["updated_at"] == NOW
+    # The same job again (a retry) gets the same answer; another job can't change it.
+    again = await versions.decide(user_id=USER, version_id=vid, review=review_by("r1"), now=NOW)
+    assert again is not None and again["status"] == "approved"
+    late = review_by("r2", "reject")
+    assert await versions.decide(user_id=USER, version_id=vid, review=late, now=NOW) is None
+    doc = await versions.get(user_id=USER, version_id=vid)
+    assert doc is not None and doc["status"] == "approved"
+
+
+def test_a_version_is_decided_once() -> None:
+    asyncio.run(with_db(decided_once))
+
+
+async def acknowledged(db: Database) -> None:
+    versions = VersionRepository(db)
+    saved = await versions.save_generated(
+        user_id=USER, trip_id="trip_a", job_id="j1", build=version_of("j1", status="needs_review")
+    )
+    vid = saved.version_id
+
+    assert (
+        await versions.decide(user_id=USER, version_id=vid, review=review_by("r1"), now=NOW) is None
+    )
+    ack = review_by("r2", ack=True)
+    approved = await versions.decide(user_id=USER, version_id=vid, review=ack, now=NOW)
+    assert approved is not None and approved["status"] == "approved"
+
+
+def test_approving_needs_review_needs_the_acknowledgement() -> None:
+    asyncio.run(with_db(acknowledged))
+
+
+async def superseded_and_listed(db: Database) -> None:
+    versions = VersionRepository(db)
+    ids = []
+    for job in ("j1", "j2"):
+        saved = await versions.save_generated(
+            user_id=USER, trip_id="trip_a", job_id=job, build=version_of(job)
+        )
+        ids.append(saved.version_id)
+        await versions.decide(
+            user_id=USER, version_id=saved.version_id, review=review_by(f"r-{job}"), now=NOW
+        )
+
+    assert (
+        await versions.supersede_approved(user_id=USER, trip_id="trip_a", keep=ids[1], now=NOW) == 1
+    )
+    listed = await versions.list_for_trip(user_id=USER, trip_id="trip_a")
+    assert [(str(d["_id"]), d["status"]) for d in listed] == [
+        (ids[1], "approved"),
+        (ids[0], "superseded"),
+    ]
+    assert all("days" not in d for d in listed)
+    assert await versions.list_for_trip(user_id=OTHER, trip_id="trip_a") == []
+
+
+def test_a_newer_approval_supersedes_and_the_list_is_newest_first() -> None:
+    asyncio.run(with_db(superseded_and_listed))
+
+
+async def review_outcome(db: Database) -> None:
+    trips = TripRepository(db)
+    trip_id = await trips.insert(trip(USER, NOW.date()))
+
+    assert not await trips.set_review_outcome(
+        user_id=OTHER, trip_id=trip_id, status="approved", approved_version_id="v1", now=NOW
+    )
+    assert await trips.set_review_outcome(
+        user_id=USER, trip_id=trip_id, status="approved", approved_version_id="v1", now=NOW
+    )
+    doc = await trips.get(user_id=USER, trip_id=trip_id)
+    assert doc is not None
+    assert (doc["status"], doc["approved_version_id"]) == ("approved", "v1")
+
+
+def test_a_review_sets_the_trips_outcome() -> None:
+    asyncio.run(with_db(review_outcome))

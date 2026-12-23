@@ -89,6 +89,31 @@ class TripRepository:
         )
         return result.matched_count == 1
 
+    async def set_review_outcome(
+        self,
+        *,
+        user_id: str,
+        trip_id: str,
+        status: str,
+        approved_version_id: str | None,
+        now: datetime,
+    ) -> bool:
+        """After a review (§11.2): the trip's status and its approved version."""
+        query = owned_filter(user_id=user_id, resource_id=trip_id)
+        if query is None:
+            return False
+        result = await self._trips.update_one(
+            query,
+            {
+                "$set": {
+                    "status": status,
+                    "approved_version_id": approved_version_id,
+                    "updated_at": now,
+                }
+            },
+        )
+        return result.matched_count == 1
+
     async def list(
         self, *, user_id: str, group: Group, today: date, after: PageKey | None, limit: int
     ) -> list[Document]:

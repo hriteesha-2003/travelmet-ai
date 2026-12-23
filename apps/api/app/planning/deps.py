@@ -31,12 +31,27 @@ class Trips(Protocol):
     async def set_current_version(
         self, *, user_id: str, trip_id: str, version_id: str, now: datetime
     ) -> bool: ...
+    async def set_review_outcome(
+        self,
+        *,
+        user_id: str,
+        trip_id: str,
+        status: str,
+        approved_version_id: str | None,
+        now: datetime,
+    ) -> bool: ...
 
 
 class Versions(Protocol):
     async def save_generated(
         self, *, user_id: str, trip_id: str, job_id: str, build: Callable[[int], Document]
     ) -> SavedVersion: ...
+    async def decide(
+        self, *, user_id: str, version_id: str, review: Document, now: datetime
+    ) -> Document | None: ...
+    async def supersede_approved(
+        self, *, user_id: str, trip_id: str, keep: str, now: datetime
+    ) -> int: ...
 
 
 class Datasets(Protocol):

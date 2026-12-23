@@ -76,8 +76,8 @@ user data into the trace service LangGraph can report to.
   finished keeps its result when its sibling's worker dies.
 - On a job's second attempt: a thread with steps left resumes (`ainvoke(None)`). A
   finished thread is read, not re-run. A thread that never started starts.
-  Human-review resume (T-130) will pass the decision with `Command(resume=…)`
-  instead.
+  A run waiting at human review is read too, not re-run. The review job (T-130,
+  ADR 0017) resumes it with `Command(resume=…)` on the same thread.
 - **Tracing is off whatever the environment says**: each run is wrapped in
   `langsmith.tracing_context(enabled=False)`. We checked that with
   `LANGSMITH_TRACING=true`, LangGraph creates a LangSmith tracer and posts the run,

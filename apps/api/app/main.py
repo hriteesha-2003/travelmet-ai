@@ -26,6 +26,7 @@ from app.modules.auth import sessions_repository
 from app.modules.destinations import repository as destinations_repository
 from app.modules.destinations import router as destinations
 from app.modules.itinerary import repository as versions_repository
+from app.modules.itinerary import router as versions
 from app.modules.jobs import events as job_events
 from app.modules.jobs import repository as jobs_repository
 from app.modules.jobs import router as jobs
@@ -103,6 +104,7 @@ def create_app(
     api.include_router(destinations.router)
     api.include_router(trips.router)
     api.include_router(jobs.router)
+    api.include_router(versions.router)
     app.include_router(api)
     # Plain /health as well, for container health checks and quick curl checks.
     app.include_router(health.router, include_in_schema=False)

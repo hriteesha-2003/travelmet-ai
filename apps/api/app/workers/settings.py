@@ -3,8 +3,9 @@
 Start a worker:   arq app.workers.settings.WorkerSettings
 Health check:     arq --check app.workers.settings.WorkerSettings
 
-Jobs: `ping` (queue check, T-002) and `generate_trip` (one planning run, T-119),
-which runs the planning graph (T-121) with its checkpoints in MongoDB.
+Jobs: `ping` (queue check, T-002), `generate_trip` (one planning run, T-119), which
+runs the planning graph (T-121) with its checkpoints in MongoDB, and `resume_review`
+(the user's decision, T-130), which resumes that graph.
 """
 
 from typing import Any, ClassVar
@@ -31,7 +32,7 @@ from app.modules.trips.repository import TripRepository
 from app.planning.checkpointer import MongoCheckpointer
 from app.planning.deps import Services
 from app.planning.graph import GraphWorkflow
-from app.workers.generation import GenerationDeps, generate_trip
+from app.workers.generation import GenerationDeps, generate_trip, resume_review
 from app.workers.jobs import ping
 
 
@@ -79,7 +80,7 @@ async def shutdown(ctx: dict[str, Any]) -> None:
 
 
 class WorkerSettings:
-    functions: ClassVar[list[Any]] = [ping, generate_trip]
+    functions: ClassVar[list[Any]] = [ping, generate_trip, resume_review]
     on_startup = startup
     on_shutdown = shutdown
     redis_settings = redis_settings()

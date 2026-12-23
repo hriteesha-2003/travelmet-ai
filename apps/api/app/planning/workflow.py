@@ -9,6 +9,8 @@ runs the LangGraph one (app/planning/graph.py); tests run fakes.
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol
 
+from app.planning.state import ReviewDecision
+
 NodeEvent = Literal["started", "progress", "retrying", "completed", "failed"]
 
 
@@ -36,7 +38,8 @@ class JobContext:
 
 @dataclass(frozen=True)
 class WorkflowResult:
-    version_id: str  # the itinerary version saved for review
+    version_id: str  # the itinerary version saved for review, or the one reviewed
+    decision: Literal["approve", "reject"] | None = None  # set by a resumed review
 
 
 # §17 "User sees" when the model fails. Every transport failure (timeout, unreachable,
@@ -64,3 +67,7 @@ class PlanningFailed(Exception):
 
 class PlanningWorkflow(Protocol):
     async def run(self, job: JobContext) -> WorkflowResult: ...
+
+    async def resume(self, job: JobContext, review: ReviewDecision) -> WorkflowResult:
+        """Resume the run's thread with the user's decision (T-130)."""
+        ...
