@@ -124,9 +124,9 @@ describe("honest data on the workspace", () => {
   it("puts the trip's budget, range and completeness note in the header", () => {
     const version = proposed();
     withTooltips(<BudgetMeter budget={version.budget} trip={jaipurTrip()} />);
-    expect(screen.getByText("₹32,000")).toBeInTheDocument();
-    expect(screen.getByText("₹28,000–₹37,000")).toBeInTheDocument();
-    expect(screen.getByRole("meter", { name: "Share of your budget" })).toHaveAttribute("aria-valuenow", "64");
+    expect(screen.getByText("₹36,850")).toBeInTheDocument();
+    expect(screen.getByText("₹27,940–₹47,410")).toBeInTheDocument();
+    expect(screen.getByRole("meter", { name: "Share of your budget" })).toHaveAttribute("aria-valuenow", "74");
     expect(screen.getByText("2 items have unknown costs")).toBeInTheDocument();
   });
 

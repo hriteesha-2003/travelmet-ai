@@ -14,7 +14,16 @@ import pytest
 from app.core.provenance import Fact, SourceRef, unavailable
 from app.integrations.routing import LegMode
 from app.modules.itinerary.schemas import Money
-from app.planning.budget import Amount, Estimate, convert, entry_fee, estimate, format_money
+from app.planning.budget import (
+    Amount,
+    Estimate,
+    Line,
+    convert,
+    entry_fee,
+    estimate,
+    format_money,
+    total_in,
+)
 from app.planning.nodes.context import load_context
 from app.planning.nodes.costs import estimate_costs
 from app.planning.nodes.research import research_places
@@ -212,3 +221,19 @@ def test_convert_and_format() -> None:
     assert convert(1_500, "JPY", "USD", Decimal("0.0067")) == 1_005
     assert format_money(4_125_000, "INR") == "INR 41,250"
     assert format_money(1_500, "JPY") == "JPY 1,500"
+
+
+def test_a_converted_total_is_the_sum_of_its_converted_lines() -> None:
+    """T-129: the Budget view's lines add up to its total, in any currency."""
+    rate = Decimal("0.01198")
+    half = Amount(125, 125, 125)  # INR 1.25 → USD 0.014975: one cent each
+    found = Estimate(
+        currency="INR",
+        lines=[Line("stay", half, 0, 1), Line("food", half, 0, 1)],
+        total=half + half,
+        unknown=0,
+        minimum=Amount(),
+    )
+    assert convert(250, "INR", "USD", rate) == 3  # the total converted at once rounds up
+    assert total_in(found, "USD", rate) == Amount(2, 2, 2)
+    assert total_in(found, "INR", Decimal(1)) == found.total

@@ -30,7 +30,7 @@ from itertools import pairwise
 
 from app.modules.itinerary.schemas import CheckName, Severity, Slot
 from app.modules.trips.options import Interest
-from app.planning.budget import Estimate, convert, entry_fee, estimate, format_money
+from app.planning.budget import Estimate, convert, entry_fee, estimate, format_money, total_in
 from app.planning.hours import DAY_NAMES, parse_hours
 from app.planning.rules import (
     AFTERNOON_FROM,
@@ -231,7 +231,7 @@ def budget_status(draft: Draft, facts: Facts) -> BudgetStatus | str:
         )
     return BudgetStatus(
         estimate=found,
-        typical=convert(found.total.typical, found.currency, context.currency, rate),
+        typical=total_in(found, context.currency, rate).typical,  # as the saved budget
         minimum=convert(found.minimum.typical, found.currency, context.currency, rate),
         budget=context.budget_minor,
     )

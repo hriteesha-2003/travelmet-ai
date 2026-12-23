@@ -50,6 +50,22 @@ export function SourceBadge({ source }: { source: SourceRef }) {
   );
 }
 
+/** A badge's look without its tooltip, for legends: what each kind of label means. */
+export function SourcePill({ kind, text }: { kind: SourceKind; text: string }) {
+  const style = STYLE[kind];
+  return (
+    <span
+      className={cn(
+        "inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3",
+        style.className,
+      )}
+    >
+      <span aria-hidden="true">{style.icon}</span>
+      {text}
+    </span>
+  );
+}
+
 /** A missing value: a dash and "Unavailable", never a zero (§14). Its reason is in
  * the source badge beside it, shown on hover, focus or tap. */
 export function Unavailable() {

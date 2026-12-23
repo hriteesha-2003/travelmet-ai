@@ -144,6 +144,21 @@ def convert(minor: int, base: Currency, quote: Currency, rate: Decimal) -> int:
     return _round(major * rate * _scale(quote))
 
 
+def converted(amount: Amount, base: Currency, quote: Currency, rate: Decimal) -> Amount:
+    return Amount(*(convert(v, base, quote, rate) for v in amount.parts()))
+
+
+def total_in(found: Estimate, quote: Currency, rate: Decimal) -> Amount:
+    """The total in `quote`: each line converted, then added. Converting the total
+    instead can round a unit away from its lines; the saved budget, the Budget view
+    and the critic all use this sum, so they agree to the minor unit (T-129)."""
+    if found.currency == quote:
+        return found.total
+    return sum(
+        (converted(line.amount, found.currency, quote, rate) for line in found.lines), Amount()
+    )
+
+
 def format_money(minor: int, currency: Currency) -> str:
     """'INR 41,250': whole units, for messages."""
     return f"{currency} {round(Decimal(minor) / _scale(currency)):,}"

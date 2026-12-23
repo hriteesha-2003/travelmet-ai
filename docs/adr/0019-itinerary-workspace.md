@@ -85,7 +85,8 @@ opens in a new tab)".
 - With no FX rate, the budget can't be compared (ADR 0016), and the meter says so
   instead of guessing.
 - A Map-only plan (budget `null`) shows the cost as unavailable.
-- The breakdown is the Budget view (T-129).
+- The breakdown is the Budget view (T-129, ADR 0021). Its "See the breakdown" button
+  opens it.
 
 ### Formatting and snapshots
 
@@ -114,7 +115,7 @@ for web tests.
 - The flow works in the browser: plan, then follow, then review on the full
   itinerary, then open the approved itinerary.
 - The workspace is the base for T-128 (the map beside the days, ADR 0020), T-129
-  (Budget) and T-133 (callouts, full honest-data states).
+  (Budget, ADR 0021) and T-133 (callouts, full honest-data states).
 - Every value's badge is a focusable button, about six per stop. That is many tab
   stops. T-133 can reconsider, for example with one source panel per card.
 - One slow Create Trip test (T-110) runs close to the 5 s default when the bigger

@@ -112,6 +112,12 @@ numbered pin in its day's colour, and clicking one scrolls to its card. Without 
 geometry, a day's line is a dashed straight line labelled "approximate". Tiles come
 from `tile.openstreetmap.org`; see ADR 0020 before pointing real traffic at it.
 
+Budget (T-129): the Budget view shows the version's typical total with its range,
+per person, what's left, a utilisation ring and one bar per cost line, each with its
+status, formula and sources. It also shows the conversion rate and date. Every number
+comes from the API; the browser adds nothing up. The golden fixtures' budgets follow
+the backend's own rules, and a contract test keeps them that way (ADR 0021).
+
 Design system: tokens live in `src/index.css`; primitives in `src/design-system/primitives/`
 (shadcn/ui components restyled with the tokens). Add more with
 `npx shadcn@4 add <name>`, then check `package.json` for any package it added.

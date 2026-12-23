@@ -551,13 +551,13 @@
     }
   ],
   "budget": {
-    "typical_minor": 3200000,
-    "low_minor": 2800000,
-    "high_minor": 3700000,
+    "typical_minor": 3685000,
+    "low_minor": 2794000,
+    "high_minor": 4741000,
     "currency": "INR",
-    "per_person_minor": 1600000,
-    "remaining_minor": 1800000,
-    "utilisation": 0.64,
+    "per_person_minor": 1842500,
+    "remaining_minor": 1315000,
+    "utilisation": 0.737,
     "unknown_items": 2,
     "source": {
       "type": "derived",
@@ -569,15 +569,24 @@
         "category": "stay",
         "amount": {
           "value": {
-            "low_minor": 1800000,
+            "low_minor": 1200000,
             "typical_minor": 1800000,
-            "high_minor": 1800000,
+            "high_minor": 2400000,
             "currency": "INR"
           },
           "source": {
             "type": "derived",
-            "name": "Calculated by Travelmet",
-            "status": "estimated"
+            "name": "Calculated: nights × rooms × the stay tier's nightly rate",
+            "status": "estimated",
+            "inputs": [
+              {
+                "type": "cost_index",
+                "name": "Travelmet cost index — Jaipur",
+                "status": "estimated",
+                "reviewed_at": "2026-12-20",
+                "confidence": "medium"
+              }
+            ]
           }
         },
         "unknown_items": 0
@@ -586,15 +595,24 @@
         "category": "food",
         "amount": {
           "value": {
-            "low_minor": 900000,
+            "low_minor": 750000,
             "typical_minor": 900000,
-            "high_minor": 900000,
+            "high_minor": 1200000,
             "currency": "INR"
           },
           "source": {
             "type": "derived",
-            "name": "Calculated by Travelmet",
-            "status": "estimated"
+            "name": "Calculated: travellers × days × each meal",
+            "status": "estimated",
+            "inputs": [
+              {
+                "type": "cost_index",
+                "name": "Travelmet cost index — Jaipur",
+                "status": "estimated",
+                "reviewed_at": "2026-12-20",
+                "confidence": "medium"
+              }
+            ]
           }
         },
         "unknown_items": 0
@@ -603,15 +621,31 @@
         "category": "transport",
         "amount": {
           "value": {
-            "low_minor": 355000,
-            "typical_minor": 355000,
-            "high_minor": 355000,
+            "low_minor": 300000,
+            "typical_minor": 360000,
+            "high_minor": 420000,
             "currency": "INR"
           },
           "source": {
             "type": "derived",
-            "name": "Calculated by Travelmet",
-            "status": "estimated"
+            "name": "Calculated: each leg's fare by road distance; walking is free",
+            "status": "estimated",
+            "inputs": [
+              {
+                "type": "api_live",
+                "name": "OSRM",
+                "status": "verified",
+                "retrieved_at": "2027-01-03T10:12:00Z",
+                "confidence": "high"
+              },
+              {
+                "type": "cost_index",
+                "name": "Travelmet cost index — Jaipur",
+                "status": "estimated",
+                "reviewed_at": "2026-12-20",
+                "confidence": "medium"
+              }
+            ]
           }
         },
         "unknown_items": 0
@@ -620,18 +654,44 @@
         "category": "activities",
         "amount": {
           "value": {
-            "low_minor": 145000,
-            "typical_minor": 145000,
-            "high_minor": 145000,
+            "low_minor": 290000,
+            "typical_minor": 290000,
+            "high_minor": 290000,
             "currency": "INR"
           },
           "source": {
             "type": "derived",
-            "name": "Calculated by Travelmet",
-            "status": "estimated"
+            "name": "Calculated: entry fee × travellers",
+            "status": "estimated",
+            "inputs": [
+              {
+                "type": "cost_index",
+                "name": "Travelmet cost index — Jaipur",
+                "status": "estimated",
+                "reviewed_at": "2026-12-20",
+                "confidence": "medium"
+              }
+            ]
           }
         },
         "unknown_items": 2
+      },
+      {
+        "category": "buffer",
+        "amount": {
+          "value": {
+            "low_minor": 254000,
+            "typical_minor": 335000,
+            "high_minor": 431000,
+            "currency": "INR"
+          },
+          "source": {
+            "type": "derived",
+            "name": "Calculated: 10% of the known subtotal",
+            "status": "estimated"
+          }
+        },
+        "unknown_items": 0
       }
     ]
   },

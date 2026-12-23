@@ -90,7 +90,9 @@ The thresholds are starting values in `app/planning/rules.py`.
 - **Currency**:
   - Same currency: no conversion, and `fx` is absent (§11.4).
   - Another currency: every amount is converted at the stored Frankfurter rate. The
-    rate's date is now stored on `fx` (§8.5).
+    rate's date is now stored on `fx` (§8.5). Since T-129 the totals are the sum of
+    the converted lines, not the converted total, so they agree to the minor unit
+    (ADR 0021).
   - No rate: the budget stays in the local currency, and remaining and utilisation
     are null, because the trip's budget can't be compared with it (§17 "FX
     unavailable"). The schema now enforces this pairing.

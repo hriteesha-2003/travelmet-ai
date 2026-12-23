@@ -45,7 +45,7 @@ from app.modules.itinerary.schemas import (
     Weather,
     Why,
 )
-from app.planning.budget import Amount, Estimate, convert, estimate, fee_fact
+from app.planning.budget import Amount, Estimate, converted, estimate, fee_fact, total_in
 from app.planning.notes import day_notes
 from app.planning.rules import MAX_LINKS
 from app.planning.state import Candidate, Meal, PlannedDay, PlannedStop, PlanState
@@ -280,11 +280,10 @@ def _budget(found: Estimate | None, state: PlanState) -> ItineraryBudget | None:
     currency = context.currency if rate is not None else found.currency
     via = [fx.rate.source] if rate is not None and fx is not None and fx.base != fx.quote else []
 
-    def money(amount: Amount) -> Money:
-        low, typical, high = (
-            convert(v, found.currency, currency, rate) if rate is not None else v
-            for v in amount.parts()
-        )
+    def money(amount: Amount, *, local: bool = True) -> Money:
+        if local and rate is not None:
+            amount = converted(amount, found.currency, currency, rate)
+        low, typical, high = amount.parts()
         return Money(low_minor=low, typical_minor=typical, high_minor=high, currency=currency)
 
     lines = []
@@ -301,7 +300,12 @@ def _budget(found: Estimate | None, state: PlanState) -> ItineraryBudget | None:
             amount = Fact[Money](value=money(line.amount), source=source)
         lines.append(BudgetLine(category=line.category, amount=amount, unknown_items=line.unknown))
 
-    total = money(found.total)
+    # The lines' sum in the trip's currency, so the breakdown adds up to it (T-129).
+    total = (
+        money(total_in(found, currency, rate), local=False)
+        if rate is not None
+        else money(found.total)
+    )
     compared = rate is not None
     return ItineraryBudget(
         typical_minor=total.typical_minor,

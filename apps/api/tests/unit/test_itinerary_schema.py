@@ -48,6 +48,27 @@ def test_fixtures_are_valid(name: str) -> None:
     assert sum(len(d.slots) for d in version.days) == 6
 
 
+@pytest.mark.parametrize("name", ["jaipur_proposed.json", "jaipur_needs_review.json"])
+def test_fixture_budgets_add_up_as_the_builder_makes_them(name: str) -> None:
+    """The web's Budget view shows these numbers as they are (T-129): they must be what
+    app/planning/version.py would save. Two travellers and INR 50,000, as the web's
+    `jaipurTrip`."""
+    budget = ItineraryVersion.model_validate(load(name)).budget
+    assert budget is not None
+    lines = {line.category: line for line in budget.lines}
+    assert list(lines) == ["stay", "food", "transport", "activities", "buffer"]
+    known = [line.amount.value for line in budget.lines if line.amount.value is not None]
+    for part in ("low_minor", "typical_minor", "high_minor"):
+        assert getattr(budget, part) == sum(getattr(m, part) for m in known), part
+        subtotal = sum(getattr(m, part) for c, m in zip(lines, known, strict=True) if c != "buffer")
+        buffer = lines["buffer"].amount.value
+        assert buffer is not None and getattr(buffer, part) == round(subtotal / 10), part
+    assert budget.per_person_minor * 2 == budget.typical_minor
+    assert budget.remaining_minor == 5_000_000 - budget.typical_minor
+    assert budget.utilisation == round(budget.typical_minor / 5_000_000, 4)
+    assert budget.unknown_items == sum(line.unknown_items for line in budget.lines)
+
+
 def test_round_trip_keeps_every_source(proposed: dict[str, Any]) -> None:
     again = ItineraryVersion.model_validate_json(
         ItineraryVersion.model_validate(proposed).model_dump_json(by_alias=True)

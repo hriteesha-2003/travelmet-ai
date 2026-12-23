@@ -90,7 +90,8 @@ the leg's distance and time, each with its own source.
   size, on both the trip page and the review page.
 - **Narrower screens:** an Itinerary / Map switch, two toggle buttons with
   `aria-pressed`. It isn't ARIA tabs, because on desktop both panels show at once.
-  The Budget view joins the switch in T-129.
+  The Budget view joins the switch in T-129 (ADR 0021): Itinerary · Map · Budget on
+  smaller screens, and Map · Budget beside the days on desktop.
 - **The map mounts only while it is shown.** A Leaflet map in a hidden container
   would need resizing when it appears. The days stay mounted, just hidden, so their
   scroll position survives.

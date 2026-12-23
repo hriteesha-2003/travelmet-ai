@@ -1,7 +1,8 @@
-import { CalendarDays, List, Map as MapIcon, Users } from "lucide-react";
+import { CalendarDays, List, Map as MapIcon, Users, Wallet } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { Skeleton } from "@/design-system/primitives/skeleton";
+import { BudgetView } from "@/features/budget/BudgetView";
 import { tripDates } from "@/features/trips/trip-format";
 import type { Trip, VersionRead } from "@/lib/api/generated";
 import { cn } from "@/lib/utils";
@@ -28,18 +29,22 @@ function useSplitView(): boolean {
   );
 }
 
-type View = "itinerary" | "map";
+type View = "itinerary" | "map" | "budget";
 
 const VIEWS: { view: View; label: string; icon: ReactNode }[] = [
   { view: "itinerary", label: "Itinerary", icon: <List /> },
   { view: "map", label: "Map", icon: <MapIcon /> },
+  { view: "budget", label: "Budget", icon: <Wallet /> },
 ];
 
-/** Tablet and mobile (S8): Itinerary or Map. The Budget view joins them with T-129. */
-function ViewSwitch({ view, onChange }: { view: View; onChange: (view: View) => void }) {
+/**
+ * S8's views. Tablet and mobile: Itinerary, Map or Budget, one at a time. Desktop:
+ * the days stay on the left, and this picks Map or Budget beside them.
+ */
+function ViewSwitch({ view, views, onChange }: { view: View; views: View[]; onChange: (view: View) => void }) {
   return (
     <div role="group" aria-label="View" className="inline-flex w-fit rounded-full border border-line bg-surface p-1">
-      {VIEWS.map((option) => (
+      {VIEWS.filter((option) => views.includes(option.view)).map((option) => (
         <button
           key={option.view}
           type="button"
@@ -101,10 +106,10 @@ function DayChips({ days }: { days: number[] }) {
 
 /**
  * S8 Itinerary workspace (T-127): the header with destination, dates, travellers
- * and budget meter, the day chips, and each day, with the map (T-128) beside them
- * on desktop and a switch between them on smaller screens. Clicking a marker
- * scrolls to its card. `status` is a slot for the version's pill; S7 adds its
- * review bar below (T-130). The Budget view (T-129) joins it later.
+ * and budget meter, the day chips, and each day, with the map (T-128) or the
+ * Budget view (T-129) beside them on desktop, and a switch between all three on
+ * smaller screens. Clicking a marker scrolls to its card. `status` is a slot for
+ * the version's pill; S7 adds its review bar below (T-130).
  */
 export function ItineraryWorkspace({
   trip,
@@ -131,8 +136,11 @@ export function ItineraryWorkspace({
     setView("itinerary");
     setSelected({ id }); // a new object each time: clicking the same marker again scrolls again
   };
-  const showMap = split || view === "map";
+  // On desktop the days are always shown, so "Itinerary" means the map beside them.
+  const shown: View = split && view === "itinerary" ? "map" : view;
   const showDays = split || view === "itinerary";
+  const views: View[] = split ? ["map", "budget"] : ["itinerary", "map", "budget"];
+  const viewSwitch = <ViewSwitch view={shown} views={views} onChange={setView} />;
 
   return (
     <div ref={root} className="flex flex-col gap-6">
@@ -159,14 +167,14 @@ export function ItineraryWorkspace({
             </li>
           </ul>
         </div>
-        <BudgetMeter budget={version.budget} trip={trip} />
+        <BudgetMeter budget={version.budget} trip={trip} onDetails={() => setView("budget")} />
       </header>
 
-      {!split && <ViewSwitch view={view} onChange={setView} />}
+      {!split && viewSwitch}
 
       <div className="flex flex-col gap-6 xl:grid xl:grid-cols-12 xl:gap-8">
-        {/* Hidden, not unmounted, while the map is up: a marker click comes back to the same scroll. */}
-        <div className={cn("flex flex-col gap-6 xl:col-span-7", !showDays && "hidden")}>
+        {/* Hidden, not unmounted, behind another view: a marker click comes back to the same scroll. */}
+        <div hidden={!showDays} className="flex flex-col gap-6 xl:col-span-7">
           <DayChips days={version.days.map((d) => d.day)} />
           <div className="flex flex-col gap-10">
             {version.days.map((day) => (
@@ -174,12 +182,17 @@ export function ItineraryWorkspace({
             ))}
           </div>
         </div>
-        {showMap && (
+        {shown !== "itinerary" && (
           <div className="xl:col-span-5">
-            <div className="xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto">
-              <Suspense fallback={<MapSkeleton />}>
-                <MapPanel version={version} onSelectStop={selectStop} />
-              </Suspense>
+            <div className="flex flex-col gap-4 xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto">
+              {split && viewSwitch}
+              {shown === "map" ? (
+                <Suspense fallback={<MapSkeleton />}>
+                  <MapPanel version={version} onSelectStop={selectStop} />
+                </Suspense>
+              ) : (
+                <BudgetView version={version} trip={trip} />
+              )}
             </div>
           </div>
         )}

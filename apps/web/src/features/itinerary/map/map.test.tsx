@@ -22,6 +22,9 @@ const OSRM: SourceRef = {
   url: null,
 };
 
+/** The map is its own chunk: its first import in a busy test worker can pass 1 s. */
+const LAZY = { timeout: 5_000 };
+
 /** The golden version, with day 1 given OSRM's road geometry. */
 function withRoad() {
   const version = goldenVersion("jaipur_proposed");
@@ -203,7 +206,7 @@ describe("the map in the workspace", () => {
     // Narrower than desktop (jsdom matches no media query): the map is a view of its own.
     expect(screen.queryByRole("region", { name: "Map" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Map" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Day 3, stop 1: Jantar Mantar" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Day 3, stop 1: Jantar Mantar" }, LAZY));
 
     // Back on the itinerary, at the card, with focus on it.
     expect(screen.getByRole("button", { name: "Itinerary" })).toHaveAttribute("aria-pressed", "true");
@@ -228,8 +231,9 @@ describe("the map in the workspace", () => {
         <ItineraryWorkspace trip={jaipurTrip()} version={goldenVersion("jaipur_proposed")} />
       </TooltipProvider>,
     );
-    expect(await screen.findByRole("region", { name: "Map" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Map" }, LAZY)).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Days" })).toBeVisible();
-    expect(screen.queryByRole("group", { name: "View" })).not.toBeInTheDocument();
+    // The days are always there, so the switch offers what goes beside them.
+    expect(screen.queryByRole("button", { name: "Itinerary" })).not.toBeInTheDocument();
   });
 });

@@ -246,6 +246,11 @@ def test_a_trip_in_another_currency_is_converted_at_the_stored_rate() -> None:
     stay = next(line for line in budget.lines if line.category == "stay").amount
     assert stay.value is not None and stay.value.currency == "USD"
     assert "Frankfurter" in [s.name for s in stay.source.inputs]
+    # Each line is converted on its own; the totals are their sum, so the breakdown
+    # the Budget view shows adds up to the total it shows (T-129).
+    known = [line.amount.value for line in budget.lines if line.amount.value is not None]
+    for part in ("low_minor", "typical_minor", "high_minor"):
+        assert getattr(budget, part) == sum(getattr(m, part) for m in known), part
 
 
 def test_with_no_rate_the_budget_stays_in_local_currency() -> None:

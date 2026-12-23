@@ -762,12 +762,12 @@ exports[`snapshots (T-127) > BudgetMeter 1`] = `
       <span
         class="tabular text-h3"
       >
-        ₹32,000
+        ₹36,850
       </span>
       <span
         class="tabular text-caption text-ink-600"
       >
-        ₹28,000–₹37,000
+        ₹27,940–₹47,410
       </span>
       <button
         aria-label="Source: Calculated"
@@ -842,14 +842,14 @@ exports[`snapshots (T-127) > BudgetMeter 1`] = `
       aria-label="Share of your budget"
       aria-valuemax="100"
       aria-valuemin="0"
-      aria-valuenow="64"
-      aria-valuetext="64% of ₹50,000.00"
+      aria-valuenow="74"
+      aria-valuetext="74% of ₹50,000"
       class="h-2 overflow-hidden rounded-full bg-sand-200"
       role="meter"
     >
       <div
         class="h-full bg-moss-600"
-        style="width: 64%;"
+        style="width: 73.7%;"
       />
     </div>
     <p
@@ -858,9 +858,9 @@ exports[`snapshots (T-127) > BudgetMeter 1`] = `
       <span
         class="tabular"
       >
-        64%
+        74%
       </span>
-       of your ₹50,000.00 budget · ₹18,000 left
+       of your ₹50,000 budget · ₹13,150 left
     </p>
     <p
       class="text-caption text-ink-600"
