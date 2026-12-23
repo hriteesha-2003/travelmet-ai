@@ -59,13 +59,15 @@ user data into the trace service LangGraph can report to.
 ### The graph and the runs
 
 - `load_context → research_places → fetch_weather ∥ estimate_costs → cluster_days
-  → planner → END` (T-122 added `cluster_days`, after both parallel branches; T-123
-  the Planner, ADR 0014). Node names are
+  → planner ⇄ validate → END` (T-122 added `cluster_days`, after both parallel
+  branches; T-123 the Planner, ADR 0014; T-124 `validate` and revision routing, ADR
+  0015). Node names are
   §S6's stage names, which the planning screen shows. LangGraph forbids a node and a
   state key with the same name, and §S6's `fetch_weather` writes `weather`, so they
   never clash.
 - The state is a `TypedDict` of Pydantic models (`context`, `candidates`, `weather`,
-  `costs`, `clusters`), and each node returns only its own keys. The services and the
+  `costs`, `clusters`, `draft`, `attempts`, `issues`), and each node returns only its
+  own keys. The services and the
   job are LangGraph's runtime context, which is not checkpointed and is rebuilt on
   resume.
 - Runs use `durability="sync"`: each checkpoint is written before the next step
@@ -167,8 +169,8 @@ a destination.
 
 ## Consequences
 
-- Every planning run leaves about 6 checkpoint documents now (about 10 once all
-  nodes exist), plus their writes. Both expire after 30 days.
+- A clean planning run leaves 8 checkpoint documents now (about 10 once all nodes
+  exist; each revision adds 2), plus their writes. Both expire after 30 days.
 - A crashed run resumes without repeating finished nodes: no second Overpass query,
   rate lookup or LLM call.
 - Upgrading LangGraph past the pinned minor version means re-running the

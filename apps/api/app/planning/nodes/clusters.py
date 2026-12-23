@@ -11,7 +11,10 @@
    again, until nothing changes.
 3. Each day offers the Planner its best 12 sights and the 6 nearest places to eat
    (§10.5). A place to eat goes to one day only.
-4. Each day's `suggested` stops are its best sights in score order, each put at its
+4. Each day's offered places (sights, then food) get one road table from OSRM
+   (cached): the critic and the budget measure the day's legs with it (T-124), as
+   validation never calls an external service (§10.2).
+5. Each day's `suggested` stops are its best sights in score order, each put at its
    cheapest place in the route while the day stays within its pace (at most
    `max_activities` stops; visit plus travel at most `max_activity_min`) and the
    critic's travel checks (travel at most 30% of the day, no leg over 60 minutes,
@@ -28,7 +31,7 @@ from itertools import pairwise
 
 from langgraph.runtime import Runtime
 
-from app.integrations.routing import MAX_POINTS, Matrix, Point, travel_minutes
+from app.integrations.routing import MAX_POINTS, Matrix, Point, fallback_matrix, travel_minutes
 from app.modules.destinations.service import distance_km
 from app.planning.deps import PlanDeps, step
 from app.planning.rules import (
@@ -40,7 +43,15 @@ from app.planning.rules import (
     PaceRules,
     leg_mode,
 )
-from app.planning.state import Candidate, Candidates, Clusters, DayCluster, PlanContext, PlanState
+from app.planning.state import (
+    Candidate,
+    Candidates,
+    Clusters,
+    DayCluster,
+    PlanContext,
+    PlanState,
+    RouteTable,
+)
 
 NODE = "cluster_days"
 MAX_ROUNDS = 20  # k-medoids rounds; it settles in a few
@@ -81,12 +92,21 @@ async def group(deps: PlanDeps, context: PlanContext, candidates: Candidates) ->
     # Places to eat near the suggested stops; near the offered ones if none fit.
     near = [[pool[i] for i in r or o] for r, o in zip(routes, offered, strict=True)]
     food = _food_by_day(candidates.food, near)
+    by_id = {c.id: c for c in candidates.food}
 
     days: list[DayCluster] = []
     for number, (day, sights, route, eat) in enumerate(
         zip(context.dates, offered, routes, food, strict=True), start=1
     ):
         visit, travel, _ = _day(route, pool, minutes)
+        places = [pool[i] for i in sights] + [by_id[i] for i in eat]
+        points = [Point(lat=c.lat, lon=c.lon) for c in places]
+        # A day left empty (more days than places) has nothing to route.
+        table = (
+            await deps.services.routing.matrix(points)
+            if points
+            else fallback_matrix([], "no_places")
+        )
         days.append(
             DayCluster(
                 day=number,
@@ -96,6 +116,7 @@ async def group(deps: PlanDeps, context: PlanContext, candidates: Candidates) ->
                 suggested=[pool[i].id for i in route],
                 visit_min=visit,
                 travel_min=travel,
+                routes=RouteTable(ids=[c.id for c in places], matrix=table),
             )
         )
     return Clusters(days=days, approximate=matrix.approximate, travel_source=matrix.source)

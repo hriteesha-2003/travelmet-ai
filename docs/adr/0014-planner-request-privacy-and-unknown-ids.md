@@ -90,7 +90,7 @@ passes.
 - `planner` runs after `cluster_days`. It makes attempt 1 at temperature 0.2. It
   stores the validated answer with its attempt number, whether it was repaired, and
   the provider and model (for the version's `generation` record, T-125). Revisions
-  (attempts 2 and 3) come with the critic in T-124.
+  (attempts 2 and 3) came with the critic in T-124 (ADR 0015).
 - Stage wording follows §S6: "Drafting your itinerary", then "Draft ready".
 - Model failures: `step` now reports an `LlmError` on the stage row with the same
   code and message the job gets. Transport failures give `llm_unavailable`
@@ -107,5 +107,7 @@ passes.
 - A run leaves 7 checkpoint documents (input, start and one per step).
 - Changing what the Planner sees means changing the payload models and the
   allowlist test together. The test fails if a field appears that it doesn't list.
-- Still open for T-124: re-planning only the affected days, and passing the issue
-  list as structured input (§10.5).
+- T-124 (ADR 0015) re-plans only the affected days, passing the issue list as a
+  structured `issues` field. An answer that breaks the schema twice now uses up its
+  attempt instead of failing the job at once; the job fails `llm_invalid_output`
+  only when no attempt gave a draft (E25).

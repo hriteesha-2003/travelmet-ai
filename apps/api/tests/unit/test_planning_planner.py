@@ -28,7 +28,7 @@ from app.planning.prompt import (
     planner_request,
     weather_hint,
 )
-from app.planning.state import NOT_OFFERED, EntryFee, PlanState
+from app.planning.state import NOT_OFFERED, Attempts, EntryFee, PlanState
 from app.planning.workflow import LLM_FAILURES
 from tests.unit.planning_fakes import USER, FakePlanner, World, good_answer, trip_doc
 
@@ -140,10 +140,10 @@ def test_an_injection_in_the_notes_cannot_add_a_place() -> None:
     state = ready(world)
     world.planner.replies += [with_place(state, "osm:node/5star"), with_place(state, UNKNOWN)]
 
-    with pytest.raises(LlmError) as failure:
-        plan(world, state)
+    update = plan(world, state)
 
-    assert failure.value.code == "llm_invalid_output"
+    assert "draft" not in update  # nothing the injected answer chose was kept
+    assert update["attempts"] == Attempts(made=1, invalid=1, last_ok=False)
     (first, _) = world.planner.payloads()
     assert first["trip"]["notes"] == note  # one string field: JSON keeps it whole
     assert len(first["days"]) == 3
@@ -169,19 +169,37 @@ def test_an_unknown_id_is_rejected_and_repaired() -> None:
     assert calls == [("generate", "invalid_output"), ("repair", "ok")]
 
 
-def test_an_unknown_id_twice_fails_the_job() -> None:
+def test_an_unknown_id_twice_uses_up_the_attempt() -> None:
+    """§17: an invalid answer counts towards the revision limit; the graph tries again
+    (tests/unit/test_planning_revisions.py), and the job fails only when every attempt
+    does (E25)."""
     world = World()
     state = ready(world)
+    world.planner.replies += [with_place(state, UNKNOWN), with_place(state, UNKNOWN)]
+
+    update = plan(world, state)
+
+    assert update == {"attempts": Attempts(made=1, invalid=1, last_ok=False)}
+    assert len(world.planner.requests) == 2  # one attempt: an answer and one repair
+    done = world.progress.of(NODE)[-1]
+    assert (done.event, done.data) == ("retrying", {"attempt": 1, "invalid": 1})
+
+
+def test_an_unknown_id_on_the_last_chance_fails_the_job() -> None:
+    """The third attempt, with no draft yet: nothing left to try (E25)."""
+    world = World()
+    state = ready(world)
+    state["attempts"] = Attempts(made=2, invalid=2, last_ok=False)
     world.planner.replies += [with_place(state, UNKNOWN), with_place(state, UNKNOWN)]
 
     with pytest.raises(LlmError) as failure:
         plan(world, state)
 
     assert failure.value.code == "llm_invalid_output"
-    assert len(world.planner.requests) == 2  # one attempt: an answer and one repair
     done = world.progress.of(NODE)[-1]
     assert (done.event, done.message) == ("failed", LLM_FAILURES["llm_invalid_output"])
     assert done.data == {"code": "llm_invalid_output"}
+    assert [c.attempt for c in world.llm_calls.calls] == [3, 3]
 
 
 def test_a_real_place_the_request_did_not_offer_is_unknown_too() -> None:
@@ -192,8 +210,7 @@ def test_a_real_place_the_request_did_not_offer_is_unknown_too() -> None:
     not_offered = next(c.id for c in state["candidates"].food if c.id not in offered)
     world.planner.replies += [with_place(state, not_offered), with_place(state, not_offered)]
 
-    with pytest.raises(LlmError):
-        plan(world, state)
+    assert plan(world, state)["attempts"].last_ok is False
 
 
 def test_the_output_schema_offers_only_the_requests_ids() -> None:
@@ -233,7 +250,7 @@ def test_the_draft_and_its_progress() -> None:
     started, done = world.progress.of(NODE)
     assert (started.event, started.message) == ("started", "Drafting your itinerary")
     assert (done.event, done.message) == ("completed", "Draft ready")
-    assert done.data == {"attempt": 1, "days": 3, "stops": 12, "repaired": False}
+    assert done.data == {"attempt": 1, "invalid": 0, "days": 3, "stops": 12, "repaired": False}
     (call,) = world.llm_calls.calls
     assert (call.node, call.job_id, call.attempt, call.kind, call.outcome) == (
         "planner",

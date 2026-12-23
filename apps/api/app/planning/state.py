@@ -1,8 +1,7 @@
 """The planning graph's state (§10.6): what each node reads and writes.
 
 `PlanState` is a TypedDict of Pydantic models. Each node returns only the keys it
-writes; later tasks add theirs (issues and attempts T-124, version id T-125, review
-decision T-130).
+writes; later tasks add theirs (version id T-125, review decision T-130).
 
 The checkpointer stores these models and revives exactly the classes in
 `STATE_TYPES`. LangGraph's serializer rebuilds a model as `cls(**obj.model_dump())`
@@ -18,9 +17,10 @@ from typing import Annotated, Literal, TypedDict
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from app.core.provenance import Fact, SourceRef
+from app.integrations.routing import Matrix
 from app.integrations.weather import WeatherResult
 from app.modules.destinations.schemas import CoverageTier
-from app.modules.itinerary.schemas import ClockTime, Money, Slot
+from app.modules.itinerary.schemas import CheckName, ClockTime, Money, Severity, Slot
 from app.modules.trips.options import (
     MAX_DAYS,
     Currency,
@@ -142,6 +142,11 @@ class CostEstimates(_State):
     fx: Conversion | None  # None: nothing to convert
 
 
+class RouteTable(_State):
+    ids: list[str]  # the matrix's points, in order
+    matrix: Matrix  # OSRM's answer, or its labelled straight-line estimate
+
+
 class DayCluster(_State):
     """One trip day's share of the candidates (ids into `candidates`)."""
 
@@ -155,6 +160,10 @@ class DayCluster(_State):
     suggested: list[str]
     visit_min: int  # of the suggested stops
     travel_min: int  # between them, by the trip's transport (legs ≤ 1.5 km walked)
+    # Road distance and time between every pair of the day's places (sights, then food,
+    # in `ids` order): what the critic and the budget measure the day's legs with, so
+    # they never call OSRM themselves (§10.2).
+    routes: RouteTable
 
 
 class Clusters(_State):
@@ -208,14 +217,68 @@ class PlannerAnswer(_State):
     days: list[DraftDay] = Field(min_length=1, max_length=MAX_DAYS)
 
 
-class Draft(_State):
-    """`planner`: the validated answer and how it was made."""
+WhyFrom = Literal["model", "template"]  # who wrote a why line (§10.4: the critic's template)
 
-    days: list[DraftDay]
-    attempt: int = Field(ge=1, le=3)  # Planner attempts (§10.5); revisions are T-124's
-    repaired: bool  # the first answer broke the schema and its repair passed
+
+class PlannedStop(_State):
+    slot: Slot
+    place_id: str
+    start: ClockTime
+    why_tag: Interest
+    why: str
+    why_from: WhyFrom = "model"
+
+
+class PlannedDay(_State):
+    day: int
+    title: str
+    slots: list[PlannedStop]  # in time order once the critic has run
+    attempt: int  # the Planner attempt that wrote this day
+
+
+class Draft(_State):
+    """`planner`, then `validate`: the plan so far. A revision replaces only the days it
+    re-planned; the critic's auto-fixes change the stops in place (§10.4)."""
+
+    days: list[PlannedDay]
+    attempt: int = Field(ge=1, le=3)  # the latest attempt whose answer was used (§10.5)
+    repaired: bool  # that attempt's first answer broke the schema and its repair passed
     provider: str
     model: str
+
+
+class Attempts(_State):
+    """`planner`: how many Planner attempts have run (§10.5, at most 3)."""
+
+    made: int = Field(ge=1, le=3)
+    invalid: int  # attempts whose answer broke the schema even after its repair (§17)
+    last_ok: bool  # the latest attempt produced an answer
+
+
+class Finding(_State):
+    """One deterministic check's result (§10.4). Becomes an `Issue` on the version."""
+
+    check: CheckName
+    severity: Severity
+    day: int | None  # None: the whole trip (budget)
+    place_id: str | None = None
+    message: str = Field(min_length=1, max_length=300)
+
+
+class Fix(_State):
+    """What an auto-fix changed (PLAN-14), for the "{n} issues fixed" message."""
+
+    check: CheckName
+    day: int | None
+    message: str
+
+
+class Critique(_State):
+    """`validate`: what is left after auto-fix, and what the Planner must re-plan."""
+
+    findings: list[Finding]  # every check, after the fixes
+    fixes: list[Fix]  # in this run
+    replan: list[int]  # days with critical issues a revision can fix
 
 
 class PlanState(TypedDict, total=False):
@@ -225,6 +288,8 @@ class PlanState(TypedDict, total=False):
     costs: CostEstimates
     clusters: Clusters
     draft: Draft
+    attempts: Attempts
+    issues: Critique
 
 
 # Every model stored at the top of a state key; nested models are rebuilt by validation.
@@ -235,4 +300,6 @@ STATE_TYPES: tuple[type[BaseModel], ...] = (
     CostEstimates,
     Clusters,
     Draft,
+    Attempts,
+    Critique,
 )

@@ -207,10 +207,27 @@ def test_the_router_gets_the_best_hundred_sights() -> None:
 
     pool = state["candidates"].attractions
     assert len(pool) == 140
-    assert world.routing.calls == [[Point(lat=c.lat, lon=c.lon) for c in pool[:100]]]
+    # The pool's table first, then one per day for its offered places (T-124).
+    assert world.routing.calls[0] == [Point(lat=c.lat, lon=c.lon) for c in pool[:100]]
+    assert len(world.routing.calls) == 1 + 7
     days = state["clusters"].days
     assert [d.day for d in days] == list(range(1, 8))
     assert all(d.attractions and d.suggested for d in days)
+
+
+def test_each_day_keeps_a_road_table_of_its_own_places() -> None:
+    """What the critic and the budget measure legs with, so validate calls no service."""
+    world = town()
+    state = clustered(world)
+    places = {c.id: c for c in [*state["candidates"].attractions, *state["candidates"].food]}
+
+    for n, day in enumerate(state["clusters"].days, start=1):
+        assert day.routes.ids == day.attractions + day.food
+        size = len(day.routes.ids)
+        assert len(day.routes.matrix.distance_m) == size
+        assert all(len(row) == size for row in day.routes.matrix.duration_s)
+        points = [Point(lat=places[i].lat, lon=places[i].lon) for i in day.routes.ids]
+        assert world.routing.calls[n] == points
 
 
 def test_a_one_day_trip_offers_the_best_sights() -> None:

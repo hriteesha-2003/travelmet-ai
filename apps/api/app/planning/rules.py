@@ -151,3 +151,50 @@ COST_BAND_MEDIUM_LUNCHES = 3
 # Text from users and maps is cut to these lengths before it reaches a model (§16.4).
 MAX_PLACE_NAME = 100
 MAX_TAG_TEXT = 100  # opening_hours, cuisine
+
+
+# --- The critic and revisions (§10.4, §10.5, T-124) --------------------------------------
+
+MAX_ATTEMPTS = 3  # Planner attempts: the first and at most 2 revisions (§10.5)
+
+# Schedule feasibility: critical when a day's visit + travel minutes exceed the pace's
+# maximum by more than this, or any stop falls outside the critic's window.
+FEASIBLE_SLACK_MIN = 60
+EARLIEST, LATEST = "08:00", "22:00"
+# Excessive travel above this share of the day's active time is critical (§10.4).
+TRAVEL_SHARE_CRITICAL_PCT = 50
+
+# A slot's name follows its start time: afternoon from 12:00, evening from 17:00.
+AFTERNOON_FROM, EVENING_FROM = "12:00", "17:00"
+# When the critic recomputes start times, they round up to this many minutes.
+TIME_STEP_MIN = 5
+
+# Meal periods: a place to eat starting in these windows is the day's lunch or dinner.
+# The critic inserts a missing one at the given time (PLAN-14).
+LUNCH_WINDOW, LUNCH_AT = ("11:30", "15:00"), "13:00"
+DINNER_WINDOW, DINNER_AT = ("18:00", "22:00"), "19:30"
+
+# Why-line filter (§10.4, §16.5): no digits, currency, links or superlatives.
+SUPERLATIVES = (
+    "best",
+    "most",
+    "greatest",
+    "finest",
+    "top",
+    "must-see",
+    "must see",
+    "must-visit",
+    "unmissable",
+    "world-class",
+    "world class",
+    "famous",
+    "iconic",
+    "ultimate",
+    "number one",
+)
+CURRENCY_WORDS = ("rupee", "rupees", "rs", "inr", "dollar", "dollars", "usd", "sgd", "euro")
+
+# --- The budget (§8.5) -------------------------------------------------------------------
+
+BUFFER_PCT = 10  # of the known subtotal (§8.5)
+TAXI_SEATS = 4  # travellers per taxi: a larger group takes more than one

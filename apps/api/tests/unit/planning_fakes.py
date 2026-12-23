@@ -8,6 +8,7 @@ made up here, shaped like the Overpass adapter's output.
 
 import asyncio
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -311,19 +312,25 @@ class FakeRouting:
         )
 
 
+GOOD = None  # a FakePlanner reply: answer well, from the request
+Answer = dict[str, Any]
+Reply = str | LlmError | Callable[[Answer], Answer] | None
+
+
 class FakePlanner:
     """A model that answers like a well-behaved Planner, from the request itself: each
     day's first two sights (morning and afternoon), lunch and dinner from its meal
     candidates, each tagged with a trip interest the place serves.
 
     Scripted replies go first, in order: a string is the model's raw text, an
-    `LlmError` is raised. It keeps every request, so tests can read exactly what was
-    sent (the payload allowlist test does)."""
+    `LlmError` is raised, None (GOOD) answers well, and a function edits the good
+    answer. It keeps every request, so tests can read exactly what was sent (the
+    payload allowlist test does)."""
 
     name = "fake"
     model = "fake-planner"
 
-    def __init__(self, *replies: str | LlmError) -> None:
+    def __init__(self, *replies: Reply) -> None:
         self.replies = list(replies)
         self.requests: list[FakeRequest] = []
 
@@ -334,7 +341,11 @@ class FakePlanner:
         options: GenerateOptions | None = None,
     ) -> LlmResponse:
         self.requests.append(FakeRequest(list(messages), output_schema, options))
-        reply = self.replies.pop(0) if self.replies else json.dumps(good_answer(messages))
+        reply = self.replies.pop(0) if self.replies else GOOD
+        if reply is GOOD:
+            reply = json.dumps(good_answer(messages))
+        elif callable(reply):
+            reply = json.dumps(reply(good_answer(messages)))
         if isinstance(reply, LlmError):
             raise reply
         return LlmResponse(

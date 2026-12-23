@@ -22,7 +22,16 @@ from app.planning.graph import GraphWorkflow, build_graph
 from app.planning.workflow import PlanningFailed
 from tests.unit.planning_fakes import FakePlaces, World
 
-STATE_KEYS = {"context", "candidates", "weather", "costs", "clusters", "draft"}
+STATE_KEYS = {
+    "context",
+    "candidates",
+    "weather",
+    "costs",
+    "clusters",
+    "draft",
+    "attempts",
+    "issues",
+}
 
 
 def memory() -> InMemorySaver:
@@ -65,16 +74,21 @@ def run(world: World, saver: InMemorySaver, *, worker_try: int = 1) -> PlanningF
 
 def test_the_graph_has_the_blueprints_shape() -> None:
     graph = build_graph().compile().get_graph()
-    edges = {(e.source, e.target) for e in graph.edges}
+    edges = {(e.source, e.target, e.conditional) for e in graph.edges}
     assert edges == {
-        ("__start__", "load_context"),
-        ("load_context", "research_places"),
-        ("research_places", "fetch_weather"),
-        ("research_places", "estimate_costs"),
-        ("fetch_weather", "cluster_days"),
-        ("estimate_costs", "cluster_days"),
-        ("cluster_days", "planner"),
-        ("planner", "__end__"),
+        ("__start__", "load_context", False),
+        ("load_context", "research_places", False),
+        ("research_places", "fetch_weather", False),
+        ("research_places", "estimate_costs", False),
+        ("fetch_weather", "cluster_days", False),
+        ("estimate_costs", "cluster_days", False),
+        ("cluster_days", "planner", False),
+        # Revision routing (§10.5): a checked draft, another attempt, or onwards.
+        ("planner", "validate", True),
+        ("planner", "planner", True),
+        ("planner", "__end__", True),
+        ("validate", "planner", True),
+        ("validate", "__end__", True),
     }
 
 
@@ -82,10 +96,10 @@ def test_a_run_saves_a_checkpoint_after_every_step() -> None:
     world, saver = World(), memory()
     failure = run(world, saver)
 
-    # Every node so far ran for real; validation and saving come in T-124 and T-125.
+    # Every node so far ran for real; saving the version comes in T-125.
     assert failure.code == "save_not_ready"
     saved = asyncio.run(history(saver, world))
-    assert [t.metadata["step"] for t in saved] == [-1, 0, 1, 2, 3, 4, 5]
+    assert [t.metadata["step"] for t in saved] == [-1, 0, 1, 2, 3, 4, 5, 6]
     held = [STATE_KEYS & set(t.checkpoint["channel_values"]) for t in saved]
     assert held == [
         set(),  # the input
@@ -93,8 +107,9 @@ def test_a_run_saves_a_checkpoint_after_every_step() -> None:
         {"context"},  # after load_context
         {"context", "candidates"},  # after research_places
         {"context", "candidates", "weather", "costs"},  # after fetch_weather ∥ estimate_costs
-        STATE_KEYS - {"draft"},  # after cluster_days
-        STATE_KEYS,  # after planner
+        STATE_KEYS - {"draft", "attempts", "issues"},  # after cluster_days
+        STATE_KEYS - {"issues"},  # after planner
+        STATE_KEYS,  # after validate: a clean draft, so no revision
     ]
     final = saved[-1].checkpoint["channel_values"]
     assert final["context"].destination == "Jaipur"
@@ -110,7 +125,8 @@ def test_a_run_saves_a_checkpoint_after_every_step() -> None:
         ["candidates"],
         ["costs", "weather"],
         ["clusters"],
-        ["draft"],
+        ["attempts", "draft"],
+        ["draft", "issues"],
         [],
     ]
 
@@ -132,6 +148,8 @@ def test_a_run_saves_a_checkpoint_after_every_step() -> None:
         ("cluster_days", "completed"),
         ("planner", "started"),
         ("planner", "completed"),
+        ("validate", "started"),
+        ("validate", "completed"),
     ]
 
 
@@ -170,6 +188,8 @@ def test_a_stopped_run_resumes_from_its_last_checkpoint() -> None:
         ("cluster_days", "completed"),
         ("planner", "started"),
         ("planner", "completed"),
+        ("validate", "started"),
+        ("validate", "completed"),
     ]
     done = asyncio.run(graph.aget_state(config(world)))
     assert done.next == ()
@@ -186,7 +206,7 @@ def test_a_finished_run_is_not_repeated() -> None:
     assert failure.code == "save_not_ready"
     assert len(world.progress.events) == events
     assert len(world.places.calls) == 1
-    assert len(world.routing.calls) == 1
+    assert len(world.routing.calls) == 4  # the pool's table, then one per day
     assert len(world.planner.requests) == 1  # no second LLM call
 
 

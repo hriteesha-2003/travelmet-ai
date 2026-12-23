@@ -21,6 +21,7 @@ from app.planning.nodes.context import load_context
 from app.planning.nodes.costs import estimate_costs
 from app.planning.nodes.planner import planner
 from app.planning.nodes.research import research_places
+from app.planning.nodes.validate import validate
 from app.planning.nodes.weather import fetch_weather
 from app.planning.state import STATE_TYPES, PlanState
 from tests.unit.planning_fakes import (
@@ -35,7 +36,15 @@ from tests.unit.planning_fakes import (
 
 def full_state(world: World) -> PlanState:
     state: PlanState = {}
-    nodes = (load_context, research_places, fetch_weather, estimate_costs, cluster_days, planner)
+    nodes = (
+        load_context,
+        research_places,
+        fetch_weather,
+        estimate_costs,
+        cluster_days,
+        planner,
+        validate,
+    )
     for node in nodes:
         state.update(asyncio.run(node(state, world.runtime())))
     return state
@@ -60,7 +69,16 @@ WORLDS: dict[str, Callable[[], World]] = {
 def test_every_state_value_round_trips(name: str) -> None:
     state = full_state(WORLDS[name]())
     serde = state_serializer()
-    assert set(state) == {"context", "candidates", "weather", "costs", "clusters", "draft"}
+    assert set(state) == {
+        "context",
+        "candidates",
+        "weather",
+        "costs",
+        "clusters",
+        "draft",
+        "attempts",
+        "issues",
+    }
     for key, value in state.items():
         assert isinstance(value, BaseModel)
         assert type(value)(**value.model_dump()) == value, key  # what the serializer does
