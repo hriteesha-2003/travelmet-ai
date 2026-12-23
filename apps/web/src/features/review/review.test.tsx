@@ -3,8 +3,10 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { TooltipProvider } from "@/design-system/primitives/tooltip";
 import { TripCard } from "@/features/trips/TripCard";
 import type { Issue, Job, JobEvent, Trip, VersionRead } from "@/lib/api/generated";
+import { goldenVersion } from "@/test/fixtures";
 
 import { TripReviewPage } from "./TripReviewPage";
 
@@ -51,32 +53,9 @@ function trip(over: Partial<Trip> = {}): Trip {
   };
 }
 
-const SOURCE = { type: "curated", name: "Travelmet", status: "verified" };
-
-/** Only what the review page reads; the full shape is the API's golden fixtures. */
+/** The golden fixture (T-127), as this test's version. */
 function version(status: VersionRead["status"], issues: Issue[] = []): VersionRead {
-  const day = (n: number, title: string, stops: [string, string][]) => ({
-    day: n,
-    date: `2027-01-1${n - 1}`,
-    title: { value: title, source: SOURCE },
-    slots: stops.map(([start, name], i) => ({ id: `act_${n}${i}`, start, place: { name: { value: name } } })),
-  });
-  return {
-    id: VERSION_ID,
-    trip_id: TRIP_ID,
-    user_id: "u1",
-    version: 1,
-    status,
-    issues,
-    budget: null,
-    days: [
-      day(1, "Old city", [
-        ["09:00", "City Palace"],
-        ["14:00", "Hawa Mahal"],
-      ]),
-      day(2, "Forts", [["09:30", "Amber Fort"]]),
-    ] as unknown as VersionRead["days"],
-  };
+  return goldenVersion("jaipur_proposed", { id: VERSION_ID, trip_id: TRIP_ID, status, issues });
 }
 
 const CLOSED: Issue = {
@@ -165,7 +144,9 @@ function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <RouterProvider router={router} />
+      <TooltipProvider>
+        <RouterProvider router={router} />
+      </TooltipProvider>
     </QueryClientProvider>,
   );
 }

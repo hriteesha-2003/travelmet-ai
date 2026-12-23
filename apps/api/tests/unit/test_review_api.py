@@ -28,7 +28,8 @@ from app.modules.trips.repository import get_trip_repo
 from tests.unit.job_fakes import FakeEvents, FakeJobs, FakeQueue, FakeTrips
 from tests.unit.test_generation_api import ALICE, BOB, NOW, SETTINGS, FakeUsers, auth, error_code
 
-FIXTURES = Path(__file__).parent.parent / "fixtures" / "itinerary"
+# Golden fixtures, shared with the web app (T-127).
+FIXTURES = Path(__file__).parents[4] / "packages" / "contracts" / "fixtures" / "itinerary"
 GENERATION_JOB = str(ObjectId())
 
 

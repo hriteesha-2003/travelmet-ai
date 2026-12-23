@@ -1,0 +1,117 @@
+import { ArrowLeft } from "lucide-react";
+import type { ReactNode } from "react";
+import { Link, useParams } from "react-router";
+
+import { buttonVariants } from "@/design-system/primitives/button";
+import { EmptyState, ErrorState } from "@/design-system/primitives/states";
+import { PlanTripButton } from "@/features/planning/PlanTripButton";
+import { planningPath } from "@/features/planning/usePlanning";
+import { useTrip } from "@/features/trips/useTrips";
+import { ApiError } from "@/lib/api/client";
+import type { Trip } from "@/lib/api/generated";
+
+import { ItineraryWorkspace, WorkspaceSkeleton } from "./ItineraryWorkspace";
+import { useVersion } from "./useVersion";
+import { VersionPill } from "./VersionPill";
+
+function Notice({ children, action }: { children: ReactNode; action: ReactNode }) {
+  return (
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-surface p-4 text-small text-ink-900">
+      <p>{children}</p>
+      {action}
+    </div>
+  );
+}
+
+/** What is happening to the trip besides the plan shown: a newer plan, or one being made. */
+function TripNotice({ trip }: { trip: Trip }) {
+  if (trip.status === "in_review" && trip.current_version_id) {
+    return (
+      <Notice
+        action={
+          <Link to={`/trips/${trip.id}/review`} className={buttonVariants({ size: "sm" })}>
+            Review plan
+          </Link>
+        }
+      >
+        {trip.approved_version_id ? "A new plan is waiting for your review." : "This plan is waiting for your review."}
+      </Notice>
+    );
+  }
+  if (trip.status === "planning" && trip.active_job_id) {
+    return (
+      <Notice
+        action={
+          <Link
+            to={planningPath(trip.id, trip.active_job_id)}
+            className={buttonVariants({ variant: "secondary", size: "sm" })}
+          >
+            See progress
+          </Link>
+        }
+      >
+        A new plan is being made.
+      </Notice>
+    );
+  }
+  return null;
+}
+
+/**
+ * S8 for one trip: its approved plan, or its newest one while none is approved
+ * (§11.3 "Approve marks the final version").
+ */
+export function TripPage() {
+  const { tripId = "" } = useParams();
+  const trip = useTrip(tripId);
+  const versionId = trip.data ? (trip.data.approved_version_id ?? trip.data.current_version_id) : null;
+  const version = useVersion(versionId);
+
+  const error = trip.error ?? version.error;
+  let body: ReactNode;
+  if (error) {
+    const notFound = error instanceof ApiError && error.status === 404;
+    body = (
+      <ErrorState
+        title={notFound ? "We couldn't find this trip" : "We couldn't load this trip"}
+        description={notFound ? undefined : "Please try again in a moment."}
+        requestId={error instanceof ApiError ? error.requestId : null}
+      />
+    );
+  } else if (trip.isPending || (versionId && version.isPending)) {
+    body = <WorkspaceSkeleton />;
+  } else if (!trip.data) {
+    body = null;
+  } else if (!versionId || !version.data) {
+    const plannable = trip.data.status === "draft" && trip.data.destination.tier !== "insufficient";
+    body = (
+      <>
+        <TripNotice trip={trip.data} />
+        <EmptyState
+          title="No plan yet"
+          description={`Your trip to ${trip.data.destination.name} has no itinerary yet.`}
+          action={plannable ? <PlanTripButton tripId={trip.data.id} destination={trip.data.destination.name} /> : undefined}
+        />
+      </>
+    );
+  } else {
+    body = (
+      <>
+        <TripNotice trip={trip.data} />
+        <ItineraryWorkspace trip={trip.data} version={version.data} status={<VersionPill version={version.data} />} />
+      </>
+    );
+  }
+
+  return (
+    <div className="min-h-screen">
+      <header className="border-b border-line bg-surface px-6 py-4">
+        <Link to="/dashboard" className={buttonVariants({ variant: "ghost", size: "sm" })}>
+          <ArrowLeft aria-hidden="true" />
+          Your trips
+        </Link>
+      </header>
+      <main className="mx-auto max-w-3xl px-6 py-10">{body}</main>
+    </div>
+  );
+}

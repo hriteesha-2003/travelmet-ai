@@ -99,6 +99,13 @@ opens `/trips/{id}/planning/{jobId}`, where each stage appears as the worker rep
 it. The page reads the event stream with `fetch` and falls back to polling. When the
 plan is ready, it links to the review page.
 
+Itinerary (T-127): `/trips/{id}` shows the approved plan, or the newest one while none
+is approved. `/trips/{id}/review` shows the same workspace with the review bar. Each
+day has its weather, notes and Morning, Afternoon and Evening stops, with travel legs
+between them. Every value carries a source badge or says "Unavailable". The golden
+itinerary fixtures in `packages/contracts/fixtures/itinerary/` are shared: the API's
+schema tests validate them, and the web tests render them.
+
 Design system: tokens live in `src/index.css`; primitives in `src/design-system/primitives/`
 (shadcn/ui components restyled with the tokens). Add more with
 `npx shadcn@4 add <name>`, then check `package.json` for any package it added.

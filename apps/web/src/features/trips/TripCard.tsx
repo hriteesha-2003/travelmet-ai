@@ -71,6 +71,15 @@ export function TripCard({ trip }: { trip: Trip }) {
             See progress
           </Link>
         )}
+        {trip.status === "approved" && trip.approved_version_id && (
+          <Link
+            to={`/trips/${trip.id}`}
+            aria-label={`Open the itinerary for ${trip.destination.name}`}
+            className={buttonVariants({ variant: "secondary", size: "sm", className: "ml-auto" })}
+          >
+            Open itinerary
+          </Link>
+        )}
         {trip.status === "in_review" && trip.current_version_id && (
           <Link
             to={`/trips/${trip.id}/review`}

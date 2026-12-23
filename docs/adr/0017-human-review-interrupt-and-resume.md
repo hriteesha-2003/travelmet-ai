@@ -117,10 +117,9 @@ resume correctly, and approving a `needs_review` version needs an acknowledgemen
 
 ### The review bar (S7, `apps/web/src/features/review/`)
 
-- `/trips/:tripId/review` shows the trip's current version: each day's stops and
-  the sticky review bar with Approve and Reject. A TripCard in review links to it.
-  The full workspace (S8) is T-127, and issue callouts are T-133. This page lists
-  the days only so the user can see what they are approving.
+- `/trips/:tripId/review` shows the trip's current version with the sticky review
+  bar (Approve, Reject). A TripCard in review links to it. Since T-127 it renders
+  the full S8 workspace (ADR 0019); issue callouts are T-133.
 - For `needs_review`, an issue panel lists each problem, critical first. Approve
   stays disabled until "I understand these issues" is ticked; Reject needs no
   acknowledgement.

@@ -209,7 +209,7 @@ describe("Create Trip (T-110)", () => {
         notes: "No early starts.",
       },
     ]);
-  });
+  }, 15_000); // types through the whole form: slow when the suite runs in parallel
 
   it("shows the API's field errors beside the field", async () => {
     fakeApi(

@@ -14,7 +14,8 @@ from pydantic import ValidationError
 from app.core.provenance import Fact, Prose, Sourced, SourceRef, unavailable
 from app.modules.itinerary.schemas import ItineraryVersion
 
-FIXTURES = Path(__file__).parent.parent / "fixtures" / "itinerary"
+# Golden fixtures, shared with the web app (T-127).
+FIXTURES = Path(__file__).parents[4] / "packages" / "contracts" / "fixtures" / "itinerary"
 
 
 def load(name: str) -> dict[str, Any]:

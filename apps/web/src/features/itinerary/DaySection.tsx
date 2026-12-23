@@ -1,0 +1,77 @@
+import { Fragment } from "react";
+
+import type { Activity, Day } from "@/lib/api/generated";
+
+import { ActivityCard } from "./ActivityCard";
+import { dayAnchor, dayColour, stopsOf, type Stop } from "./day";
+import { dayDate } from "./format";
+import { SourceBadge } from "./SourceBadge";
+import { TravelLeg } from "./TravelLeg";
+import { WeatherStrip } from "./WeatherStrip";
+
+const SLOTS: { slot: Activity["slot"]; label: string }[] = [
+  { slot: "morning", label: "Morning" },
+  { slot: "afternoon", label: "Afternoon" },
+  { slot: "evening", label: "Evening" },
+];
+
+/** Morning, Afternoon or Evening (ITIN-01), with the leg into each stop above it. */
+function TimeSlotGroup({ label, stops }: { label: string; stops: Stop[] }) {
+  return (
+    <section aria-label={label} className="flex flex-col">
+      <h3 className="mb-2 text-caption font-medium tracking-wide text-ink-600 uppercase">{label}</h3>
+      {stops.length === 0 ? (
+        <p className="text-small text-ink-600">Nothing planned</p>
+      ) : (
+        <div className="flex flex-col">
+          {stops.map(({ activity, legFrom }) => (
+            <Fragment key={activity.id}>
+              {activity.leg_from_previous && <TravelLeg leg={activity.leg_from_previous} from={legFrom} />}
+              <ActivityCard activity={activity} />
+            </Fragment>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** One day of the itinerary (S8 DaySection): header, weather, notes and its three slots. */
+export function DaySection({ day }: { day: Day }) {
+  const stops = stopsOf(day);
+  const headingId = `${dayAnchor(day.day)}-heading`;
+  return (
+    <section id={dayAnchor(day.day)} aria-labelledby={headingId} className="scroll-mt-20 flex flex-col gap-4">
+      <header className="flex flex-col gap-1">
+        <h2 id={headingId} className="flex items-center gap-2 text-h2 text-ink-900">
+          <span aria-hidden="true" className="size-3 rounded-full" style={{ backgroundColor: dayColour(day.day) }} />
+          Day {day.day}
+          <span className="text-body font-normal text-ink-600">· {dayDate(day.date)}</span>
+        </h2>
+        {day.title.value && (
+          <p className="flex flex-wrap items-center gap-2 text-body text-ink-900">
+            {day.title.value}
+            <SourceBadge source={day.title.source} />
+          </p>
+        )}
+      </header>
+
+      <WeatherStrip weather={day.weather} />
+
+      {day.notes && day.notes.length > 0 && (
+        <ul aria-label={`Notes for day ${day.day}`} className="flex flex-col gap-1 text-small text-ink-900">
+          {day.notes.map((note, i) => (
+            <li key={i} className="flex flex-wrap items-center gap-2">
+              {note.value}
+              <SourceBadge source={note.source} />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {SLOTS.map(({ slot, label }) => (
+        <TimeSlotGroup key={slot} label={label} stops={stops.filter((s) => s.activity.slot === slot)} />
+      ))}
+    </section>
+  );
+}
