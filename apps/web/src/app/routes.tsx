@@ -3,6 +3,7 @@ import type { RouteObject } from "react-router";
 import { RedirectIfSignedIn, RequireAuth } from "@/features/auth/guards";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
+import { PlanningPage } from "@/features/planning/PlanningPage";
 import { TripReviewPage } from "@/features/review/TripReviewPage";
 import { CreateTripPage } from "@/features/trips/CreateTripPage";
 
@@ -27,6 +28,7 @@ export const routes: RouteObject[] = [
     children: [
       { path: "/dashboard", element: <DashboardPage /> },
       { path: "/trips/new", element: <CreateTripPage /> },
+      { path: "/trips/:tripId/planning/:jobId", element: <PlanningPage /> },
       { path: "/trips/:tripId/review", element: <TripReviewPage /> },
     ],
   },

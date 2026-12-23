@@ -43,6 +43,13 @@ class FakeJobs:
         doc = self._owned(user_id, job_id)
         return dict(doc) if doc else None
 
+    async def active_for_trips(self, *, user_id: str, trip_ids: list[str]) -> dict[str, str]:
+        return {
+            d["trip_id"]: str(d["_id"])
+            for d in self.docs.values()
+            if d["user_id"] == user_id and d["trip_id"] in trip_ids and d["status"] in ACTIVE_STATES
+        }
+
     async def active_for_trip(self, *, user_id: str, trip_id: str) -> Document | None:
         for doc in self.docs.values():
             if doc["user_id"] == user_id and doc["trip_id"] == trip_id:

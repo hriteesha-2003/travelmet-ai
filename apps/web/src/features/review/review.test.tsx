@@ -284,7 +284,12 @@ describe("Review bar (T-130, S7, ITIN-03)", () => {
 describe("TripCard review link (T-130)", () => {
   function renderCard(t: Trip) {
     const router = createMemoryRouter([{ path: "/", element: <TripCard trip={t} /> }]);
-    render(<RouterProvider router={router} />);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByRole("heading", { name: "Jaipur" })).toBeInTheDocument(); // the card rendered
   }
 
   it("links a trip in review to its review page", () => {
@@ -295,8 +300,8 @@ describe("TripCard review link (T-130)", () => {
     );
   });
 
-  it("shows no link for other trips", () => {
+  it("shows no review link for other trips", () => {
     renderCard(trip({ status: "draft", group: "upcoming", current_version_id: null }));
-    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByRole("link", { name: /Review the plan/ })).toBeNull();
   });
 });

@@ -13,6 +13,7 @@ import pytest
 
 from app.core.config import Settings
 from app.core.db import Database, ensure_indexes, make_client
+from app.modules.jobs.repository import JobRepository
 from app.modules.trips import repository
 from app.modules.trips.repository import TripRepository
 from app.modules.trips.service import list_trips
@@ -61,7 +62,7 @@ def trip(user_id: str, start: date, days: int = 3, status: str = "draft") -> dic
 
 
 async def names(
-    repo: TripRepository, user_id: str, group: Any, limit: int = 20
+    repo: TripRepository, jobs: JobRepository, user_id: str, group: Any, limit: int = 20
 ) -> tuple[list[str], list[str]]:
     """Every trip in a group, following cursors; also returns the page sizes seen."""
     seen: list[str] = []
@@ -69,7 +70,7 @@ async def names(
     cursor: str | None = None
     while True:
         page = await list_trips(
-            repo, user_id=user_id, group=group, cursor=cursor, limit=limit, now=NOW
+            repo, jobs, user_id=user_id, group=group, cursor=cursor, limit=limit, now=NOW
         )
         pages.append(str(len(page.items)))
         assert all(t.group == group for t in page.items)
@@ -82,6 +83,7 @@ async def names(
 async def exercise(db: Database) -> None:
     await ensure_indexes(db, {repository.COLLECTION: repository.INDEXES})
     repo = TripRepository(db)
+    jobs = JobRepository(db)
 
     def d(n: int) -> date:
         return TODAY + timedelta(days=n)
@@ -100,19 +102,19 @@ async def exercise(db: Database) -> None:
         ]
     )
 
-    upcoming, pages = await names(repo, "alice", "upcoming", limit=2)
+    upcoming, pages = await names(repo, jobs, "alice", "upcoming", limit=2)
     assert upcoming == [d(n).isoformat() for n in (-1, 3, 3, 10)]  # soonest first
     assert pages == ["2", "2"]  # no empty trailing page
 
-    in_review, _ = await names(repo, "alice", "in_review")
+    in_review, _ = await names(repo, jobs, "alice", "in_review")
     assert in_review == [d(5).isoformat()]
 
-    past, pages = await names(repo, "alice", "past", limit=1)
+    past, pages = await names(repo, jobs, "alice", "past", limit=1)
     assert past == [d(n).isoformat() for n in (-3, -10, -30)]  # latest first
     assert pages == ["1", "1", "1"]
 
-    assert (await names(repo, "bob", "upcoming"))[0] == [d(4).isoformat()]
-    assert (await names(repo, "nobody", "past"))[0] == []
+    assert (await names(repo, jobs, "bob", "upcoming"))[0] == [d(4).isoformat()]
+    assert (await names(repo, jobs, "nobody", "past"))[0] == []
 
     one = await db[repository.COLLECTION].find_one({"user_id": "alice"})
     assert one is not None

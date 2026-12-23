@@ -4,6 +4,8 @@ import { Link } from "react-router";
 import { Badge } from "@/design-system/primitives/badge";
 import { buttonVariants } from "@/design-system/primitives/button";
 import { CoverageBadge } from "@/features/destinations/CoverageBadge";
+import { PlanTripButton } from "@/features/planning/PlanTripButton";
+import { planningPath } from "@/features/planning/usePlanning";
 import type { Trip } from "@/lib/api/generated";
 
 import { tripBudget, tripDates } from "./trip-format";
@@ -55,6 +57,20 @@ export function TripCard({ trip }: { trip: Trip }) {
       <div className="flex flex-wrap items-center gap-2">
         <CoverageBadge tier={trip.destination.tier} />
         {trip.out_of_date && <Badge variant="warning">Plan out of date</Badge>}
+        {trip.status === "draft" && trip.group !== "past" && trip.destination.tier !== "insufficient" && (
+          <span className="ml-auto">
+            <PlanTripButton tripId={trip.id} destination={trip.destination.name} />
+          </span>
+        )}
+        {trip.status === "planning" && trip.active_job_id && (
+          <Link
+            to={planningPath(trip.id, trip.active_job_id)}
+            aria-label={`See planning progress for ${trip.destination.name}`}
+            className={buttonVariants({ variant: "secondary", size: "sm", className: "ml-auto" })}
+          >
+            See progress
+          </Link>
+        )}
         {trip.status === "in_review" && trip.current_version_id && (
           <Link
             to={`/trips/${trip.id}/review`}

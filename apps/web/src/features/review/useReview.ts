@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiFetch } from "@/lib/api/client";
-import type { Job, JobAccepted, ReviewRequest, Trip, VersionRead } from "@/lib/api/generated";
+import type { Job, JobAccepted, ReviewRequest, VersionRead } from "@/lib/api/generated";
 
 /** How often a running review job is checked; S7 wants the outcome within seconds. */
 export const JOB_POLL_MS = 1000;
@@ -9,13 +9,6 @@ export const JOB_POLL_MS = 1000;
 const TERMINAL: ReadonlySet<Job["status"]> = new Set(["succeeded", "failed", "cancelled"]);
 
 export const isTerminal = (job: Job | undefined) => job !== undefined && TERMINAL.has(job.status);
-
-export function useTrip(tripId: string) {
-  return useQuery({
-    queryKey: ["trip", tripId],
-    queryFn: ({ signal }) => apiFetch<Trip>(`/trips/${tripId}`, { signal }),
-  });
-}
 
 export function useVersion(versionId: string | null | undefined) {
   return useQuery({

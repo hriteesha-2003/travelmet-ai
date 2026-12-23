@@ -1797,6 +1797,18 @@
       },
       "Trip": {
         "properties": {
+          "active_job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The trip's queued or running job, so the UI can follow it (§13.4).",
+            "title": "Active Job Id"
+          },
           "approved_version_id": {
             "anyOf": [
               {
@@ -3114,7 +3126,7 @@
     },
     "/api/v1/trips": {
       "get": {
-        "description": "The user's trips in one group (TRIP-04): `upcoming`, `in_review` or `past`.\n\nCursor-paginated: pass `next_cursor` back as `cursor` for the next page.",
+        "description": "The user's trips in one group (TRIP-04): `upcoming`, `in_review` or `past`.\n\nCursor-paginated: pass `next_cursor` back as `cursor` for the next page. A trip\nbeing planned carries `active_job_id`, so the UI can follow its progress.",
         "operationId": "list_trips_api_v1_trips_get",
         "parameters": [
           {

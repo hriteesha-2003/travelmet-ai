@@ -13,6 +13,7 @@ from app.integrations.places import PlacesDep
 from app.integrations.timezones import TimeZonesDep
 from app.modules.auth.dependencies import CurrentUserDep
 from app.modules.destinations.repository import DestinationRepoDep
+from app.modules.jobs.repository import JobRepoDep
 from app.modules.trips import service
 from app.modules.trips.repository import Group, TripRepoDep
 from app.modules.trips.schemas import Trip, TripCreate, TripPage
@@ -44,6 +45,7 @@ async def create_trip(
 async def list_trips(
     user: CurrentUserDep,
     repo: TripRepoDep,
+    jobs: JobRepoDep,
     clock: ClockDep,
     group: Group = "upcoming",
     cursor: str | None = None,
@@ -51,14 +53,17 @@ async def list_trips(
 ) -> TripPage:
     """The user's trips in one group (TRIP-04): `upcoming`, `in_review` or `past`.
 
-    Cursor-paginated: pass `next_cursor` back as `cursor` for the next page.
+    Cursor-paginated: pass `next_cursor` back as `cursor` for the next page. A trip
+    being planned carries `active_job_id`, so the UI can follow its progress.
     """
     return await service.list_trips(
-        repo, user_id=user.id, group=group, cursor=cursor, limit=limit, now=clock()
+        repo, jobs, user_id=user.id, group=group, cursor=cursor, limit=limit, now=clock()
     )
 
 
 @router.get("/{trip_id}")
-async def get_trip(trip_id: str, user: CurrentUserDep, repo: TripRepoDep, clock: ClockDep) -> Trip:
+async def get_trip(
+    trip_id: str, user: CurrentUserDep, repo: TripRepoDep, jobs: JobRepoDep, clock: ClockDep
+) -> Trip:
     """One trip. 404 `trip_not_found` if it doesn't exist or isn't yours."""
-    return await service.get(repo, user_id=user.id, trip_id=trip_id, now=clock())
+    return await service.get(repo, jobs, user_id=user.id, trip_id=trip_id, now=clock())

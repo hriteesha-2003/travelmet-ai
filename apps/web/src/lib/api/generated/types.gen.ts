@@ -862,6 +862,12 @@ export type TimeZone = {
  */
 export type Trip = {
     /**
+     * Active Job Id
+     *
+     * The trip's queued or running job, so the UI can follow it (§13.4).
+     */
+    active_job_id?: string | null;
+    /**
      * Approved Version Id
      */
     approved_version_id: string | null;

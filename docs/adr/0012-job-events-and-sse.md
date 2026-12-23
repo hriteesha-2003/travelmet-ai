@@ -54,8 +54,8 @@ continues (§13.3).
   event write is logged (`job_event_write_failed`) and the job carries on. A stream
   that ends without a terminal event leaves the outcome to `GET /jobs/{id}`.
 - **Auth as everywhere**: the bearer token, and someone else's job is a 404. The
-  browser reads the stream with `fetch()` (T-126), since `EventSource` can't send the
-  header.
+  browser reads the stream with `fetch()`, since `EventSource` can't send the
+  header. T-126 built that reader, with its reconnect and polling (ADR 0018).
 
 ## Consequences
 

@@ -5,11 +5,12 @@ import { PageLoading } from "@/app/PageLoading";
 import { Badge } from "@/design-system/primitives/badge";
 import { buttonVariants } from "@/design-system/primitives/button";
 import { EmptyState, ErrorState } from "@/design-system/primitives/states";
+import { useTrip } from "@/features/trips/useTrips";
 import { ApiError } from "@/lib/api/client";
 import type { Day, VersionRead } from "@/lib/api/generated";
 
 import { ReviewBar } from "./ReviewBar";
-import { useTrip, useVersion } from "./useReview";
+import { useVersion } from "./useReview";
 
 const STATUS: Record<VersionRead["status"], { label: string; variant: "info" | "warning" | "success" | "sand" }> = {
   proposed: { label: "Ready for review", variant: "info" },

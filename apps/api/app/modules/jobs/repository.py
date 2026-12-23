@@ -63,6 +63,16 @@ class JobRepository:
             {"user_id": user_id, "trip_id": trip_id, "status": _ACTIVE}
         )
 
+    async def active_for_trips(self, *, user_id: str, trip_ids: list[str]) -> dict[str, str]:
+        """Each trip's queued or running job id, for the trips that have one."""
+        if not trip_ids:
+            return {}
+        cursor = self._jobs.find(
+            {"user_id": user_id, "trip_id": {"$in": trip_ids}, "status": _ACTIVE},
+            projection={"trip_id": 1},
+        )
+        return {doc["trip_id"]: str(doc["_id"]) async for doc in cursor}
+
     async def claim(self, *, user_id: str, job_id: str, now: datetime) -> Document | None:
         """Worker: mark a queued job running (or a running one re-run after a crash) and
         count the attempt. None if the job is gone or already finished."""

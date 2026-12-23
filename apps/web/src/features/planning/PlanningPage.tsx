@@ -1,0 +1,162 @@
+import { AlertTriangle, ArrowLeft, Check, Loader2, RotateCw } from "lucide-react";
+import type { ReactNode } from "react";
+import { Link, useParams } from "react-router";
+
+import { Button, buttonVariants } from "@/design-system/primitives/button";
+import { Skeleton } from "@/design-system/primitives/skeleton";
+import { ErrorState } from "@/design-system/primitives/states";
+import { useTrip } from "@/features/trips/useTrips";
+import { ApiError } from "@/lib/api/client";
+import type { Trip } from "@/lib/api/generated";
+
+import { canRetry, outcomeOfJob, type Outcome, type Stage } from "./stages";
+import { startError, useJobProgress, useStartPlanning } from "./usePlanning";
+
+const ICON: Record<Stage["state"], ReactNode> = {
+  running: <Loader2 aria-hidden="true" className="size-4 animate-spin text-ink-600" />,
+  retrying: <RotateCw aria-hidden="true" className="size-4 text-ink-600" />,
+  done: <Check aria-hidden="true" className="size-4 text-moss-600" />,
+  failed: <AlertTriangle aria-hidden="true" className="size-4 text-coral-700" />,
+};
+
+const STATE_NAME: Record<Stage["state"], string> = {
+  running: "In progress",
+  retrying: "Retrying",
+  done: "Done",
+  failed: "Failed",
+};
+
+function StageRow({ stage }: { stage: Stage }) {
+  return (
+    <li className="flex gap-3 py-2" data-node={stage.node} data-state={stage.state}>
+      <span className="mt-0.5">{ICON[stage.state]}</span>
+      <div className="min-w-0">
+        <p className={stage.state === "done" ? "text-small text-ink-600" : "text-body text-ink-900"}>
+          <span className="sr-only">{STATE_NAME[stage.state]}: </span>
+          {stage.label}
+        </p>
+        {stage.detail && (
+          <p className={stage.state === "failed" ? "text-small text-coral-700" : "text-small text-ink-900"}>
+            {stage.detail}
+          </p>
+        )}
+      </div>
+    </li>
+  );
+}
+
+/** The itinerary taking shape: one placeholder card per day, no invented content. */
+function DaySkeletons({ days }: { days: number }) {
+  return (
+    <ol aria-hidden="true" className="mt-8 flex flex-col gap-3">
+      {Array.from({ length: days }, (_, i) => (
+        <li key={i} className="rounded-card border border-line bg-surface p-4">
+          <p className="text-small text-ink-600">Day {i + 1}</p>
+          <Skeleton className="mt-3 h-4 w-2/3" />
+          <Skeleton className="mt-2 h-4 w-1/2" />
+          <Skeleton className="mt-2 h-4 w-3/5" />
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function OutcomePanel({ outcome, tripId }: { outcome: Outcome; tripId: string }) {
+  const retry = useStartPlanning(tripId, { replace: true });
+  if (outcome.kind === "ready") {
+    return (
+      <section className="mt-8 flex flex-col items-start gap-3 rounded-card border border-moss-600/40 bg-surface p-5">
+        <p className="text-body text-ink-900">{outcome.message}</p>
+        <Link to={`/trips/${tripId}/review`} className={buttonVariants()}>
+          Review your plan
+        </Link>
+      </section>
+    );
+  }
+  const retryable = outcome.kind === "cancelled" || canRetry(outcome.code);
+  return (
+    <section
+      role="alert"
+      className="mt-8 flex flex-col items-start gap-3 rounded-card border border-coral-500/40 bg-surface p-5"
+    >
+      <p className="text-body text-ink-900">{outcome.message}</p>
+      {retry.error != null && <p className="text-small text-coral-700">{startError(retry.error)}</p>}
+      {retryable ? (
+        <Button onClick={() => retry.mutate()} loading={retry.isPending}>
+          {!retry.isPending && <RotateCw aria-hidden="true" />}
+          Try again
+        </Button>
+      ) : (
+        <Link to="/dashboard" className={buttonVariants({ variant: "secondary" })}>
+          Back to your trips
+        </Link>
+      )}
+    </section>
+  );
+}
+
+function PlanningView({ jobId, tripId, trip }: { jobId: string; tripId: string; trip: Trip | undefined }) {
+  const { progress, job, error, polling } = useJobProgress(jobId);
+  const outcome = progress.outcome ?? outcomeOfJob(job);
+
+  if (error) {
+    const notFound = error instanceof ApiError && error.status === 404;
+    return (
+      <ErrorState
+        title={notFound ? "We couldn't find this plan's progress" : "We couldn't follow this plan's progress"}
+        description={notFound ? undefined : "Please try again in a moment."}
+        requestId={error instanceof ApiError ? error.requestId : null}
+      />
+    );
+  }
+
+  return (
+    <>
+      <h1 className="font-display text-h1 text-ink-900">
+        {trip ? `Planning your trip to ${trip.destination.name}` : "Planning your trip"}
+      </h1>
+      {progress.status && <p className="mt-1 text-small text-ink-600">{progress.status}</p>}
+      {polling && !outcome && (
+        <p className="mt-1 text-small text-ink-600">Live updates are interrupted; checking every few seconds.</p>
+      )}
+      {/* One polite update per completed stage, then the outcome (§S6). */}
+      <p role="status" aria-live="polite" className="sr-only">
+        {outcome?.message ?? progress.announcement ?? ""}
+      </p>
+      {progress.stages.length === 0 && !outcome ? (
+        <p className="mt-6 text-body text-ink-600">Waiting for the planner to start…</p>
+      ) : (
+        <ol aria-label="Planning stages" className="mt-6 divide-y divide-line">
+          {progress.stages.map((stage) => (
+            <StageRow key={stage.node} stage={stage} />
+          ))}
+        </ol>
+      )}
+      {outcome ? (
+        <OutcomePanel outcome={outcome} tripId={tripId} />
+      ) : (
+        trip && <DaySkeletons days={trip.days} />
+      )}
+    </>
+  );
+}
+
+/** S6 Planning in progress (T-126, PLAN-07): stage rows from the job's own events. */
+export function PlanningPage() {
+  const { tripId = "", jobId = "" } = useParams();
+  const trip = useTrip(tripId);
+  return (
+    <div className="min-h-screen">
+      <header className="border-b border-line bg-surface px-6 py-4">
+        <Link to="/dashboard" className={buttonVariants({ variant: "ghost", size: "sm" })}>
+          <ArrowLeft aria-hidden="true" />
+          Your trips
+        </Link>
+      </header>
+      <main className="mx-auto max-w-3xl px-6 py-10">
+        {/* Keyed by job: "Try again" starts a new job, and its progress starts fresh. */}
+        <PlanningView key={jobId} jobId={jobId} tripId={tripId} trip={trip.data} />
+      </main>
+    </div>
+  );
+}

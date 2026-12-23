@@ -1,0 +1,82 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router";
+
+import { ApiError, apiFetch } from "@/lib/api/client";
+import type { Job, JobAccepted, JobEvent } from "@/lib/api/generated";
+
+import { followJob } from "./follow-job";
+import { progressOf } from "./stages";
+
+export const planningPath = (tripId: string, jobId: string) => `/trips/${tripId}/planning/${jobId}`;
+
+/**
+ * A job's progress from its events (PLAN-07). Mount it once per job (key the
+ * component by job id): it streams from the first event and stops at the end.
+ */
+export function useJobProgress(jobId: string) {
+  const [events, setEvents] = useState<JobEvent[]>([]);
+  const [job, setJob] = useState<Job | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [polling, setPolling] = useState(false);
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    const controller = new AbortController();
+    followJob(jobId, {
+      signal: controller.signal,
+      onEvents: (fresh) => setEvents((seen) => [...seen, ...fresh]),
+      onMode: (mode) => setPolling(mode === "polling"),
+    })
+      .then((ended) => {
+        setJob(ended);
+        // The trip's status changed (in_review, or back to draft).
+        void queryClient.invalidateQueries({ queryKey: ["trips"] });
+        void queryClient.invalidateQueries({ queryKey: ["trip", ended.trip_id] });
+      })
+      .catch((caught: unknown) => {
+        if (!controller.signal.aborted) setError(caught);
+      });
+    return () => controller.abort();
+  }, [jobId, queryClient]);
+
+  const progress = useMemo(() => progressOf(events), [events]);
+  return { progress, job, error, polling };
+}
+
+/** The job a 409 `job_active` names: the trip is already being planned (§13.4). */
+function activeJobOf(error: unknown): string | null {
+  if (!(error instanceof ApiError) || error.code !== "job_active") return null;
+  const jobId = error.details.job_id;
+  return typeof jobId === "string" ? jobId : null;
+}
+
+/**
+ * `POST /trips/{id}/generate`, then to the planning screen. If the trip is already
+ * being planned, that job is followed instead of failing.
+ */
+export function useStartPlanning(tripId: string, { replace = false }: { replace?: boolean } = {}) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      try {
+        const accepted = await apiFetch<JobAccepted>(`/trips/${tripId}/generate`, { method: "POST" });
+        return accepted.job_id;
+      } catch (error) {
+        const active = activeJobOf(error);
+        if (active) return active;
+        throw error;
+      }
+    },
+    onSuccess: (jobId) => {
+      void queryClient.invalidateQueries({ queryKey: ["trips"] });
+      navigate(planningPath(tripId, jobId), { replace });
+    },
+  });
+}
+
+/** What to tell the user when planning couldn't start (§17 wording comes from the API). */
+export function startError(error: unknown): string {
+  return error instanceof ApiError ? error.message : "Something went wrong. Please try again.";
+}

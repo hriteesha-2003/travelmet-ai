@@ -94,6 +94,11 @@ Every API route lives under `/api/v1` (blueprint §12.2 paths are relative to it
 `/api/v1/auth/register`); `/health` is also served at the root for container checks.
 http://localhost:5173/styleguide shows the design tokens and every primitive (blueprint §14).
 
+Planning (T-126): a draft trip's card has **Plan this trip**. It starts the job and
+opens `/trips/{id}/planning/{jobId}`, where each stage appears as the worker reports
+it. The page reads the event stream with `fetch` and falls back to polling. When the
+plan is ready, it links to the review page.
+
 Design system: tokens live in `src/index.css`; primitives in `src/design-system/primitives/`
 (shadcn/ui components restyled with the tokens). Add more with
 `npx shadcn@4 add <name>`, then check `package.json` for any package it added.

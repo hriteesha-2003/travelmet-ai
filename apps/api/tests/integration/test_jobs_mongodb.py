@@ -91,6 +91,25 @@ def test_one_active_job_per_trip() -> None:
     asyncio.run(with_db(one_active_job_per_trip))
 
 
+async def active_jobs_of_trips(db: Database) -> None:
+    """T-126: a page of trips learns each one's job in progress in one query."""
+    jobs = JobRepository(db)
+    running = await jobs.insert(job_doc("trip_a", status="running"))
+    await jobs.insert(job_doc("trip_b", status="failed"))
+    queued = await jobs.insert(job_doc("trip_c"))
+    await jobs.insert(job_doc("trip_d", user_id="u2"))
+
+    found = await jobs.active_for_trips(user_id="u1", trip_ids=["trip_a", "trip_b", "trip_d"])
+
+    assert found == {"trip_a": running}
+    assert await jobs.active_for_trips(user_id="u1", trip_ids=["trip_c"]) == {"trip_c": queued}
+    assert await jobs.active_for_trips(user_id="u1", trip_ids=[]) == {}
+
+
+def test_a_page_of_trips_finds_its_active_jobs() -> None:
+    asyncio.run(with_db(active_jobs_of_trips))
+
+
 async def claim_and_finish(db: Database) -> None:
     jobs = JobRepository(db)
     job_id = await jobs.insert(job_doc("trip_c"))

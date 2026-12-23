@@ -24,6 +24,7 @@ from app.integrations.places import OverpassPlaces
 from app.integrations.timezones import TimeZoneLookup
 from app.modules.destinations import coverage as coverage_tiers
 from app.modules.destinations.repository import DestinationRepository
+from app.modules.jobs.repository import JobRepository
 from app.modules.trips.options import MAX_MONTHS_AHEAD
 from app.modules.trips.repository import Group, PageKey, TripRepository
 from app.modules.trips.schemas import Trip, TripCreate, TripPage
@@ -77,9 +78,11 @@ def _group_of(doc: Document, today: date) -> Group:
     return "in_review" if doc["status"] == "in_review" else "upcoming"
 
 
-def to_trip(doc: Document, today: date) -> Trip:
+def to_trip(doc: Document, today: date, active_job_id: str | None = None) -> Trip:
     fields = {k: v for k, v in doc.items() if k not in ("_id", "user_id")}
-    return Trip(id=str(doc["_id"]), group=_group_of(doc, today), **fields)
+    return Trip(
+        id=str(doc["_id"]), group=_group_of(doc, today), active_job_id=active_job_id, **fields
+    )
 
 
 async def create(
@@ -144,11 +147,14 @@ async def create(
     return to_trip(doc, now.date())
 
 
-async def get(repo: TripRepository, *, user_id: str, trip_id: str, now: datetime) -> Trip:
+async def get(
+    repo: TripRepository, jobs: JobRepository, *, user_id: str, trip_id: str, now: datetime
+) -> Trip:
     doc = await repo.get(user_id=user_id, trip_id=trip_id)
     if doc is None:
         raise not_found("trip")
-    return to_trip(doc, now.date())
+    active = await jobs.active_for_trips(user_id=user_id, trip_ids=[str(doc["_id"])])
+    return to_trip(doc, now.date(), active.get(str(doc["_id"])))
 
 
 # --- cursors: opaque to clients, {"s": start_date, "i": trip id} in base64url ----------
@@ -176,6 +182,7 @@ def decode_cursor(cursor: str) -> PageKey:
 
 async def list_trips(
     repo: TripRepository,
+    jobs: JobRepository,
     *,
     user_id: str,
     group: Group,
@@ -194,4 +201,7 @@ async def list_trips(
         next_cursor = encode_cursor(
             PageKey(start_date=last["start_date"], trip_id=str(last["_id"]))
         )
-    return TripPage(items=[to_trip(d, today) for d in page], next_cursor=next_cursor)
+    # One query for the page: each trip's job in progress, if any (§13.4).
+    active = await jobs.active_for_trips(user_id=user_id, trip_ids=[str(d["_id"]) for d in page])
+    items = [to_trip(d, today, active.get(str(d["_id"]))) for d in page]
+    return TripPage(items=items, next_cursor=next_cursor)

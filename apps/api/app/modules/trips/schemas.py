@@ -138,6 +138,10 @@ class Trip(BaseModel):
     out_of_date: bool
     created_at: datetime
     updated_at: datetime
+    active_job_id: str | None = Field(
+        default=None,
+        description="The trip's queued or running job, so the UI can follow it (§13.4).",
+    )
 
 
 class TripPage(BaseModel):
