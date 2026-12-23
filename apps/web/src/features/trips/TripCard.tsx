@@ -1,9 +1,9 @@
 import { CalendarDays, Users, Wallet } from "lucide-react";
 import { Link } from "react-router";
 
+import { CoverageBadge } from "@/design-system/honest-data/CoverageBadge";
 import { Badge } from "@/design-system/primitives/badge";
 import { buttonVariants } from "@/design-system/primitives/button";
-import { CoverageBadge } from "@/features/destinations/CoverageBadge";
 import { PlanTripButton } from "@/features/planning/PlanTripButton";
 import { planningPath } from "@/features/planning/usePlanning";
 import type { Trip } from "@/lib/api/generated";

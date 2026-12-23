@@ -1,10 +1,12 @@
 import { Ban } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { fullDate, money, moneyRange, percent } from "@/features/itinerary/format";
-import { reasonText, sourceLabel } from "@/features/itinerary/source";
-import { SourceBadge, SourcePill, Unavailable } from "@/features/itinerary/SourceBadge";
+import { reasonText, sourceLabel } from "@/design-system/honest-data/source";
+import { CompletenessNote } from "@/design-system/honest-data/CompletenessNote";
+import { RangeValue } from "@/design-system/honest-data/RangeValue";
+import { SourceBadge, SourcePill, UnavailableValue } from "@/design-system/honest-data/SourceBadge";
 import type { BudgetLine, Fx, ItineraryBudget, SourceRef, Trip, VersionRead } from "@/lib/api/generated";
+import { fullDate, money, percent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const CATEGORY: Record<BudgetLine["category"], string> = {
@@ -23,7 +25,6 @@ const STATUS: Record<SourceRef["status"], string> = {
   unavailable: "Unavailable",
 };
 
-const unknownNote = (n: number) => `${n} ${n === 1 ? "item has" : "items have"} unknown costs`;
 const plusUnknown = (n: number) => `plus ${n} ${n === 1 ? "item" : "items"} with unknown costs`;
 
 /** "nights × rooms × …": the line's formula, without the "Calculated:" the badge already says. */
@@ -135,7 +136,6 @@ function Inputs({ inputs }: { inputs: SourceRef[] }) {
 function Line({ line, total }: { line: BudgetLine; total: number }) {
   const { value, source } = line.amount;
   const share = value && total > 0 ? value.typical_minor / total : 0;
-  const range = value ? moneyRange(value).range : null;
   const id = `budget-line-${line.category}`;
   return (
     <li aria-labelledby={id} className="flex flex-col gap-1.5" data-line={line.category}>
@@ -146,19 +146,13 @@ function Line({ line, total }: { line: BudgetLine; total: number }) {
         <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-small text-ink-900">
           {value ? (
             <>
-              <Amount minor={value.typical_minor} currency={value.currency} className="font-medium" />
-              {range && (
-                <span className="tabular text-caption text-ink-600">
-                  <span className="sr-only">range </span>
-                  {range}
-                </span>
-              )}
+              <RangeValue value={value} className="font-medium" />
               <span className="text-caption text-ink-600">· {STATUS[source.status]}</span>
+              <SourceBadge source={source} />
             </>
           ) : (
-            <Unavailable />
+            <UnavailableValue source={source} />
           )}
-          <SourceBadge source={source} />
         </p>
       </div>
       {value && (
@@ -249,7 +243,6 @@ export function BudgetView({ version, trip }: { version: Pick<VersionRead, "budg
   const { currency } = budget;
   const over = budget.remaining_minor !== null && budget.remaining_minor < 0;
   const budgetText = money(trip.budget.amount_minor, trip.budget.currency);
-  const range = budget.low_minor !== budget.high_minor;
 
   return (
     <section aria-labelledby="budget-heading" className="flex flex-col gap-6">
@@ -260,24 +253,11 @@ export function BudgetView({ version, trip }: { version: Pick<VersionRead, "budg
         <div className="flex flex-wrap items-center justify-between gap-6">
           <div className="flex min-w-0 flex-col gap-1">
             <p className="text-caption text-ink-600">Typical total</p>
-            <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-              <Amount
-                minor={budget.typical_minor}
-                currency={currency}
-                className="font-display text-display-sm text-ink-900"
-              />
+            <p className="flex flex-wrap items-start gap-x-2 gap-y-1">
+              <RangeValue value={budget} size="display" stacked />
               {budget.source && <SourceBadge source={budget.source} />}
             </p>
-            {range && (
-              <p className="tabular text-small text-ink-600">
-                <span className="sr-only">Range </span>
-                <Amount minor={budget.low_minor} currency={currency} />–
-                <Amount minor={budget.high_minor} currency={currency} />
-              </p>
-            )}
-            {budget.unknown_items > 0 && (
-              <p className="text-caption text-ink-600">{unknownNote(budget.unknown_items)}, not included</p>
-            )}
+            <CompletenessNote count={budget.unknown_items} />
           </div>
           {budget.utilisation !== null && (
             <UtilisationRing used={budget.utilisation} over={over} budgetText={budgetText} />

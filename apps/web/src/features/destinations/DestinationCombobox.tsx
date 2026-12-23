@@ -2,15 +2,15 @@ import { Command as CommandPrimitive } from "cmdk";
 import { Loader2, MapPin, SearchIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
+import { CoverageBadge } from "@/design-system/honest-data/CoverageBadge";
+import { CoverageBanner } from "@/design-system/honest-data/CoverageBanner";
 import { Button } from "@/design-system/primitives/button";
 import { Label } from "@/design-system/primitives/label";
 import { ApiError } from "@/lib/api/client";
 import type { DestinationSuggestion } from "@/lib/api/generated";
 import { cn } from "@/lib/utils";
 
-import { COVERAGE } from "./coverage";
 import { coverageCounts } from "./coverage-counts";
-import { CoverageBadge } from "./CoverageBadge";
 import { placeLabel } from "./place-label";
 import {
   MIN_QUERY_LENGTH,
@@ -195,25 +195,14 @@ export function DestinationCombobox({
         </p>
       )}
       {value && (
-        <p
-          id={`${id}-coverage`}
-          aria-live="polite"
-          className="flex flex-wrap items-center gap-2 text-sm text-ink-600"
-        >
+        <div id={`${id}-coverage`} aria-live="polite" className="text-sm text-ink-600">
           {checkingCoverage ? (
             <span>Checking map coverage…</span>
           ) : (
-            <>
-              <CoverageBadge tier={value.coverage.tier} />
-              <span>{COVERAGE[value.coverage.tier].meaning}</span>
-              {coverageCounts(value.coverage) && (
-                <span className="basis-full text-caption">
-                  {coverageCounts(value.coverage)}
-                </span>
-              )}
-            </>
+            // §14: the coverage banner, shown when a trip is created.
+            <CoverageBanner tier={value.coverage.tier} detail={coverageCounts(value.coverage)} />
           )}
-        </p>
+        </div>
       )}
     </div>
   );

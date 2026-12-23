@@ -4,13 +4,13 @@ import L from "leaflet";
 import { useEffect, useMemo, useState } from "react";
 import { MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from "react-leaflet";
 
+import { isApproximate } from "@/design-system/honest-data/source";
+import { FactValue } from "@/design-system/honest-data/SourceBadge";
 import type { VersionRead } from "@/lib/api/generated";
+import { km, minutes } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { dayBorder, dayColour, dayStroke } from "../day";
-import { km, minutes } from "../format";
-import { isApproximate } from "../source";
-import { FactValue } from "../SourceBadge";
 import { boundsOf, mapDays, type MapDay, type MapStop } from "./map-data";
 
 /**

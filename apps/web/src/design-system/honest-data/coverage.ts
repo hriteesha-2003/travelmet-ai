@@ -1,4 +1,4 @@
-import type { BadgeVariant } from "./badge-variant";
+import type { BadgeVariant } from "@/design-system/honest-data/badge-variant";
 import type { Coverage } from "@/lib/api/generated";
 
 export type CoverageTier = Coverage["tier"];

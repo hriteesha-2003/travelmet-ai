@@ -2,6 +2,9 @@ import { CalendarDays, List, Map as MapIcon, Users, Wallet } from "lucide-react"
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { Skeleton } from "@/design-system/primitives/skeleton";
+import { CoverageBanner } from "@/design-system/honest-data/CoverageBanner";
+import { IssueCallout } from "@/design-system/honest-data/IssueCallout";
+import { byConcern } from "@/design-system/honest-data/issues";
 import { BudgetView } from "@/features/budget/BudgetView";
 import { tripDates } from "@/features/trips/trip-format";
 import type { Trip, VersionRead } from "@/lib/api/generated";
@@ -140,6 +143,9 @@ export function ItineraryWorkspace({
   const shown: View = split && view === "itinerary" ? "map" : view;
   const showDays = split || view === "itinerary";
   const views: View[] = split ? ["map", "budget"] : ["itinerary", "map", "budget"];
+  // What the checks found (§14): a day's issues sit in that day, the rest above the days.
+  const issues = [...(version.issues ?? [])].sort(byConcern);
+  const tripIssues = issues.filter((issue) => issue.day == null);
   const viewSwitch = <ViewSwitch view={shown} views={views} onChange={setView} />;
 
   return (
@@ -170,15 +176,27 @@ export function ItineraryWorkspace({
         <BudgetMeter budget={version.budget} trip={trip} onDetails={() => setView("budget")} />
       </header>
 
+      {/* §14: a Map-only itinerary says so at the top; prices are unavailable throughout. */}
+      {trip.destination.tier === "map_only" && <CoverageBanner tier="map_only" />}
+
       {!split && viewSwitch}
 
       <div className="flex flex-col gap-6 xl:grid xl:grid-cols-12 xl:gap-8">
         {/* Hidden, not unmounted, behind another view: a marker click comes back to the same scroll. */}
         <div hidden={!showDays} className="flex flex-col gap-6 xl:col-span-7">
           <DayChips days={version.days.map((d) => d.day)} />
+          {tripIssues.length > 0 && (
+            <ul aria-label="Checks on the whole trip" className="flex flex-col gap-2">
+              {tripIssues.map((issue, i) => (
+                <li key={i}>
+                  <IssueCallout issue={issue} />
+                </li>
+              ))}
+            </ul>
+          )}
           <div className="flex flex-col gap-10">
             {version.days.map((day) => (
-              <DaySection key={day.day} day={day} />
+              <DaySection key={day.day} day={day} issues={issues.filter((issue) => issue.day === day.day)} />
             ))}
           </div>
         </div>

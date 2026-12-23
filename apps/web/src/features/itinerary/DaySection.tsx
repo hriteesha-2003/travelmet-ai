@@ -1,11 +1,12 @@
 import { Fragment } from "react";
 
-import type { Activity, Day } from "@/lib/api/generated";
+import { SourceBadge } from "@/design-system/honest-data/SourceBadge";
+import { IssueCallout } from "@/design-system/honest-data/IssueCallout";
+import type { Activity, Day, Issue } from "@/lib/api/generated";
+import { dayDate } from "@/lib/format";
 
 import { ActivityCard } from "./ActivityCard";
 import { dayAnchor, dayColour, stopsOf, type Stop } from "./day";
-import { dayDate } from "./format";
-import { SourceBadge } from "./SourceBadge";
 import { TravelLeg } from "./TravelLeg";
 import { WeatherStrip } from "./WeatherStrip";
 
@@ -36,8 +37,11 @@ function TimeSlotGroup({ label, stops }: { label: string; stops: Stop[] }) {
   );
 }
 
-/** One day of the itinerary (S8 DaySection): header, weather, notes and its three slots. */
-export function DaySection({ day }: { day: Day }) {
+/**
+ * One day of the itinerary (S8 DaySection): header, what the checks found about the
+ * day (§14 issue callouts), weather, notes and its three slots.
+ */
+export function DaySection({ day, issues = [] }: { day: Day; issues?: Issue[] }) {
   const stops = stopsOf(day);
   const headingId = `${dayAnchor(day.day)}-heading`;
   return (
@@ -55,6 +59,17 @@ export function DaySection({ day }: { day: Day }) {
           </p>
         )}
       </header>
+
+      {issues.length > 0 && (
+        <ul aria-label={`Checks on day ${day.day}`} className="flex flex-col gap-2">
+          {issues.map((issue, i) => (
+            <li key={i}>
+              {/* The day is this section's own heading. */}
+              <IssueCallout issue={issue} showDay={false} />
+            </li>
+          ))}
+        </ul>
+      )}
 
       <WeatherStrip weather={day.weather} />
 

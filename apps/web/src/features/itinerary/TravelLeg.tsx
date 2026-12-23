@@ -1,11 +1,10 @@
 import { Bus, Car, CarTaxiFront, Footprints } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { isApproximate } from "@/design-system/honest-data/source";
+import { FactValue } from "@/design-system/honest-data/SourceBadge";
 import type { Leg } from "@/lib/api/generated";
-
-import { km, minutes } from "./format";
-import { isApproximate } from "./source";
-import { FactValue } from "./SourceBadge";
+import { km, minutes } from "@/lib/format";
 
 const MODE: Record<Leg["mode"], { word: string; icon: ReactNode }> = {
   walk: { word: "walk", icon: <Footprints /> },

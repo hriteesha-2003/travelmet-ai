@@ -62,7 +62,7 @@ exports[`snapshots (T-127) > ActivityCard with a cost 1`] = `
         </span>
         <button
           aria-label="Source: Estimate · Dec 2026"
-          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3 border-amber-500/50 bg-amber-500/15"
+          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 border-amber-500/50 bg-amber-500/15"
           data-slot="tooltip-trigger"
           data-source="estimate"
           data-state="closed"
@@ -147,7 +147,7 @@ exports[`snapshots (T-127) > ActivityCard with a cost 1`] = `
       </h4>
       <button
         aria-label="Source: OpenStreetMap"
-        class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3 border-moss-600/40 bg-moss-600/10"
+        class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 border-moss-600/40 bg-moss-600/10"
         data-slot="tooltip-trigger"
         data-source="sourced"
         data-state="closed"
@@ -213,21 +213,28 @@ exports[`snapshots (T-127) > ActivityCard with a cost 1`] = `
       <span
         class="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1"
       >
-        <span>
+        <span
+          class="inline-flex flex-wrap items-baseline gap-x-1.5"
+        >
           <span
-            class="tabular"
+            class="inline-flex gap-x-2 flex-wrap items-baseline gap-y-1"
           >
-            ₹500
+            <span
+              class="tabular text-ink-900"
+              data-minor="50000"
+            >
+              ₹500
+            </span>
           </span>
           <span
             class="text-caption text-ink-600"
           >
-             per person
+            per person
           </span>
         </span>
         <button
           aria-label="Source: Estimate · Dec 2026"
-          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3 border-amber-500/50 bg-amber-500/15"
+          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 border-amber-500/50 bg-amber-500/15"
           data-slot="tooltip-trigger"
           data-source="estimate"
           data-state="closed"
@@ -293,7 +300,7 @@ exports[`snapshots (T-127) > ActivityCard with a cost 1`] = `
         A hilltop fort that fits your interest in history
         <button
           aria-label="Source: AI-written"
-          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3 border-line bg-surface"
+          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 border-line bg-surface"
           data-slot="tooltip-trigger"
           data-source="ai"
           data-state="closed"
@@ -444,7 +451,7 @@ exports[`snapshots (T-127) > ActivityCard with an unavailable cost 1`] = `
         </span>
         <button
           aria-label="Source: Estimate · Dec 2026"
-          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3 border-amber-500/50 bg-amber-500/15"
+          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 border-amber-500/50 bg-amber-500/15"
           data-slot="tooltip-trigger"
           data-source="estimate"
           data-state="closed"
@@ -529,7 +536,7 @@ exports[`snapshots (T-127) > ActivityCard with an unavailable cost 1`] = `
       </h4>
       <button
         aria-label="Source: OpenStreetMap"
-        class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3 border-moss-600/40 bg-moss-600/10"
+        class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 border-moss-600/40 bg-moss-600/10"
         data-slot="tooltip-trigger"
         data-source="sourced"
         data-state="closed"
@@ -595,49 +602,18 @@ exports[`snapshots (T-127) > ActivityCard with an unavailable cost 1`] = `
       <span
         class="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1"
       >
-        <span
-          class="text-ink-600"
-        >
-          <span
-            aria-hidden="true"
-          >
-            — 
-          </span>
-          Unavailable
-        </span>
         <button
-          aria-label="Source: Unavailable"
-          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3 border-line bg-surface text-ink-600"
+          aria-label="Unavailable: No entry-fee data for this place"
+          class="rounded-sm text-ink-600 underline decoration-dotted underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
           data-slot="tooltip-trigger"
-          data-source="unavailable"
           data-state="closed"
+          data-unavailable=""
           type="button"
         >
           <span
             aria-hidden="true"
           >
-            <svg
-              aria-hidden="true"
-              class="lucide lucide-ban"
-              fill="none"
-              height="24"
-              stroke="currentColor"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              viewBox="0 0 24 24"
-              width="24"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <circle
-                cx="12"
-                cy="12"
-                r="10"
-              />
-              <path
-                d="M4.929 4.929 19.07 19.071"
-              />
-            </svg>
+            — 
           </span>
           Unavailable
         </button>
@@ -657,7 +633,7 @@ exports[`snapshots (T-127) > ActivityCard with an unavailable cost 1`] = `
         Colourful market lanes for photography
         <button
           aria-label="Source: AI-written"
-          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3 border-line bg-surface"
+          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 border-line bg-surface"
           data-slot="tooltip-trigger"
           data-source="ai"
           data-state="closed"
@@ -760,18 +736,47 @@ exports[`snapshots (T-127) > BudgetMeter 1`] = `
       class="flex flex-wrap items-baseline gap-x-2"
     >
       <span
-        class="tabular text-h3"
+        class="inline-flex gap-x-2 flex-wrap items-baseline gap-y-1"
       >
-        ₹36,850
-      </span>
-      <span
-        class="tabular text-caption text-ink-600"
-      >
-        ₹27,940–₹47,410
+        <span
+          class="tabular text-ink-900 text-h3"
+          data-minor="3685000"
+        >
+          ₹36,850
+        </span>
+        <span
+          class="tabular text-caption text-ink-600"
+        >
+          <span
+            class="sr-only"
+          >
+            range 
+          </span>
+          <span
+            data-minor="2794000"
+          >
+            ₹27,940
+          </span>
+          <span
+            aria-hidden="true"
+          >
+            –
+          </span>
+          <span
+            class="sr-only"
+          >
+             to 
+          </span>
+          <span
+            data-minor="4741000"
+          >
+            ₹47,410
+          </span>
+        </span>
       </span>
       <button
         aria-label="Source: Calculated"
-        class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3 border-line bg-sand-200"
+        class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 border-line bg-sand-200"
         data-slot="tooltip-trigger"
         data-source="calculated"
         data-state="closed"
@@ -864,6 +869,7 @@ exports[`snapshots (T-127) > BudgetMeter 1`] = `
     </p>
     <p
       class="text-caption text-ink-600"
+      data-completeness="2"
     >
       2 items have unknown costs
     </p>
@@ -903,7 +909,7 @@ exports[`snapshots (T-127) > DaySection: day 1 of the proposed plan 1`] = `
         Forts and old markets
         <button
           aria-label="Source: AI-written"
-          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3 border-line bg-surface"
+          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 border-line bg-surface"
           data-slot="tooltip-trigger"
           data-source="ai"
           data-state="closed"
@@ -1033,7 +1039,7 @@ exports[`snapshots (T-127) > DaySection: day 1 of the proposed plan 1`] = `
       </span>
       <button
         aria-label="Source: Forecast"
-        class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3 border-sky-500/40 bg-sky-500/10"
+        class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 border-sky-500/40 bg-sky-500/10"
         data-slot="tooltip-trigger"
         data-source="forecast"
         data-state="closed"
@@ -1088,7 +1094,7 @@ exports[`snapshots (T-127) > DaySection: day 1 of the proposed plan 1`] = `
         About 3 km of walking today
         <button
           aria-label="Source: Calculated"
-          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3 border-line bg-sand-200"
+          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 border-line bg-sand-200"
           data-slot="tooltip-trigger"
           data-source="calculated"
           data-state="closed"
@@ -1228,7 +1234,7 @@ exports[`snapshots (T-127) > DaySection: day 1 of the proposed plan 1`] = `
               </span>
               <button
                 aria-label="Source: Estimate · Dec 2026"
-                class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3 border-amber-500/50 bg-amber-500/15"
+                class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 border-amber-500/50 bg-amber-500/15"
                 data-slot="tooltip-trigger"
                 data-source="estimate"
                 data-state="closed"
@@ -1313,7 +1319,7 @@ exports[`snapshots (T-127) > DaySection: day 1 of the proposed plan 1`] = `
             </h4>
             <button
               aria-label="Source: OpenStreetMap"
-              class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3 border-moss-600/40 bg-moss-600/10"
+              class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 border-moss-600/40 bg-moss-600/10"
               data-slot="tooltip-trigger"
               data-source="sourced"
               data-state="closed"
@@ -1379,21 +1385,28 @@ exports[`snapshots (T-127) > DaySection: day 1 of the proposed plan 1`] = `
             <span
               class="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1"
             >
-              <span>
+              <span
+                class="inline-flex flex-wrap items-baseline gap-x-1.5"
+              >
                 <span
-                  class="tabular"
+                  class="inline-flex gap-x-2 flex-wrap items-baseline gap-y-1"
                 >
-                  ₹500
+                  <span
+                    class="tabular text-ink-900"
+                    data-minor="50000"
+                  >
+                    ₹500
+                  </span>
                 </span>
                 <span
                   class="text-caption text-ink-600"
                 >
-                   per person
+                  per person
                 </span>
               </span>
               <button
                 aria-label="Source: Estimate · Dec 2026"
-                class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3 border-amber-500/50 bg-amber-500/15"
+                class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 border-amber-500/50 bg-amber-500/15"
                 data-slot="tooltip-trigger"
                 data-source="estimate"
                 data-state="closed"
@@ -1459,7 +1472,7 @@ exports[`snapshots (T-127) > DaySection: day 1 of the proposed plan 1`] = `
               A hilltop fort that fits your interest in history
               <button
                 aria-label="Source: AI-written"
-                class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3 border-line bg-surface"
+                class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 border-line bg-surface"
                 data-slot="tooltip-trigger"
                 data-source="ai"
                 data-state="closed"
@@ -1616,7 +1629,7 @@ exports[`snapshots (T-127) > DaySection: day 1 of the proposed plan 1`] = `
               </span>
               <button
                 aria-label="Source: Calculated"
-                class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3 border-line bg-sand-200"
+                class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 border-line bg-sand-200"
                 data-slot="tooltip-trigger"
                 data-source="calculated"
                 data-state="closed"
@@ -1702,7 +1715,7 @@ exports[`snapshots (T-127) > DaySection: day 1 of the proposed plan 1`] = `
               </span>
               <button
                 aria-label="Source: OSRM"
-                class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3 border-moss-600/40 bg-moss-600/10"
+                class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 border-moss-600/40 bg-moss-600/10"
                 data-slot="tooltip-trigger"
                 data-source="sourced"
                 data-state="closed"
@@ -1799,7 +1812,7 @@ exports[`snapshots (T-127) > DaySection: day 1 of the proposed plan 1`] = `
               </span>
               <button
                 aria-label="Source: Estimate · Dec 2026"
-                class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3 border-amber-500/50 bg-amber-500/15"
+                class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 border-amber-500/50 bg-amber-500/15"
                 data-slot="tooltip-trigger"
                 data-source="estimate"
                 data-state="closed"
@@ -1884,7 +1897,7 @@ exports[`snapshots (T-127) > DaySection: day 1 of the proposed plan 1`] = `
             </h4>
             <button
               aria-label="Source: OpenStreetMap"
-              class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3 border-moss-600/40 bg-moss-600/10"
+              class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 border-moss-600/40 bg-moss-600/10"
               data-slot="tooltip-trigger"
               data-source="sourced"
               data-state="closed"
@@ -1950,49 +1963,18 @@ exports[`snapshots (T-127) > DaySection: day 1 of the proposed plan 1`] = `
             <span
               class="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1"
             >
-              <span
-                class="text-ink-600"
-              >
-                <span
-                  aria-hidden="true"
-                >
-                  — 
-                </span>
-                Unavailable
-              </span>
               <button
-                aria-label="Source: Unavailable"
-                class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3 border-line bg-surface text-ink-600"
+                aria-label="Unavailable: No entry-fee data for this place"
+                class="rounded-sm text-ink-600 underline decoration-dotted underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 data-slot="tooltip-trigger"
-                data-source="unavailable"
                 data-state="closed"
+                data-unavailable=""
                 type="button"
               >
                 <span
                   aria-hidden="true"
                 >
-                  <svg
-                    aria-hidden="true"
-                    class="lucide lucide-ban"
-                    fill="none"
-                    height="24"
-                    stroke="currentColor"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    viewBox="0 0 24 24"
-                    width="24"
-                    xmlns="http://www.w3.org/2000/svg"
-                  >
-                    <circle
-                      cx="12"
-                      cy="12"
-                      r="10"
-                    />
-                    <path
-                      d="M4.929 4.929 19.07 19.071"
-                    />
-                  </svg>
+                  — 
                 </span>
                 Unavailable
               </button>
@@ -2012,7 +1994,7 @@ exports[`snapshots (T-127) > DaySection: day 1 of the proposed plan 1`] = `
               Colourful market lanes for photography
               <button
                 aria-label="Source: AI-written"
-                class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3 border-line bg-surface"
+                class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 border-line bg-surface"
                 data-slot="tooltip-trigger"
                 data-source="ai"
                 data-state="closed"
@@ -2174,7 +2156,7 @@ exports[`snapshots (T-127) > TravelLeg as a straight-line estimate 1`] = `
         </span>
         <button
           aria-label="Source: Calculated"
-          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3 border-line bg-sand-200"
+          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 border-line bg-sand-200"
           data-slot="tooltip-trigger"
           data-source="calculated"
           data-state="closed"
@@ -2260,7 +2242,7 @@ exports[`snapshots (T-127) > TravelLeg as a straight-line estimate 1`] = `
         </span>
         <button
           aria-label="Source: Calculated"
-          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3 border-line bg-sand-200"
+          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 border-line bg-sand-200"
           data-slot="tooltip-trigger"
           data-source="calculated"
           data-state="closed"
@@ -2396,7 +2378,7 @@ exports[`snapshots (T-127) > TravelLeg from OSRM 1`] = `
         </span>
         <button
           aria-label="Source: Calculated"
-          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3 border-line bg-sand-200"
+          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 border-line bg-sand-200"
           data-slot="tooltip-trigger"
           data-source="calculated"
           data-state="closed"
@@ -2482,7 +2464,7 @@ exports[`snapshots (T-127) > TravelLeg from OSRM 1`] = `
         </span>
         <button
           aria-label="Source: OSRM"
-          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3 border-moss-600/40 bg-moss-600/10"
+          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 border-moss-600/40 bg-moss-600/10"
           data-slot="tooltip-trigger"
           data-source="sourced"
           data-state="closed"
@@ -2612,7 +2594,7 @@ exports[`snapshots (T-127) > WeatherStrip: a forecast 1`] = `
     </span>
     <button
       aria-label="Source: Forecast"
-      class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3 border-sky-500/40 bg-sky-500/10"
+      class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 border-sky-500/40 bg-sky-500/10"
       data-slot="tooltip-trigger"
       data-source="forecast"
       data-state="closed"
@@ -2714,7 +2696,7 @@ exports[`snapshots (T-127) > WeatherStrip: typical for these dates 1`] = `
     </span>
     <button
       aria-label="Source: Typical for these dates"
-      class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3 border-sky-500/40 bg-sky-500/10"
+      class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 border-sky-500/40 bg-sky-500/10"
       data-slot="tooltip-trigger"
       data-source="typical"
       data-state="closed"
@@ -2779,8 +2761,13 @@ exports[`snapshots (T-127) > WeatherStrip: unavailable 1`] = `
   >
     <span>
       Weather 
-      <span
-        class="text-ink-600"
+      <button
+        aria-label="Unavailable: No data from our sources"
+        class="rounded-sm text-ink-600 underline decoration-dotted underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        data-slot="tooltip-trigger"
+        data-state="closed"
+        data-unavailable=""
+        type="button"
       >
         <span
           aria-hidden="true"
@@ -2788,44 +2775,8 @@ exports[`snapshots (T-127) > WeatherStrip: unavailable 1`] = `
           — 
         </span>
         Unavailable
-      </span>
+      </button>
     </span>
-    <button
-      aria-label="Source: Unavailable"
-      class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3 border-line bg-surface text-ink-600"
-      data-slot="tooltip-trigger"
-      data-source="unavailable"
-      data-state="closed"
-      type="button"
-    >
-      <span
-        aria-hidden="true"
-      >
-        <svg
-          aria-hidden="true"
-          class="lucide lucide-ban"
-          fill="none"
-          height="24"
-          stroke="currentColor"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          viewBox="0 0 24 24"
-          width="24"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <circle
-            cx="12"
-            cy="12"
-            r="10"
-          />
-          <path
-            d="M4.929 4.929 19.07 19.071"
-          />
-        </svg>
-      </span>
-      Unavailable
-    </button>
   </div>
 </DocumentFragment>
 `;

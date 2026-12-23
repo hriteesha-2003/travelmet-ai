@@ -1771,6 +1771,36 @@
         "title": "SourceRef",
         "type": "object"
       },
+      "SupportedDestination": {
+        "properties": {
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "country"
+        ],
+        "title": "SupportedDestination",
+        "type": "object"
+      },
       "TimeZone": {
         "properties": {
           "source": {
@@ -2963,6 +2993,47 @@
           }
         ],
         "summary": "Search Destinations",
+        "tags": [
+          "destinations"
+        ]
+      }
+    },
+    "/api/v1/destinations/supported": {
+      "get": {
+        "description": "The curated destinations, where every feature works, prices included (§8.6).\n\nAn Insufficient trip names them, since it can't be planned (§8.7, T-133).",
+        "operationId": "supported_destinations_api_v1_destinations_supported_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SupportedDestination"
+                  },
+                  "title": "Response Supported Destinations Api V1 Destinations Supported Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Supported Destinations",
         "tags": [
           "destinations"
         ]

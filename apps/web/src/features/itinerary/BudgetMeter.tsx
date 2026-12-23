@@ -1,7 +1,8 @@
+import { CompletenessNote } from "@/design-system/honest-data/CompletenessNote";
+import { RangeValue } from "@/design-system/honest-data/RangeValue";
+import { SourceBadge, UnavailableValue } from "@/design-system/honest-data/SourceBadge";
 import type { ItineraryBudget, Trip } from "@/lib/api/generated";
-
-import { money, percent } from "./format";
-import { SourceBadge, Unavailable } from "./SourceBadge";
+import { money, percent } from "@/lib/format";
 
 /**
  * The header's budget meter (S8): the typical total against the trip's budget,
@@ -22,7 +23,7 @@ export function BudgetMeter({
     return (
       <div className="text-small text-ink-900">
         <p className="text-caption text-ink-600">Estimated cost</p>
-        <Unavailable /> <span className="text-ink-600">· no price data for this destination</span>
+        <UnavailableValue /> <span className="text-ink-600">· no price data for this destination</span>
       </div>
     );
   }
@@ -35,12 +36,7 @@ export function BudgetMeter({
     <div className="flex min-w-56 flex-col gap-1.5 text-small text-ink-900">
       <p className="text-caption text-ink-600">Estimated cost</p>
       <p className="flex flex-wrap items-baseline gap-x-2">
-        <span className="tabular text-h3">{money(budget.typical_minor, currency)}</span>
-        {budget.low_minor !== budget.high_minor && (
-          <span className="tabular text-caption text-ink-600">
-            {money(budget.low_minor, currency)}–{money(budget.high_minor, currency)}
-          </span>
-        )}
+        <RangeValue value={budget} size="h3" />
         {budget.source && <SourceBadge source={budget.source} />}
       </p>
       {used !== null ? (
@@ -70,11 +66,7 @@ export function BudgetMeter({
       ) : (
         <p className="text-caption text-ink-600">Can't compare with your budget: currency conversion unavailable</p>
       )}
-      {budget.unknown_items > 0 && (
-        <p className="text-caption text-ink-600">
-          {budget.unknown_items} {budget.unknown_items === 1 ? "item has" : "items have"} unknown costs
-        </p>
-      )}
+      <CompletenessNote count={budget.unknown_items} />
       {onDetails && (
         <button
           type="button"

@@ -121,6 +121,10 @@ the backend's own rules, and a contract test keeps them that way (ADR 0021).
 Design system: tokens live in `src/index.css`; primitives in `src/design-system/primitives/`
 (shadcn/ui components restyled with the tokens). Add more with
 `npx shadcn@4 add <name>`, then check `package.json` for any package it added.
+The honest-data components (§14) live in `src/design-system/honest-data/`. These are
+SourceBadge, the unavailable value, the range value, the completeness note, the
+coverage banner and the issue callout. `/styleguide` shows every state of each
+(ADR 0022).
 
 Checks: `npm run lint`, `npm test`, `npm run typecheck`, `npm run build`.
 

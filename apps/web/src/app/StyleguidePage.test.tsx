@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { Providers } from "./providers";
 import { StyleguidePage } from "./StyleguidePage";
-import { PRIMITIVES } from "./styleguide-primitives";
+import { HONEST_DATA, PRIMITIVES } from "./styleguide-primitives";
 
 function renderStyleguide() {
   const router = createMemoryRouter([{ path: "/", element: <StyleguidePage /> }]);
@@ -27,6 +27,13 @@ describe("Styleguide", () => {
     const section = screen.getByRole("region", { name });
     expect(section).toBeInTheDocument();
     // The section holds a real component, not just its heading.
+    expect(section.childElementCount).toBeGreaterThan(1);
+  });
+
+  it.each(HONEST_DATA)("shows the honest-data states of %s (T-133)", (name) => {
+    renderStyleguide();
+
+    const section = screen.getByRole("region", { name });
     expect(section.childElementCount).toBeGreaterThan(1);
   });
 

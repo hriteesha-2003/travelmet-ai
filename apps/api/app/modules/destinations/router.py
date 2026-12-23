@@ -9,7 +9,11 @@ from app.integrations.places import PlacesDep
 from app.modules.auth.dependencies import CurrentUserDep
 from app.modules.destinations import coverage, service
 from app.modules.destinations.repository import DestinationRepoDep
-from app.modules.destinations.schemas import Coverage, DestinationSearchResponse
+from app.modules.destinations.schemas import (
+    Coverage,
+    DestinationSearchResponse,
+    SupportedDestination,
+)
 
 router = APIRouter(prefix="/destinations", tags=["destinations"])
 
@@ -28,6 +32,17 @@ async def search_destinations(
     503 `geocoding_unavailable` when Photon fails and nothing is cached.
     """
     return await service.search(geocoder, repo, q, limit)
+
+
+@router.get("/supported")
+async def supported_destinations(
+    _user: CurrentUserDep, repo: DestinationRepoDep
+) -> list[SupportedDestination]:
+    """The curated destinations, where every feature works, prices included (§8.6).
+
+    An Insufficient trip names them, since it can't be planned (§8.7, T-133).
+    """
+    return await coverage.supported(repo)
 
 
 @router.get("/coverage")

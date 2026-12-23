@@ -189,10 +189,11 @@ describe("Review bar (T-130, S7, ITIN-03)", () => {
     renderPage();
 
     const panel = within(await screen.findByRole("region", { name: "This plan needs your review" }));
-    expect(panel.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-      "Day 2: Amber Fort is closed at this time on Saturday.", // critical first
-      "Day 1: A long walk.",
-    ]);
+    // Issue callouts (T-133), critical first: severity in words, the check, the day.
+    const items = panel.getAllByRole("listitem");
+    expect(items.map((li) => li.firstElementChild?.getAttribute("data-severity"))).toEqual(["critical", "warning"]);
+    expect(items[0]).toHaveTextContent(/^Critical.*Opening hours.*Day 2.*Amber Fort is closed at this time on Saturday\.$/);
+    expect(items[1]).toHaveTextContent(/^Warning.*Travel time.*Day 1.*A long walk\.$/);
     expect(button("Approve")).toBeDisabled();
     expect(button("Reject")).toBeEnabled();
 

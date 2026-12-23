@@ -2,8 +2,10 @@ import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router";
 
+import { CoverageBanner } from "@/design-system/honest-data/CoverageBanner";
 import { buttonVariants } from "@/design-system/primitives/button";
 import { EmptyState, ErrorState } from "@/design-system/primitives/states";
+import { useSupportedDestinations } from "@/features/destinations/useSupportedDestinations";
 import { PlanTripButton } from "@/features/planning/PlanTripButton";
 import { planningPath } from "@/features/planning/usePlanning";
 import { useTrip } from "@/features/trips/useTrips";
@@ -66,6 +68,8 @@ export function TripPage() {
   const trip = useTrip(tripId);
   const versionId = trip.data ? (trip.data.approved_version_id ?? trip.data.current_version_id) : null;
   const version = useVersion(versionId);
+  const insufficient = trip.data?.destination.tier === "insufficient";
+  const supported = useSupportedDestinations(insufficient && !versionId);
 
   const error = trip.error ?? version.error;
   let body: ReactNode;
@@ -87,6 +91,8 @@ export function TripPage() {
     body = (
       <>
         <TripNotice trip={trip.data} />
+        {/* §8.7: say why an Insufficient trip can't be planned, and where can. */}
+        {insufficient && <CoverageBanner tier="insufficient" supported={supported.data} className="mb-6" />}
         <EmptyState
           title="No plan yet"
           description={`Your trip to ${trip.data.destination.name} has no itinerary yet.`}

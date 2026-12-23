@@ -1,9 +1,8 @@
 import { CloudRain, Thermometer } from "lucide-react";
 
+import { SourceBadge, UnavailableValue } from "@/design-system/honest-data/SourceBadge";
 import type { FactWeather } from "@/lib/api/generated";
-
-import { percent } from "./format";
-import { SourceBadge, Unavailable } from "./SourceBadge";
+import { percent } from "@/lib/format";
 
 const degrees = (c: number) => `${Math.round(c)}°C`;
 
@@ -37,10 +36,10 @@ export function WeatherStrip({ weather }: { weather: FactWeather }) {
         </>
       ) : (
         <span>
-          Weather <Unavailable />
+          Weather <UnavailableValue source={weather.source} />
         </span>
       )}
-      <SourceBadge source={weather.source} />
+      {value && <SourceBadge source={weather.source} />}
     </div>
   );
 }

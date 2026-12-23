@@ -1,6 +1,8 @@
 import { AlertTriangle, Check, X } from "lucide-react";
 import { useId, useState } from "react";
 
+import { IssueCallout } from "@/design-system/honest-data/IssueCallout";
+import { byConcern } from "@/design-system/honest-data/issues";
 import { Button } from "@/design-system/primitives/button";
 import { Checkbox } from "@/design-system/primitives/checkbox";
 import { Label } from "@/design-system/primitives/label";
@@ -17,22 +19,19 @@ const DECIDED: Partial<Record<VersionRead["status"], string>> = {
   superseded: "A newer plan replaced this one.",
 };
 
-const SEVERITY_ORDER: Record<Issue["severity"], number> = { critical: 0, warning: 1, info: 2 };
-
-/** The `needs_review` issue panel (S7): each problem the checks found, worst first. */
+/** The `needs_review` issue panel (S7): each problem the checks found, worst first, as callouts. */
 function IssuePanel({ issues }: { issues: Issue[] }) {
-  const sorted = [...issues].sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
+  const sorted = [...issues].sort(byConcern);
   return (
-    <section aria-labelledby="review-issues" className="rounded-card border border-amber-500/50 bg-amber-500/10 p-4">
+    <section aria-labelledby="review-issues" className="rounded-card border border-line bg-surface p-4">
       <h2 id="review-issues" className="flex items-center gap-2 text-body font-medium text-ink-900">
         <AlertTriangle aria-hidden="true" className="size-4 text-ink-900" />
         This plan needs your review
       </h2>
-      <ul className="mt-2 flex flex-col gap-1 text-small text-ink-900">
+      <ul className="mt-3 flex flex-col gap-2">
         {sorted.map((issue, i) => (
           <li key={i}>
-            {issue.day != null && <span className="font-medium">Day {issue.day}: </span>}
-            {issue.message}
+            <IssueCallout issue={issue} />
           </li>
         ))}
       </ul>

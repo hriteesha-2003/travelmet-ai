@@ -847,6 +847,24 @@ export type SourceRef = {
 };
 
 /**
+ * SupportedDestination
+ */
+export type SupportedDestination = {
+    /**
+     * Country
+     */
+    country: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Slug
+     */
+    slug: string;
+};
+
+/**
  * TimeZone
  */
 export type TimeZone = {
@@ -1454,6 +1472,33 @@ export type SearchDestinationsApiV1DestinationsSearchGetResponses = {
 };
 
 export type SearchDestinationsApiV1DestinationsSearchGetResponse = SearchDestinationsApiV1DestinationsSearchGetResponses[keyof SearchDestinationsApiV1DestinationsSearchGetResponses];
+
+export type SupportedDestinationsApiV1DestinationsSupportedGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/destinations/supported';
+};
+
+export type SupportedDestinationsApiV1DestinationsSupportedGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type SupportedDestinationsApiV1DestinationsSupportedGetError = SupportedDestinationsApiV1DestinationsSupportedGetErrors[keyof SupportedDestinationsApiV1DestinationsSupportedGetErrors];
+
+export type SupportedDestinationsApiV1DestinationsSupportedGetResponses = {
+    /**
+     * Response Supported Destinations Api V1 Destinations Supported Get
+     *
+     * Successful Response
+     */
+    200: Array<SupportedDestination>;
+};
+
+export type SupportedDestinationsApiV1DestinationsSupportedGetResponse = SupportedDestinationsApiV1DestinationsSupportedGetResponses[keyof SupportedDestinationsApiV1DestinationsSupportedGetResponses];
 
 export type HealthApiV1HealthGetData = {
     body?: never;

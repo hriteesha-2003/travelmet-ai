@@ -57,7 +57,7 @@ describe("BudgetView (S9, T-129)", () => {
     expect(screen.getByText("₹36,850")).toBeInTheDocument();
     expect(screen.getByText("₹27,940")).toBeInTheDocument();
     expect(screen.getByText("₹47,410")).toBeInTheDocument();
-    expect(screen.getByText("2 items have unknown costs, not included")).toBeInTheDocument();
+    expect(screen.getByText("2 items have unknown costs")).toBeInTheDocument();
     expect(definition("Per person")).toHaveTextContent("₹18,425 · 2 travellers");
     expect(definition("Your budget")).toHaveTextContent("₹50,000");
     expect(definition("Left")).toHaveTextContent("₹13,150");
@@ -117,7 +117,8 @@ describe("BudgetView (S9, T-129)", () => {
     expect(activities).toHaveTextContent("— Unavailable");
     expect(activities).toHaveTextContent("No price data for this item");
     expect(activities.querySelector("[data-minor]")).toBeNull();
-    expect(within(activities).getByRole("button", { name: "Source: Unavailable" })).toBeInTheDocument();
+    expect(within(activities).getByRole("button", { name: "Unavailable: No price data for this item" })).toBeInTheDocument();
+    expect(within(activities).queryByRole("button", { name: /^Source:/ })).not.toBeInTheDocument();
   });
 
   it("shows the rate and date a converted budget used (S9)", () => {

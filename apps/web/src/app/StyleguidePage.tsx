@@ -3,6 +3,12 @@ import { useState, type ReactNode } from "react"
 import type { DateRange } from "react-day-picker"
 import { Link } from "react-router"
 
+import { CompletenessNote } from "@/design-system/honest-data/CompletenessNote"
+import { CoverageBanner } from "@/design-system/honest-data/CoverageBanner"
+import { ISSUE_EXAMPLES, RANGE_EXAMPLES, SOURCE_EXAMPLES } from "@/design-system/honest-data/examples"
+import { IssueCallout } from "@/design-system/honest-data/IssueCallout"
+import { RangeValue } from "@/design-system/honest-data/RangeValue"
+import { SourceBadge, UnavailableValue } from "@/design-system/honest-data/SourceBadge"
 import { Avatar, AvatarFallback } from "@/design-system/primitives/avatar"
 import { Badge } from "@/design-system/primitives/badge"
 import { Button, IconButton } from "@/design-system/primitives/button"
@@ -457,6 +463,66 @@ export function StyleguidePage() {
                 </Button>
               }
             />
+          </Section>
+        </div>
+      </section>
+
+      {/* ------------------------------------------------------- Honest-data states */}
+      <section aria-labelledby="honest-data" className="flex flex-col gap-4">
+        <h2 id="honest-data" className="text-h1 text-ink-900">
+          Honest-data states
+        </h2>
+        <p className="text-ink-600">
+          Blueprint §14: every value shows where it came from, or that it is unavailable.
+        </p>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Section id="honest-sourcebadge" title="SourceBadge">
+            {Object.entries(SOURCE_EXAMPLES).map(([kind, source]) => (
+              <SourceBadge key={kind} source={source} />
+            ))}
+          </Section>
+
+          <Section id="honest-unavailable-value" title="Unavailable value">
+            <span className="text-small">
+              Entry fee <UnavailableValue source={SOURCE_EXAMPLES.unavailable} />
+            </span>
+            <span className="text-small">
+              Without a source <UnavailableValue />
+            </span>
+          </Section>
+
+          <Section id="honest-range-value" title="Range value">
+            <RangeValue value={RANGE_EXAMPLES.range} size="h3" />
+            <RangeValue value={RANGE_EXAMPLES.single} />
+          </Section>
+
+          <Section id="honest-completeness-note" title="Completeness note">
+            <CompletenessNote count={2} />
+            <CompletenessNote count={1} />
+          </Section>
+
+          <Section id="honest-coverage-banner" title="Coverage banner">
+            <div className="flex w-full flex-col gap-2">
+              <CoverageBanner tier="curated" />
+              <CoverageBanner tier="map_only" detail="42 sights and 87 places to eat on OpenStreetMap within 5 km." />
+              <CoverageBanner
+                tier="insufficient"
+                supported={[
+                  { slug: "kolkata", name: "Kolkata", country: "India" },
+                  { slug: "jaipur", name: "Jaipur", country: "India" },
+                  { slug: "singapore", name: "Singapore", country: "Singapore" },
+                ]}
+              />
+              <CoverageBanner tier="unchecked" />
+            </div>
+          </Section>
+
+          <Section id="honest-issue-callout" title="Issue callout">
+            <div className="flex w-full flex-col gap-2">
+              {Object.entries(ISSUE_EXAMPLES).map(([severity, issue]) => (
+                <IssueCallout key={severity} issue={issue} />
+              ))}
+            </div>
           </Section>
         </div>
       </section>

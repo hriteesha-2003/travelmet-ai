@@ -1,10 +1,11 @@
 import { Clock, MapPin, Pin, Wallet } from "lucide-react";
 
+import { RangeValue } from "@/design-system/honest-data/RangeValue";
+import { FactValue, SourceBadge } from "@/design-system/honest-data/SourceBadge";
 import type { Activity } from "@/lib/api/generated";
+import { minutes } from "@/lib/format";
 
 import { ExternalLink } from "./ExternalLink";
-import { minutes, moneyRange } from "./format";
-import { FactValue, SourceBadge } from "./SourceBadge";
 
 const INTEREST: Record<Activity["why"]["tag"], string> = {
   history: "history",
@@ -74,16 +75,12 @@ export function ActivityCard({ activity }: { activity: Activity }) {
         <Wallet aria-hidden="true" className="size-3.5 shrink-0 text-ink-600" />
         <span className="sr-only">Cost per person: </span>
         <FactValue fact={activity.cost}>
-          {(value) => {
-            const { typical, range } = moneyRange(value);
-            return (
-              <span>
-                <span className="tabular">{typical}</span>
-                {range && <span className="tabular text-caption text-ink-600"> ({range})</span>}
-                <span className="text-caption text-ink-600"> per person</span>
-              </span>
-            );
-          }}
+          {(value) => (
+            <span className="inline-flex flex-wrap items-baseline gap-x-1.5">
+              <RangeValue value={value} />
+              <span className="text-caption text-ink-600">per person</span>
+            </span>
+          )}
         </FactValue>
       </div>
 

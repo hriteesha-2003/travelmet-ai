@@ -119,7 +119,7 @@ resume correctly, and approving a `needs_review` version needs an acknowledgemen
 
 - `/trips/:tripId/review` shows the trip's current version with the sticky review
   bar (Approve, Reject). A TripCard in review links to it. Since T-127 it renders
-  the full S8 workspace (ADR 0019); issue callouts are T-133.
+  the full S8 workspace (ADR 0019); issue callouts are T-133 (ADR 0022).
 - For `needs_review`, an issue panel lists each problem, critical first. Approve
   stays disabled until "I understand these issues" is ticked; Reject needs no
   acknowledgement.

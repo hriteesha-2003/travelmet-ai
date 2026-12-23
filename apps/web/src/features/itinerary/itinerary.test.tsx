@@ -4,17 +4,17 @@ import type { ReactNode } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { sourceLabel } from "@/design-system/honest-data/source";
 import { TooltipProvider } from "@/design-system/primitives/tooltip";
 import { TripCard } from "@/features/trips/TripCard";
 import type { Activity, Day, FactWeather, Leg, SourceRef, VersionRead } from "@/lib/api/generated";
+import { minutes, money } from "@/lib/format";
 import { GOLDEN, goldenVersion, jaipurTrip, type GoldenName } from "@/test/fixtures";
 
 import { ActivityCard } from "./ActivityCard";
 import { BudgetMeter } from "./BudgetMeter";
 import { DaySection } from "./DaySection";
-import { minutes, money } from "./format";
 import { ItineraryWorkspace } from "./ItineraryWorkspace";
-import { sourceLabel } from "./source";
 import { TravelLeg } from "./TravelLeg";
 import { TripPage } from "./TripPage";
 import { WeatherStrip } from "./WeatherStrip";
@@ -71,15 +71,16 @@ describe.each(GOLDEN)("the workspace renders the golden fixture %s (T-127)", (na
       expect(c.getByText(a.start)).toBeInTheDocument();
       expect(c.getByText(minutes(a.duration_min.value!))).toBeInTheDocument();
       if (a.cost.value) expect(c.getByText(money(a.cost.value.typical_minor, a.cost.value.currency))).toBeInTheDocument();
-      else expect(c.getByRole("button", { name: "Source: Unavailable" })).toBeInTheDocument();
+      else expect(c.getByRole("button", { name: /^Unavailable: / })).toBeInTheDocument();
       expect(c.getByText(a.why.value!)).toBeInTheDocument();
       expect(c.getByText(`Because you like ${a.why.tag}`)).toBeInTheDocument();
     }
   });
 
-  it("gives every value its source badge (ITIN-11)", () => {
+  it("gives every value its source badge, or its unavailable state (ITIN-11)", () => {
     const { container } = withTooltips(<ItineraryWorkspace trip={jaipurTrip()} version={version} />);
-    expect(container.querySelectorAll("[data-source]")).toHaveLength(factCount(version));
+    // T-133: a missing value is one Unavailable carrying its own source, not a value plus a badge.
+    expect(container.querySelectorAll("[data-source], [data-unavailable]")).toHaveLength(factCount(version));
   });
 
   it("opens external links in a new tab, labelled as external (ITIN-09)", () => {
@@ -99,10 +100,10 @@ describe("honest data on the workspace", () => {
   it("shows a missing cost as Unavailable, with its reason on focus, never a zero", async () => {
     withTooltips(<ActivityCard activity={activity(proposed(), "act_02")} />);
 
-    const badge = screen.getByRole("button", { name: "Source: Unavailable" });
-    expect(screen.getByText("Unavailable", { selector: "span" })).toBeInTheDocument();
+    const value = screen.getByRole("button", { name: "Unavailable: No entry-fee data for this place" });
+    expect(value).toHaveTextContent("— Unavailable");
     expect(screen.queryByText(/₹0/)).toBeNull();
-    fireEvent.focus(badge);
+    fireEvent.focus(value);
     expect((await screen.findAllByText("No entry-fee data for this place"))[0]).toBeInTheDocument();
   });
 
@@ -118,14 +119,16 @@ describe("honest data on the workspace", () => {
   it("says when the weather is unavailable", () => {
     withTooltips(<WeatherStrip weather={goldenVersion("jaipur_needs_review").days[2]!.weather} />);
     expect(screen.getByText(/^Weather/)).toHaveTextContent("Weather — Unavailable");
-    expect(screen.getByRole("button", { name: "Source: Unavailable" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Unavailable: / })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Source: Unavailable" })).not.toBeInTheDocument();
   });
 
   it("puts the trip's budget, range and completeness note in the header", () => {
     const version = proposed();
     withTooltips(<BudgetMeter budget={version.budget} trip={jaipurTrip()} />);
     expect(screen.getByText("₹36,850")).toBeInTheDocument();
-    expect(screen.getByText("₹27,940–₹47,410")).toBeInTheDocument();
+    expect(screen.getByText("₹27,940")).toBeInTheDocument();
+    expect(screen.getByText("₹47,410")).toBeInTheDocument();
     expect(screen.getByRole("meter", { name: "Share of your budget" })).toHaveAttribute("aria-valuenow", "74");
     expect(screen.getByText("2 items have unknown costs")).toBeInTheDocument();
   });

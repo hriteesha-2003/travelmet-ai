@@ -67,6 +67,9 @@ class FakeRepo:
     async def curated_areas(self) -> list[CuratedArea]:
         return self.areas
 
+    async def curated_names(self) -> list[tuple[str, str, str | None]]:
+        return [(a.slug, a.slug.title(), "India") for a in self.areas]
+
 
 class FakeUsers:
     async def get_by_id(self, user_id: str) -> UserRecord | None:
@@ -154,6 +157,17 @@ def test_geocoder_down_is_503_with_stable_code(app: FastAPI) -> None:
     error = response.json()["error"]
     assert error["code"] == "geocoding_unavailable"
     assert "Photon" not in error["message"]  # the provider's detail stays in the logs
+
+
+def test_supported_destinations_are_the_curated_ones(app: FastAPI) -> None:
+    """T-133: what an Insufficient trip suggests instead (§8.7)."""
+    client = make_client(app, FakeGeocoder([]), areas=[JAIPUR_AREA])
+
+    response = client.get("/api/v1/destinations/supported", headers=auth())
+
+    assert response.status_code == 200
+    assert response.json() == [{"slug": "jaipur", "name": "Jaipur", "country": "India"}]
+    assert client.get("/api/v1/destinations/supported").status_code == 401
 
 
 def test_requires_sign_in(app: FastAPI) -> None:

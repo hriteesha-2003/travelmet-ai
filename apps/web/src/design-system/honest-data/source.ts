@@ -1,6 +1,6 @@
 import type { SourceRef } from "@/lib/api/generated";
 
-import { fullDate, monthYear } from "./format";
+import { fullDate, monthYear } from "@/lib/format";
 
 /** The §14 SourceBadge states. */
 export type SourceKind =
