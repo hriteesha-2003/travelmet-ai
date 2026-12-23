@@ -22,7 +22,15 @@ from app.core.provenance import SourceRef
 from app.integrations.base import Unavailable
 from app.integrations.fx import FxRate, same_currency
 from app.integrations.places import Place, PlacesResult, osm_url
-from app.integrations.routing import Matrix, Point, fallback_matrix, straight_line_m
+from app.integrations.routing import (
+    Matrix,
+    Point,
+    Route,
+    RouteLeg,
+    fallback_matrix,
+    fallback_route,
+    straight_line_m,
+)
 from app.integrations.weather import DayWeather, Weather, WeatherResult, forecast_source
 from app.integrations.weather import unavailable as no_weather
 from app.llm.base import GenerateOptions, JsonSchema, LlmError, LlmResponse, Message, Usage
@@ -35,10 +43,20 @@ from app.modules.destinations.dataset import (
     load_dataset,
     load_defaults,
 )
+from app.modules.itinerary.repository import SavedVersion
+from app.modules.itinerary.schemas import ItineraryVersion
 from app.planning.deps import PlanDeps, Services
 from app.planning.workflow import JobContext, NodeEvent
 
 NOW = datetime(2026, 12, 22, 9, 0, tzinfo=UTC)
+ROUTE_SOURCE = SourceRef(
+    type="api_live",
+    name="OSRM",
+    url="https://router.project-osrm.org/route/v1/driving/",
+    retrieved_at=NOW,
+    status="verified",
+    confidence="high",
+)
 USER = "6b2a532ef86b6a132e45bded"
 JAIPUR = load_dataset(DATA_DIR / "jaipur.yaml")
 DEFAULTS = load_defaults()
@@ -174,6 +192,50 @@ class FakeTrips:
         doc = self.docs.get(trip_id)
         return dict(doc) if doc and doc["user_id"] == user_id else None
 
+    async def set_current_version(
+        self, *, user_id: str, trip_id: str, version_id: str, now: datetime
+    ) -> bool:
+        doc = self.docs.get(trip_id)
+        if doc is None or doc["user_id"] != user_id:
+            return False
+        doc["current_version_id"] = version_id
+        return True
+
+
+class FakeVersions:
+    """The versions collection, with the repository's rule: one version per job. Set
+    `hold` to make a save wait after storing its version, until it is set (a worker
+    that dies before the save step's checkpoint is written); `inserted` is set then."""
+
+    def __init__(self) -> None:
+        self.docs: list[Document] = []
+        self.calls = 0
+        self.hold: asyncio.Event | None = None
+        self.inserted = asyncio.Event()
+
+    async def save_generated(
+        self, *, user_id: str, trip_id: str, job_id: str, build: Callable[[int], Document]
+    ) -> SavedVersion:
+        self.calls += 1
+        mine = [d for d in self.docs if (d["user_id"], d["trip_id"]) == (user_id, trip_id)]
+        existing = next((d for d in mine if d["generation"]["job_id"] == job_id), None)
+        if existing is not None:
+            return SavedVersion(existing["_id"], existing["version"], existing["status"], False)
+        doc = {**build(len(mine) + 1), "_id": str(ObjectId())}
+        self.docs.append(doc)
+        self.inserted.set()
+        if self.hold is not None:
+            await self.hold.wait()
+        return SavedVersion(doc["_id"], doc["version"], doc["status"], True)
+
+    def only_id(self) -> str:
+        (doc,) = self.docs
+        return str(doc["_id"])
+
+    def only(self) -> ItineraryVersion:
+        (doc,) = self.docs
+        return ItineraryVersion.model_validate({k: v for k, v in doc.items() if k != "_id"})
+
 
 class FakeDatasets:
     def __init__(
@@ -289,7 +351,26 @@ class FakeRouting:
 
     def __init__(self, *, down: bool = False) -> None:
         self.down = down
-        self.calls: list[list[Point]] = []
+        self.calls: list[list[Point]] = []  # matrices
+        self.route_calls: list[list[Point]] = []
+
+    async def route(self, points: list[Point]) -> Route:
+        self.route_calls.append(points)
+        if self.down:
+            return fallback_route(points, "routing_unavailable")
+        legs = [
+            RouteLeg(distance_m=round(straight_line_m(a, b) * 1.25, 1), duration_s=60.0)
+            for a, b in zip(points, points[1:], strict=False)
+        ]
+        return Route(
+            points=points,
+            coordinates=[(p.lon, p.lat) for p in points],
+            distance_m=round(sum(x.distance_m for x in legs), 1),
+            duration_s=round(sum(x.duration_s for x in legs), 1),
+            legs=legs,
+            approximate=False,
+            source=ROUTE_SOURCE,
+        )
 
     async def matrix(self, points: list[Point]) -> Matrix:
         self.calls.append(points)
@@ -432,14 +513,21 @@ class World:
     rates: FakeRates = field(default_factory=FakeRates)
     routing: FakeRouting = field(default_factory=FakeRouting)
     planner: FakePlanner = field(default_factory=FakePlanner)
+    versions: FakeVersions = field(default_factory=FakeVersions)
     llm_calls: MemoryCallLog = field(default_factory=MemoryCallLog)
     progress: RecordingProgress = field(default_factory=RecordingProgress)
     now: datetime = NOW
     thread_id: str = "job-thread-1"
+    job_id: str = "6b2a6f81c31166ece3d7cf23"
+
+    def __post_init__(self) -> None:
+        # One store per world, so what a run writes (the current version) stays visible.
+        self.trip_store = FakeTrips(self.trip)
 
     def services(self) -> Services:
         return Services(
-            trips=self.trips or FakeTrips(self.trip),
+            trips=self.trips or self.trip_store,
+            versions=self.versions,
             destinations=self.datasets,
             places=self.places,
             weather=self.weather,
@@ -452,7 +540,7 @@ class World:
 
     def job(self, worker_try: int = 1) -> JobContext:
         return JobContext(
-            job_id="6b2a6f81c31166ece3d7cf23",
+            job_id=self.job_id,
             user_id=self.trip["user_id"],
             trip_id=str(self.trip["_id"]),
             thread_id=self.thread_id,

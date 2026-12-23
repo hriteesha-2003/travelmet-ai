@@ -1,12 +1,13 @@
 """The planning graph (§10.1, PLAN-02) and the workflow the worker runs (§13.1).
 
     load_context → research_places → fetch_weather ∥ estimate_costs → cluster_days
-        → planner ⇄ validate → (T-125: save_version)
+        → planner ⇄ validate → save_version
 
 Revision routing (§10.5, PLAN-08): after `validate`, days with critical issues go
 back to the Planner while fewer than 3 attempts have run; otherwise the plan goes on
 with its issues. After `planner`, an attempt whose answer broke the schema tries
 again while attempts remain; once they are used up, the last good draft goes on.
+`save_version` stores the plan as a version, `proposed` or `needs_review` (T-125).
 
 Each node returns a partial update of `PlanState`; LangGraph saves a checkpoint
 after every step (`durability="sync"`: written before the next step starts), keyed
@@ -14,9 +15,8 @@ by the job's thread id. When arq runs a crashed job again (§13.3), the run resu
 from the last checkpoint: finished nodes are not repeated, and a parallel branch
 that had finished keeps its result.
 
-Node names are the stage names the planning screen shows (§S6). The save-version node
-arrives in T-125. Until then a run that gets this far fails `save_not_ready`, after
-a real, checked draft, so no job reports a version that was not saved.
+Node names are the stage names the planning screen shows (§S6). Human review (T-130)
+will interrupt after `save_version`.
 """
 
 import logging
@@ -34,10 +34,11 @@ from app.planning.nodes.context import load_context
 from app.planning.nodes.costs import estimate_costs
 from app.planning.nodes.planner import planner
 from app.planning.nodes.research import research_places
+from app.planning.nodes.save import save_version
 from app.planning.nodes.validate import validate
 from app.planning.nodes.weather import fetch_weather
 from app.planning.rules import MAX_ATTEMPTS
-from app.planning.state import PlanState
+from app.planning.state import PlanState, Saved
 from app.planning.workflow import JobContext, PlanningFailed, WorkflowResult
 
 logger = logging.getLogger(__name__)
@@ -54,6 +55,7 @@ def build_graph() -> StateGraph[PlanState, PlanDeps, PlanState, PlanState]:
     graph.add_node("cluster_days", cluster_days)
     graph.add_node("planner", planner)
     graph.add_node("validate", validate)
+    graph.add_node("save_version", save_version)
     graph.add_edge(START, "load_context")
     graph.add_edge("load_context", "research_places")
     # Weather and costs run in parallel (§10.2); costs need the candidates' ids.
@@ -61,8 +63,9 @@ def build_graph() -> StateGraph[PlanState, PlanDeps, PlanState, PlanState]:
     graph.add_edge("research_places", "estimate_costs")
     graph.add_edge(["fetch_weather", "estimate_costs"], "cluster_days")  # after both
     graph.add_edge("cluster_days", "planner")
-    graph.add_conditional_edges("planner", after_planner, ["validate", "planner", END])
-    graph.add_conditional_edges("validate", after_validate, ["planner", END])
+    graph.add_conditional_edges("planner", after_planner, ["validate", "planner", "save_version"])
+    graph.add_conditional_edges("validate", after_validate, ["planner", "save_version"])
+    graph.add_edge("save_version", END)
     return graph
 
 
@@ -71,13 +74,13 @@ def after_planner(state: PlanState) -> str:
     if attempts.last_ok:
         return "validate"
     # The answer broke the schema: try again, or keep the last checked draft.
-    return "planner" if attempts.made < MAX_ATTEMPTS else END
+    return "planner" if attempts.made < MAX_ATTEMPTS else "save_version"
 
 
 def after_validate(state: PlanState) -> str:
     """Critical issues a revision can fix, and attempts left: revise those days."""
     revise = state["issues"].replan and state["attempts"].made < MAX_ATTEMPTS
-    return "planner" if revise else END
+    return "planner" if revise else "save_version"
 
 
 class GraphWorkflow:
@@ -105,5 +108,8 @@ class GraphWorkflow:
 
 
 def result_of(state: dict[str, Any]) -> WorkflowResult:
-    """What the finished graph saved. The save-version node (T-125) writes it."""
-    raise PlanningFailed("save_not_ready", "Trip planning isn't available yet.")
+    """The version the finished graph saved."""
+    saved = state.get("saved")
+    if not isinstance(saved, Saved):  # a thread that ended before T-125's node existed
+        raise PlanningFailed("internal_error", "Something went wrong while planning. Try again.")
+    return WorkflowResult(version_id=saved.version_id)

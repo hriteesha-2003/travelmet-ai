@@ -83,9 +83,10 @@ user data into the trace service LangGraph can report to.
   `LANGSMITH_TRACING=true`, LangGraph creates a LangSmith tracer and posts the run,
   state included. §16.8 forbids that for prompts and trip data. A test sets the
   variable and checks that nodes run untraced.
-- Until the save-version node exists (T-125), a run that gets this far fails
+- Until the save-version node existed, a run that got this far failed
   `save_not_ready` (named `planner_not_ready` before T-123 added the Planner, ADR
-  0014), after a real draft. The old placeholder workflow is gone.
+  0014). T-125 (ADR 0016) replaced it: the run now ends by saving a version, and the
+  job's result is its id.
 
 ### Nodes (§10.2)
 

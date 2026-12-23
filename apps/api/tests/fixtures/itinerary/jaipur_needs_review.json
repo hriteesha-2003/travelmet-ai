@@ -554,17 +554,81 @@
     "remaining_minor": -400000,
     "utilisation": 1.08,
     "unknown_items": 2,
-    "by_category": {
-      "stay": 1800000,
-      "food": 900000,
-      "activities": 145000,
-      "transport": 355000
-    },
     "source": {
       "type": "derived",
       "name": "Calculated by Travelmet",
       "status": "estimated"
-    }
+    },
+    "lines": [
+      {
+        "category": "stay",
+        "amount": {
+          "value": {
+            "low_minor": 1800000,
+            "typical_minor": 1800000,
+            "high_minor": 1800000,
+            "currency": "INR"
+          },
+          "source": {
+            "type": "derived",
+            "name": "Calculated by Travelmet",
+            "status": "estimated"
+          }
+        },
+        "unknown_items": 0
+      },
+      {
+        "category": "food",
+        "amount": {
+          "value": {
+            "low_minor": 900000,
+            "typical_minor": 900000,
+            "high_minor": 900000,
+            "currency": "INR"
+          },
+          "source": {
+            "type": "derived",
+            "name": "Calculated by Travelmet",
+            "status": "estimated"
+          }
+        },
+        "unknown_items": 0
+      },
+      {
+        "category": "transport",
+        "amount": {
+          "value": {
+            "low_minor": 355000,
+            "typical_minor": 355000,
+            "high_minor": 355000,
+            "currency": "INR"
+          },
+          "source": {
+            "type": "derived",
+            "name": "Calculated by Travelmet",
+            "status": "estimated"
+          }
+        },
+        "unknown_items": 0
+      },
+      {
+        "category": "activities",
+        "amount": {
+          "value": {
+            "low_minor": 145000,
+            "typical_minor": 145000,
+            "high_minor": 145000,
+            "currency": "INR"
+          },
+          "source": {
+            "type": "derived",
+            "name": "Calculated by Travelmet",
+            "status": "estimated"
+          }
+        },
+        "unknown_items": 2
+      }
+    ]
   },
   "issues": [
     {

@@ -198,3 +198,10 @@ CURRENCY_WORDS = ("rupee", "rupees", "rs", "inr", "dollar", "dollars", "usd", "s
 
 BUFFER_PCT = 10  # of the known subtotal (§8.5)
 TAXI_SEATS = 4  # travellers per taxi: a larger group takes more than one
+
+# --- Day notes (ITIN-10, T-125): templates from data, never the model ------------------
+
+WALK_NOTE_MIN_KM = 1.0  # a day with less walking than this gets no walking note
+RAIN_NOTE_PCT = 40  # forecast chance, or share of past years, from which rain is noted
+EARLY_START_BEFORE = "09:00"  # a first stop before this is an early start
+MAX_LINKS = 5  # per activity (§11.4)

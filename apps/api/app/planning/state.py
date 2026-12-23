@@ -20,7 +20,14 @@ from app.core.provenance import Fact, SourceRef
 from app.integrations.routing import Matrix
 from app.integrations.weather import WeatherResult
 from app.modules.destinations.schemas import CoverageTier
-from app.modules.itinerary.schemas import CheckName, ClockTime, Money, Severity, Slot
+from app.modules.itinerary.schemas import (
+    CheckName,
+    ClockTime,
+    Money,
+    Severity,
+    Slot,
+    VersionStatus,
+)
 from app.modules.trips.options import (
     MAX_DAYS,
     Currency,
@@ -281,6 +288,14 @@ class Critique(_State):
     replan: list[int]  # days with critical issues a revision can fix
 
 
+class Saved(_State):
+    """`save_version`: the itinerary version this run stored (T-125)."""
+
+    version_id: str
+    version: int = Field(ge=1)
+    status: VersionStatus
+
+
 class PlanState(TypedDict, total=False):
     context: PlanContext
     candidates: Candidates
@@ -290,6 +305,7 @@ class PlanState(TypedDict, total=False):
     draft: Draft
     attempts: Attempts
     issues: Critique
+    saved: Saved
 
 
 # Every model stored at the top of a state key; nested models are rebuilt by validation.
@@ -302,4 +318,5 @@ STATE_TYPES: tuple[type[BaseModel], ...] = (
     Draft,
     Attempts,
     Critique,
+    Saved,
 )

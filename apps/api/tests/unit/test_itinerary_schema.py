@@ -207,8 +207,36 @@ def test_fx_must_convert_into_the_budget_currency(proposed: dict[str, Any]) -> N
         "rate": "74.1",
         "source": {"type": "api_live", "name": "Frankfurter", "status": "verified"},
     }
-    rejected(doc, "budget currency")
+    rejected(doc, "trip currency, or the local one")
     doc["fx"]["to"] = "INR"
     assert ItineraryVersion.model_validate(doc).fx is not None
     doc["fx"]["rate"] = None
     rejected(doc, "must say why")
+
+
+def test_with_no_rate_the_budget_stays_local_and_uncompared(proposed: dict[str, Any]) -> None:
+    """§17 "FX unavailable": local currency, "conversion unavailable"."""
+    doc = copy.deepcopy(proposed)
+    doc["fx"] = {
+        "from": "INR",
+        "to": "USD",
+        "rate": None,
+        "source": {
+            "type": "unavailable",
+            "name": "Frankfurter",
+            "status": "unavailable",
+            "reason": "provider_timeout",
+        },
+    }
+    rejected(doc, "can't be compared")
+    doc["budget"]["remaining_minor"] = doc["budget"]["utilisation"] = None
+    version = ItineraryVersion.model_validate(doc)
+    assert version.budget is not None and version.budget.currency == "INR"
+    doc["budget"]["currency"] = "USD"
+    rejected(doc, "trip currency, or the local one")
+
+
+def test_a_map_only_version_has_no_budget(proposed: dict[str, Any]) -> None:
+    doc = copy.deepcopy(proposed)
+    doc["budget"] = None
+    assert ItineraryVersion.model_validate(doc).budget is None

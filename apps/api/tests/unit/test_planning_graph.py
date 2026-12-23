@@ -19,7 +19,7 @@ from app.integrations.base import Unavailable
 from app.integrations.places import PlacesResult
 from app.planning.checkpointer import state_serializer
 from app.planning.graph import GraphWorkflow, build_graph
-from app.planning.workflow import PlanningFailed
+from app.planning.workflow import PlanningFailed, WorkflowResult
 from tests.unit.planning_fakes import FakePlaces, World
 
 STATE_KEYS = {
@@ -31,6 +31,7 @@ STATE_KEYS = {
     "draft",
     "attempts",
     "issues",
+    "saved",
 }
 
 
@@ -66,9 +67,13 @@ async def history(saver: InMemorySaver, world: World) -> list[CheckpointTuple]:
     return [t async for t in saver.alist(config(world))][::-1]  # oldest first
 
 
-def run(world: World, saver: InMemorySaver, *, worker_try: int = 1) -> PlanningFailed:
+def run(world: World, saver: InMemorySaver, *, worker_try: int = 1) -> WorkflowResult:
+    return asyncio.run(GraphWorkflow(world.services(), saver).run(world.job(worker_try)))
+
+
+def fails(world: World, saver: InMemorySaver) -> PlanningFailed:
     with pytest.raises(PlanningFailed) as failure:
-        asyncio.run(GraphWorkflow(world.services(), saver).run(world.job(worker_try)))
+        run(world, saver)
     return failure.value
 
 
@@ -86,20 +91,21 @@ def test_the_graph_has_the_blueprints_shape() -> None:
         # Revision routing (§10.5): a checked draft, another attempt, or onwards.
         ("planner", "validate", True),
         ("planner", "planner", True),
-        ("planner", "__end__", True),
+        ("planner", "save_version", True),
         ("validate", "planner", True),
-        ("validate", "__end__", True),
+        ("validate", "save_version", True),
+        ("save_version", "__end__", False),
     }
 
 
 def test_a_run_saves_a_checkpoint_after_every_step() -> None:
     world, saver = World(), memory()
-    failure = run(world, saver)
+    result = run(world, saver)
 
-    # Every node so far ran for real; saving the version comes in T-125.
-    assert failure.code == "save_not_ready"
+    (version,) = world.versions.docs
+    assert result.version_id == version["_id"]
     saved = asyncio.run(history(saver, world))
-    assert [t.metadata["step"] for t in saved] == [-1, 0, 1, 2, 3, 4, 5, 6]
+    assert [t.metadata["step"] for t in saved] == [-1, 0, 1, 2, 3, 4, 5, 6, 7]
     held = [STATE_KEYS & set(t.checkpoint["channel_values"]) for t in saved]
     assert held == [
         set(),  # the input
@@ -107,9 +113,10 @@ def test_a_run_saves_a_checkpoint_after_every_step() -> None:
         {"context"},  # after load_context
         {"context", "candidates"},  # after research_places
         {"context", "candidates", "weather", "costs"},  # after fetch_weather ∥ estimate_costs
-        STATE_KEYS - {"draft", "attempts", "issues"},  # after cluster_days
-        STATE_KEYS - {"issues"},  # after planner
-        STATE_KEYS,  # after validate: a clean draft, so no revision
+        STATE_KEYS - {"draft", "attempts", "issues", "saved"},  # after cluster_days
+        STATE_KEYS - {"issues", "saved"},  # after planner
+        STATE_KEYS - {"saved"},  # after validate: a clean draft, so no revision
+        STATE_KEYS,  # after save_version
     ]
     final = saved[-1].checkpoint["channel_values"]
     assert final["context"].destination == "Jaipur"
@@ -127,6 +134,7 @@ def test_a_run_saves_a_checkpoint_after_every_step() -> None:
         ["clusters"],
         ["attempts", "draft"],
         ["draft", "issues"],
+        ["saved"],
         [],
     ]
 
@@ -150,6 +158,8 @@ def test_a_run_saves_a_checkpoint_after_every_step() -> None:
         ("planner", "completed"),
         ("validate", "started"),
         ("validate", "completed"),
+        ("save_version", "started"),
+        ("save_version", "completed"),
     ]
 
 
@@ -175,9 +185,9 @@ def test_a_stopped_run_resumes_from_its_last_checkpoint() -> None:
     events_before = len(world.progress.events)
 
     world.weather.hold = None
-    failure = run(world, saver, worker_try=2)
+    result = run(world, saver, worker_try=2)
 
-    assert failure.code == "save_not_ready"
+    assert result.version_id == world.versions.only_id()
     assert len(world.places.calls) == 1  # research was not repeated
     assert len(world.rates.calls) == 1  # nor were costs
     assert len(world.weather.calls) == 2
@@ -190,6 +200,8 @@ def test_a_stopped_run_resumes_from_its_last_checkpoint() -> None:
         ("planner", "completed"),
         ("validate", "started"),
         ("validate", "completed"),
+        ("save_version", "started"),
+        ("save_version", "completed"),
     ]
     done = asyncio.run(graph.aget_state(config(world)))
     assert done.next == ()
@@ -198,22 +210,24 @@ def test_a_stopped_run_resumes_from_its_last_checkpoint() -> None:
 
 def test_a_finished_run_is_not_repeated() -> None:
     world, saver = World(), memory()
-    run(world, saver)
+    first = run(world, saver)
     events = len(world.progress.events)
 
-    failure = run(world, saver, worker_try=2)  # e.g. the worker stopped before recording it
+    again = run(world, saver, worker_try=2)  # e.g. the worker stopped before recording it
 
-    assert failure.code == "save_not_ready"
+    assert again == first
     assert len(world.progress.events) == events
     assert len(world.places.calls) == 1
     assert len(world.routing.calls) == 4  # the pool's table, then one per day
+    assert len(world.routing.route_calls) == 3  # each day's line, once
     assert len(world.planner.requests) == 1  # no second LLM call
+    assert world.versions.calls == 1
 
 
 def test_an_expected_failure_ends_the_run() -> None:
     down = Unavailable("overpass", "places_unavailable", "Overpass could not finish the search.")
     world, saver = World(places=FakePlaces(down)), memory()
-    failure = run(world, saver)
+    failure = fails(world, saver)
 
     assert failure.code == "places_unavailable"
     assert world.weather.calls == [] and world.rates.calls == [] and world.routing.calls == []

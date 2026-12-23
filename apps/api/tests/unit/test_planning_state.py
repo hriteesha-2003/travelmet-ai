@@ -21,6 +21,7 @@ from app.planning.nodes.context import load_context
 from app.planning.nodes.costs import estimate_costs
 from app.planning.nodes.planner import planner
 from app.planning.nodes.research import research_places
+from app.planning.nodes.save import save_version
 from app.planning.nodes.validate import validate
 from app.planning.nodes.weather import fetch_weather
 from app.planning.state import STATE_TYPES, PlanState
@@ -44,6 +45,7 @@ def full_state(world: World) -> PlanState:
         cluster_days,
         planner,
         validate,
+        save_version,
     )
     for node in nodes:
         state.update(asyncio.run(node(state, world.runtime())))
@@ -78,6 +80,7 @@ def test_every_state_value_round_trips(name: str) -> None:
         "draft",
         "attempts",
         "issues",
+        "saved",
     }
     for key, value in state.items():
         assert isinstance(value, BaseModel)

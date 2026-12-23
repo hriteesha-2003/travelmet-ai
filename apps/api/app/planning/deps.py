@@ -6,7 +6,7 @@ unit tests run with fakes (tests/unit/planning_fakes.py); the real adapters and
 repositories satisfy them.
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -17,16 +17,26 @@ from app.core.db import Document
 from app.integrations.base import Unavailable
 from app.integrations.fx import FxRate
 from app.integrations.places import PlacesResult
-from app.integrations.routing import Matrix, Point
+from app.integrations.routing import Matrix, Point, Route
 from app.integrations.weather import WeatherResult
 from app.llm.base import LlmError
 from app.llm.calls import LlmClient
 from app.modules.destinations.dataset import Dataset, Defaults
+from app.modules.itinerary.repository import SavedVersion
 from app.planning.workflow import LLM_FAILURES, JobContext, PlanningFailed, llm_failure_code
 
 
 class Trips(Protocol):
     async def get(self, *, user_id: str, trip_id: str) -> Document | None: ...
+    async def set_current_version(
+        self, *, user_id: str, trip_id: str, version_id: str, now: datetime
+    ) -> bool: ...
+
+
+class Versions(Protocol):
+    async def save_generated(
+        self, *, user_id: str, trip_id: str, job_id: str, build: Callable[[int], Document]
+    ) -> SavedVersion: ...
 
 
 class Datasets(Protocol):
@@ -59,6 +69,7 @@ class Rates(Protocol):
 
 class Routing(Protocol):
     async def matrix(self, points: list[Point]) -> Matrix: ...
+    async def route(self, points: list[Point]) -> Route: ...
 
 
 @dataclass(frozen=True)
@@ -66,6 +77,7 @@ class Services:
     """Built once per worker (app/workers/settings.py) and shared by every run."""
 
     trips: Trips
+    versions: Versions  # itinerary versions (T-125)
     destinations: Datasets
     places: Places
     weather: WeatherSource

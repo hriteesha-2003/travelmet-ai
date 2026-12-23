@@ -105,13 +105,22 @@ class Activity(_Strict):
     links: list[Link] = Field(default_factory=list, max_length=5)
 
 
+class DayRoute(_Strict):
+    """The day's line through its stops in order, for the map (MAP-02, T-125)."""
+
+    coordinates: list[tuple[float, float]] = Field(min_length=2)  # [lon, lat], GeoJSON order
+    approximate: bool  # straight segments between stops: draw dashed (MAP-06)
+    source: SourceRef  # OSRM, or the straight-line estimate with its reason
+
+
 class Day(_Strict):
     day: int = Field(ge=1, le=MAX_DAYS)
     date: date
     title: Prose
     weather: Fact[Weather]
-    notes: list[Fact[str] | Prose] = Field(default_factory=list)
+    notes: list[Fact[str] | Prose] = Field(default_factory=list)  # ITIN-10: templates
     slots: list[Activity]
+    route: DayRoute | None = None  # none for a day with fewer than two stops
 
 
 class Fx(_Strict):
@@ -120,6 +129,7 @@ class Fx(_Strict):
     from_: Currency = Field(alias="from")
     to: Currency
     rate: Decimal | None = Field(default=None, gt=0)
+    rate_date: date | None = None  # the day the rate was published (§8.5)
     source: SourceRef
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
@@ -130,18 +140,35 @@ class Fx(_Strict):
         return self
 
 
+BudgetCategory = Literal["stay", "food", "transport", "activities", "buffer"]  # §8.5
+
+
+class BudgetLine(_Strict):
+    """One §8.5 line (BUD-01, BUD-03). `amount` is unavailable when nothing in the line
+    has a price; otherwise it is what is known, with `unknown_items` left out."""
+
+    category: BudgetCategory
+    amount: Fact[Money]
+    unknown_items: int = Field(ge=0)
+
+
 class Budget(_Strict):
-    """Totals, all `derived` in Python. Unknown lines are counted, never guessed (§8.5)."""
+    """Totals, all `derived` in Python. Unknown lines are counted, never guessed (§8.5).
+
+    In the trip's currency; in the destination's when there is no rate (§17 "FX
+    unavailable"), and then `remaining_minor` and `utilisation` are None: the trip's
+    budget can't be compared with it.
+    """
 
     typical_minor: Minor
     low_minor: Minor
     high_minor: Minor
     currency: Currency
     per_person_minor: Minor
-    remaining_minor: int  # negative when over budget
-    utilisation: float = Field(ge=0)  # typical / trip budget; above 1 means over
+    remaining_minor: int | None  # negative when over budget
+    utilisation: float | None = Field(ge=0)  # typical / trip budget; above 1 means over
     unknown_items: int = Field(ge=0)
-    by_category: dict[str, Minor] = Field(default_factory=dict)
+    lines: list[BudgetLine] = Field(default_factory=list)
     source: SourceRef | None = None
 
     @model_validator(mode="after")
@@ -176,7 +203,7 @@ class ItineraryVersion(_Strict):
     created_at: datetime | None = None
     fx: Fx | None = None  # absent when no conversion was needed
     days: list[Day] = Field(min_length=1, max_length=MAX_DAYS)
-    budget: Budget
+    budget: Budget | None  # None: no prices for this destination (Map-only, §8.7)
     issues: list[Issue] = Field(default_factory=list)
     generation: Generation | None = None  # absent for edits and restores
 
@@ -191,8 +218,14 @@ class ItineraryVersion(_Strict):
         ids = [a.id for d in self.days for a in d.slots]
         if len(ids) != len(set(ids)):
             raise ValueError("activity ids must be unique within a version")
-        if self.fx and self.fx.to != self.budget.currency:
-            raise ValueError("the fx rate must convert into the budget currency")
+        if self.fx and self.budget:
+            converted = self.fx.rate is not None
+            if self.budget.currency != (self.fx.to if converted else self.fx.from_):
+                raise ValueError(
+                    "the budget is in the trip currency, or the local one with no rate"
+                )
+            if not converted and self.budget.remaining_minor is not None:
+                raise ValueError("with no rate the budget can't be compared")
         if self.status == "needs_review" and not any(i.severity == "critical" for i in self.issues):
             raise ValueError("needs_review means a critical issue is still open")
         if self.status == "proposed" and any(i.severity == "critical" for i in self.issues):

@@ -25,6 +25,7 @@ from app.modules.auth import router as auth
 from app.modules.auth import sessions_repository
 from app.modules.destinations import repository as destinations_repository
 from app.modules.destinations import router as destinations
+from app.modules.itinerary import repository as versions_repository
 from app.modules.jobs import events as job_events
 from app.modules.jobs import repository as jobs_repository
 from app.modules.jobs import router as jobs
@@ -39,6 +40,7 @@ INDEXES: dict[str, list[IndexModel]] = {
     cache.COLLECTION: cache.INDEXES,
     destinations_repository.COLLECTION: destinations_repository.INDEXES,
     trips_repository.COLLECTION: trips_repository.INDEXES,
+    versions_repository.COLLECTION: versions_repository.INDEXES,  # the worker writes (T-125)
     llm_calls.COLLECTION: llm_calls.INDEXES,
     jobs_repository.COLLECTION: jobs_repository.INDEXES,
     job_events.COLLECTION: job_events.INDEXES,

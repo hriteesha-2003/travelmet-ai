@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
-from app.core.provenance import Fact
+from app.core.provenance import Fact, SourceRef
 from app.modules.itinerary.schemas import Money
 from app.modules.trips.options import ZERO_DECIMAL, Currency
 from app.planning.rules import BUFFER_PCT, TAXI_SEATS
@@ -60,6 +60,8 @@ class Line:
     category: Category
     amount: Amount
     unknown: int  # items in this line with no price
+    priced: int = 0  # items with a price (a walked leg is priced: it is free)
+    sources: tuple[SourceRef, ...] = ()  # what the known part was calculated from
 
 
 @dataclass(frozen=True)
@@ -88,32 +90,27 @@ def estimate(
     stay = _line("stay", [(costs.stay_per_room_night, days * rooms)])
     food = _line("food", [(meal, people * days) for meal in costs.meals.values()])
 
-    transport, transport_unknown = Amount(), 0
+    transport = Line("transport", Amount(), 0)
     for day in draft.days:
         route = [s.place_id for s in day.slots]
-        fare, missing = _transport_day(route, costs, people, travel)
-        transport, transport_unknown = transport + fare, transport_unknown + missing
+        transport = _plus(transport, _transport_day(route, costs, people, travel))
 
     fees = {f.place_id: f for f in costs.fees}
-    activities, activities_unknown = Amount(), 0
+    activities = Line("activities", Amount(), 0)
     for stop in (s for d in draft.days for s in d.slots):
         place = places.get(stop.place_id)
         if place is None or place.category != "attraction":
             continue  # meals are in the food line
-        fee = entry_fee(fees.get(stop.place_id))
-        if fee is None:
-            activities_unknown += 1
+        fee = fee_fact(fees.get(stop.place_id))
+        if fee is None or fee.value is None:
+            activities = _plus(activities, Line("activities", Amount(), 1))
         else:
-            activities += fee.times(people)
+            cost = Amount.of(fee.value).times(people)
+            activities = _plus(activities, Line("activities", cost, 0, 1, (fee.source,)))
 
-    known = [
-        stay,
-        food,
-        Line("transport", transport, transport_unknown),
-        Line("activities", activities, activities_unknown),
-    ]
+    known = [stay, food, transport, activities]
     subtotal = sum((line.amount for line in known), Amount())
-    buffer = Line("buffer", subtotal.times(Decimal(BUFFER_PCT) / 100), 0)
+    buffer = Line("buffer", subtotal.times(Decimal(BUFFER_PCT) / 100), 0, 1)
     base = stay.amount + food.amount
     return Estimate(
         currency=costs.currency,
@@ -126,10 +123,19 @@ def estimate(
 
 def entry_fee(fee: EntryFee | None) -> Amount | None:
     """A sight's fee per person: the higher of the known domestic and foreign fees."""
+    fact = fee_fact(fee)
+    return Amount.of(fact.value) if fact is not None and fact.value is not None else None
+
+
+def fee_fact(fee: EntryFee | None) -> Fact[Money] | None:
+    """The fee `entry_fee` uses, with its source: the higher known one, else the
+    domestic fee's unavailable source. None when the sight has no fee entry."""
     if fee is None:
         return None
-    known = [m.value for m in (fee.domestic, fee.foreign) if m.value is not None]
-    return Amount.of(max(known, key=lambda m: m.typical_minor)) if known else None
+    known = [f for f in (fee.domestic, fee.foreign) if f.value is not None]
+    if not known:
+        return fee.domestic
+    return max(known, key=lambda f: f.value.typical_minor if f.value else 0)
 
 
 def convert(minor: int, base: Currency, quote: Currency, rate: Decimal) -> int:
@@ -143,14 +149,16 @@ def format_money(minor: int, currency: Currency) -> str:
     return f"{currency} {round(Decimal(minor) / _scale(currency)):,}"
 
 
-def _transport_day(
-    route: list[str], costs: CostEstimates, people: int, travel: Travel
-) -> tuple[Amount, int]:
+def _transport_day(route: list[str], costs: CostEstimates, people: int, travel: Travel) -> Line:
     taxis = math.ceil(people / TAXI_SEATS)
-    fare, unknown, transit_rides = Amount(), 0, 0
+    fare, unknown, priced, transit_rides = Amount(), 0, 0, 0
+    sources: list[SourceRef] = []
     for hop in travel.hops(route):
         if hop.mode == "walk":
+            priced += 1  # free (§8.5)
             continue
+        if hop.source is not None:
+            sources.append(hop.source)  # the road distance it is priced on
         if hop.mode == "transit":
             transit_rides += 1
             continue
@@ -158,12 +166,15 @@ def _transport_day(
             unknown += 1
         else:
             fare += _taxi(costs.taxi.value, hop.distance_m).times(taxis)
+            priced += 1
+            sources.append(costs.taxi.source)
     if transit_rides:
-        ride = costs.transit_ride.value if costs.transit_ride else None
-        if ride is None:
+        ride = costs.transit_ride
+        if ride is None or ride.value is None:
             unknown += transit_rides
         else:
-            per_person = Amount.of(ride).times(transit_rides)
+            per_person = Amount.of(ride.value).times(transit_rides)
+            sources.append(ride.source)
             day_pass = costs.transit_day_pass.value if costs.transit_day_pass else None
             if day_pass is not None:
                 cap = Amount.of(day_pass)
@@ -171,7 +182,8 @@ def _transport_day(
                     *(min(a, b) for a, b in zip(per_person.parts(), cap.parts(), strict=True))
                 )
             fare += per_person.times(people)
-    return fare, unknown
+            priced += transit_rides
+    return Line("transport", fare, unknown, priced, tuple(sources))
 
 
 def _taxi(rule: FareRule, distance_m: float) -> Amount:
@@ -180,13 +192,27 @@ def _taxi(rule: FareRule, distance_m: float) -> Amount:
 
 
 def _line(category: Category, items: list[tuple[Fact[Money], int]]) -> Line:
-    amount, unknown = Amount(), 0
+    line = Line(category, Amount(), 0)
     for price, count in items:
         if price.value is None:
-            unknown += 1
+            line = _plus(line, Line(category, Amount(), 1))
         else:
-            amount += Amount.of(price.value).times(count)
-    return Line(category, amount, unknown)
+            amount = Amount.of(price.value).times(count)
+            line = _plus(line, Line(category, amount, 0, 1, (price.source,)))
+    return line
+
+
+def _plus(line: Line, more: Line) -> Line:
+    """Two parts of one line: amounts and counts added, each source kept once."""
+    sources = list(line.sources)
+    sources += [s for s in more.sources if s not in sources]
+    return Line(
+        line.category,
+        line.amount + more.amount,
+        line.unknown + more.unknown,
+        line.priced + more.priced,
+        tuple(sources),
+    )
 
 
 def _scale(currency: str) -> Decimal:

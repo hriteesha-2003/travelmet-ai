@@ -77,6 +77,18 @@ class TripRepository:
         )
         return result.modified_count == 1
 
+    async def set_current_version(
+        self, *, user_id: str, trip_id: str, version_id: str, now: datetime
+    ) -> bool:
+        """Point the trip at its newest version (§11.3). Saving it again is harmless."""
+        query = owned_filter(user_id=user_id, resource_id=trip_id)
+        if query is None:
+            return False
+        result = await self._trips.update_one(
+            query, {"$set": {"current_version_id": version_id, "updated_at": now}}
+        )
+        return result.matched_count == 1
+
     async def list(
         self, *, user_id: str, group: Group, today: date, after: PageKey | None, limit: int
     ) -> list[Document]:

@@ -57,13 +57,15 @@ them once, and again after editing `data/destinations/`:
 `POST /api/v1/trips/{id}/generate` answers `202 {job_id}`. Follow the job's progress on
 `GET /api/v1/jobs/{job_id}/events` (server-sent events; send `Last-Event-ID` to resume),
 or poll `GET /api/v1/jobs/{job_id}?after=<last seq>` (T-120).
-The planning graph (T-121–T-124) runs load context → research places → weather ∥ costs
+The planning graph (T-121–T-125) runs load context → research places → weather ∥ costs
 → cluster into days → Planner (one LLM call, plus one schema repair if needed) →
 validate (the deterministic critic: auto-fix, then re-plan only the days with critical
-issues, at most 3 Planner attempts and 6 LLM calls). It saves a checkpoint in MongoDB
-after every step, so a crashed worker's job resumes where it stopped. The Planner needs
-the LLM configured by `LLM_*` (Ollama by default); every call is recorded in
-`llm_calls`. Until saving lands (T-125), jobs then end `failed` with `save_not_ready`.
+issues, at most 3 Planner attempts and 6 LLM calls) → save version (budget, legs,
+route lines and day notes, all calculated in Python). It saves a checkpoint in MongoDB
+after every step, so a crashed worker's job resumes where it stopped, and a repeated
+save never adds a second version. The job then ends `succeeded` with the version's id
+in `itinerary_versions`, `proposed` or `needs_review`. The Planner needs the LLM
+configured by `LLM_*` (Ollama by default); every call is recorded in `llm_calls`.
 
 Checks: `.venv\Scripts\python -m pytest`, `... -m ruff check .`, `... -m mypy`.
 Fast tests only (no MongoDB or Redis needed): `.venv\Scripts\python -m pytest -m "not integration"`.

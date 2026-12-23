@@ -24,6 +24,7 @@ from app.integrations.weather import OpenMeteoWeather
 from app.llm.calls import LlmClient, MongoCallLog
 from app.llm.factory import make_llm_provider
 from app.modules.destinations.repository import DestinationRepository
+from app.modules.itinerary.repository import VersionRepository
 from app.modules.jobs.events import EventStore, RedisDoorbell
 from app.modules.jobs.repository import JobRepository
 from app.modules.trips.repository import TripRepository
@@ -51,6 +52,7 @@ async def startup(ctx: dict[str, Any]) -> None:
     trips = TripRepository(db)
     services = Services(
         trips=trips,
+        versions=VersionRepository(db),
         destinations=DestinationRepository(db),
         places=OverpassPlaces(client=http, cache=cache, settings=settings),
         weather=OpenMeteoWeather(client=http, cache=cache, settings=settings),

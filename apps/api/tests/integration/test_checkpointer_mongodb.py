@@ -31,7 +31,6 @@ from app.core.db import Database, ensure_indexes, make_client
 from app.planning import checkpointer
 from app.planning.checkpointer import MongoCheckpointer, state_serializer
 from app.planning.graph import GraphWorkflow, build_graph
-from app.planning.workflow import PlanningFailed
 from tests.unit.planning_fakes import NOW, World
 
 pytestmark = pytest.mark.integration
@@ -147,8 +146,7 @@ async def record_runs() -> Recorder:
     """Two real runs: one to the end, one stopped while the weather call hangs."""
     recorder = Recorder()
     done = World(thread_id="finished")
-    with suppress(PlanningFailed):
-        await GraphWorkflow(done.services(), recorder).run(done.job())
+    await GraphWorkflow(done.services(), recorder).run(done.job())
 
     stopped = World(thread_id="stopped")
     stopped.weather.hold = asyncio.Event()
@@ -259,10 +257,9 @@ def test_a_stopped_run_resumes_on_another_worker() -> None:
 
         world.weather.hold = None
         second_worker = MongoCheckpointer(db)
-        with pytest.raises(PlanningFailed) as failure:
-            await GraphWorkflow(world.services(), second_worker).run(world.job(worker_try=2))
+        result = await GraphWorkflow(world.services(), second_worker).run(world.job(worker_try=2))
 
-        assert failure.value.code == "save_not_ready"
+        assert result.version_id == world.versions.only_id()
         assert (len(world.places.calls), len(world.rates.calls), len(world.weather.calls)) == (
             1,
             1,
@@ -279,11 +276,12 @@ def test_a_stopped_run_resumes_on_another_worker() -> None:
         assert state.values["clusters"].days[0].day == 1
         assert state.values["draft"].days[0].day == 1
         assert state.values["issues"].replan == []
+        assert state.values["saved"].version_id == result.version_id
         assert len(world.planner.requests) == 1  # the Planner ran once, on the second worker
         # One checkpoint per step: input, start, context, candidates, weather ∥ costs,
-        # clusters, planner, validate.
+        # clusters, planner, validate, save_version.
         stored = db[checkpointer.COLLECTION]
-        assert await stored.count_documents({"thread_id": world.thread_id}) == 8
+        assert await stored.count_documents({"thread_id": world.thread_id}) == 9
 
     in_db(test)
 
