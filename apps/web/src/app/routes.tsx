@@ -5,18 +5,22 @@ import { LoginPage } from "@/features/auth/LoginPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
 import { ReadOnlyInDemo } from "@/features/demo/ReadOnlyInDemo";
 import { TripPage } from "@/features/itinerary/TripPage";
+import { AboutPage, PrivacyPage, TermsPage } from "@/features/landing/InfoPages";
+import { LandingPage } from "@/features/landing/LandingPage";
 import { PlanningPage } from "@/features/planning/PlanningPage";
 import { TripReviewPage } from "@/features/review/TripReviewPage";
 import { CreateTripPage } from "@/features/trips/CreateTripPage";
 
 import { DashboardPage } from "./DashboardPage";
-import { HomePage } from "./HomePage";
 import { PageLoading } from "./PageLoading";
 import { SignedInLayout } from "./SignedInLayout";
 
 // Kept apart from router.tsx so tests can mount the same routes in a memory router.
 export const routes: RouteObject[] = [
-  { path: "/", element: <HomePage /> },
+  { path: "/", element: <LandingPage /> },
+  { path: "/about", element: <AboutPage /> },
+  { path: "/privacy", element: <PrivacyPage /> },
+  { path: "/terms", element: <TermsPage /> },
   {
     // Signed-in visitors skip these and go straight on.
     element: <RedirectIfSignedIn />,

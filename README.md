@@ -93,7 +93,10 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173: the System status card shows API and database health,
+Open http://localhost:5173 for the landing page (S1, T-132). Its search (where, when,
+who, budget) opens Create Trip with those values filled in, and the values survive
+signing in on the way. The footer links to About, Privacy and Terms. The About page
+(http://localhost:5173/about) has the System status card: API and database health,
 fetched through Vite's proxy, which forwards `/api/*` unchanged to `http://localhost:8000`.
 Every API route lives under `/api/v1` (blueprint §12.2 paths are relative to it, e.g.
 `/api/v1/auth/register`); `/health` is also served at the root for container checks.

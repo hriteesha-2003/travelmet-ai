@@ -53,6 +53,12 @@ export const EMPTY_FORM: TripForm = {
   notes: "",
 };
 
+/** "2026-12-17" → a local Date for the calendar. */
+export function localDate(iso: string): Date {
+  const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
+  return new Date(y, m - 1, d);
+}
+
 /** The number of days a picked range covers; a single picked day is a 1-day trip. */
 export function tripDays(dates: DateRange | undefined): number | undefined {
   if (!dates?.from) return undefined;

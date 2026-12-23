@@ -1,68 +1,16 @@
 // Demo mode in the browser (DISC-04, UC-05, T-131): one click in, the seeded trips,
 // and no control the read-only account can't use. The API refuses the demo's writes
 // itself (apps/api tests); these tests check the page says so instead of failing.
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { Providers } from "@/app/providers";
-import { routes } from "@/app/routes";
 import { setAccessToken } from "@/lib/api/client";
-import type { Trip, UserPublic } from "@/lib/api/generated";
+import type { Trip } from "@/lib/api/generated";
+import { ASHA, DEMO, SIGNED_OUT, apiError, fakeApi, ok, renderApp, session } from "@/test/app";
 import { goldenVersion, jaipurTrip } from "@/test/fixtures";
-
-const DEMO: UserPublic = {
-  id: "d1",
-  name: "Demo traveller",
-  email: "demo@travelmet.invalid",
-  created_at: "2026-12-20T00:00:00Z",
-  role: "demo",
-};
-const ASHA: UserPublic = { ...DEMO, id: "u1", name: "Asha", email: "asha@example.com", role: "user" };
-
-type Reply = { status: number; body?: unknown };
-const ok = (body: unknown): Reply => ({ status: 200, body });
-const session = (user: UserPublic) => ok({ access_token: "a1", token_type: "bearer", expires_in: 900, user });
-const error = (status: number, code: string, message: string): Reply => ({
-  status,
-  body: { error: { code, message, details: {}, request_id: "r1" } },
-});
-const SIGNED_OUT = error(401, "auth_required", "Please sign in again.");
 
 const draft = jaipurTrip({ id: "t2", status: "draft", current_version_id: null, approved_version_id: null });
 const tripPage = (items: Trip[]) => ok({ items, next_cursor: null });
-
-/** Answers by "METHOD /path"; a list request matches on its path before the "?". */
-function fakeApi(replies: Record<string, Reply>) {
-  const calls: string[] = [];
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (url: string, init: RequestInit = {}) => {
-      const path = url.replace("/api/v1", "");
-      const key = `${init.method ?? "GET"} ${path}`;
-      calls.push(key);
-      const reply =
-        key === "GET /health"
-          ? ok({ status: "ok", database: "ok" })
-          : (replies[key] ?? replies[key.split("?")[0]!] ?? error(404, "not_found", "Not found."));
-      return new Response(reply.body === undefined ? null : JSON.stringify(reply.body), {
-        status: reply.status,
-        headers: { "Content-Type": "application/json" },
-      });
-    }),
-  );
-  return calls;
-}
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(
-    <Providers>
-      <RouterProvider router={router} />
-    </Providers>,
-  );
-  return router;
-}
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -76,7 +24,7 @@ describe("Try the demo", () => {
       "POST /auth/demo": session(DEMO),
       "GET /trips": tripPage([jaipurTrip(), draft]),
     });
-    const router = renderAt("/login");
+    const router = renderApp("/login");
 
     fireEvent.click(await screen.findByRole("button", { name: "Try the demo" }));
 
@@ -97,16 +45,16 @@ describe("Try the demo", () => {
 
   it("is on the home page for visitors", async () => {
     fakeApi({ "POST /auth/refresh": SIGNED_OUT });
-    renderAt("/");
+    renderApp("/");
     expect(await screen.findByRole("button", { name: "Try the demo" })).toBeInTheDocument();
   });
 
   it("says so when the demo isn't loaded on this server", async () => {
     fakeApi({
       "POST /auth/refresh": SIGNED_OUT,
-      "POST /auth/demo": error(503, "demo_unavailable", "The demo isn't available right now."),
+      "POST /auth/demo": apiError(503, "demo_unavailable", "The demo isn't available right now."),
     });
-    const router = renderAt("/login");
+    const router = renderApp("/login");
 
     fireEvent.click(await screen.findByRole("button", { name: "Try the demo" }));
 
@@ -118,7 +66,7 @@ describe("Try the demo", () => {
 describe("the demo is read-only", () => {
   it("explains on /trips/new instead of showing the form", async () => {
     fakeApi({ "POST /auth/refresh": session(DEMO) });
-    renderAt("/trips/new");
+    renderApp("/trips/new");
 
     expect(await screen.findByRole("heading", { name: "The demo can't plan new trips" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Plan a trip" })).not.toBeInTheDocument();
@@ -133,7 +81,7 @@ describe("the demo is read-only", () => {
       "POST /auth/register": { status: 201, body: ASHA },
       "POST /auth/login": session(ASHA),
     });
-    const router = renderAt("/trips/new");
+    const router = renderApp("/trips/new");
 
     fireEvent.click(await screen.findByRole("link", { name: "Create an account" }));
     expect(await screen.findByRole("heading", { name: "Create your account" })).toBeInTheDocument();
@@ -151,7 +99,7 @@ describe("the demo is read-only", () => {
 
   it("can still log in to an ordinary account from the demo", async () => {
     fakeApi({ "POST /auth/refresh": session(DEMO) });
-    renderAt("/login");
+    renderApp("/login");
     expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeInTheDocument();
   });
 
@@ -162,7 +110,7 @@ describe("the demo is read-only", () => {
       "GET /trips/t1": ok(inReview),
       "GET /versions/v1": ok(goldenVersion("jaipur_needs_review")),
     });
-    renderAt("/trips/t1/review");
+    renderApp("/trips/t1/review");
 
     expect(
       await screen.findByText("The demo is read-only: you can look at this plan, but not approve or reject it."),
@@ -176,7 +124,7 @@ describe("the demo is read-only", () => {
 
   it("has no planning button on a draft trip's page", async () => {
     fakeApi({ "POST /auth/refresh": session(DEMO), "GET /trips/t2": ok(draft) });
-    renderAt("/trips/t2");
+    renderApp("/trips/t2");
 
     expect(await screen.findByRole("heading", { name: "No plan yet" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Plan the trip to/ })).not.toBeInTheDocument();
@@ -186,7 +134,7 @@ describe("the demo is read-only", () => {
 describe("an ordinary account", () => {
   it("keeps every control, and sees no demo banner", async () => {
     fakeApi({ "POST /auth/refresh": session(ASHA), "GET /trips": tripPage([draft]) });
-    renderAt("/dashboard");
+    renderApp("/dashboard");
 
     expect(await screen.findByRole("heading", { name: "Hello, Asha" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Plan a trip" })).toBeInTheDocument();

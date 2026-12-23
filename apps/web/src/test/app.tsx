@@ -1,0 +1,72 @@
+// The whole app in a memory router, against a tiny fake API (T-131, T-132).
+import { render } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { vi } from "vitest";
+
+import { Providers } from "@/app/providers";
+import { routes } from "@/app/routes";
+import type { UserPublic } from "@/lib/api/generated";
+
+export type Reply = { status: number; body?: unknown };
+
+export const ok = (body: unknown): Reply => ({ status: 200, body });
+
+export const apiError = (status: number, code: string, message: string): Reply => ({
+  status,
+  body: { error: { code, message, details: {}, request_id: "r1" } },
+});
+
+export const SIGNED_OUT = apiError(401, "auth_required", "Please sign in again.");
+
+export const ASHA: UserPublic = {
+  id: "u1",
+  name: "Asha",
+  email: "asha@example.com",
+  created_at: "2026-12-20T00:00:00Z",
+  role: "user",
+};
+
+export const DEMO: UserPublic = {
+  id: "d1",
+  name: "Demo traveller",
+  email: "demo@travelmet.invalid",
+  created_at: "2026-12-20T00:00:00Z",
+  role: "demo",
+};
+
+export const session = (user: UserPublic): Reply =>
+  ok({ access_token: "a1", token_type: "bearer", expires_in: 900, user });
+
+/**
+ * Answers by "METHOD /path"; a request with a query also matches its path before
+ * the "?". Unknown routes answer 404. Returns every request, in order.
+ */
+export function fakeApi(replies: Record<string, Reply>): string[] {
+  const calls: string[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init: RequestInit = {}) => {
+      const key = `${init.method ?? "GET"} ${url.replace("/api/v1", "")}`;
+      calls.push(key);
+      const reply =
+        key === "GET /health"
+          ? ok({ status: "ok", database: "ok" })
+          : (replies[key] ?? replies[key.split("?")[0]!] ?? apiError(404, "not_found", "Not found."));
+      return new Response(reply.body === undefined ? null : JSON.stringify(reply.body), {
+        status: reply.status,
+        headers: { "Content-Type": "application/json" },
+      });
+    }),
+  );
+  return calls;
+}
+
+export function renderApp(path: string) {
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  render(
+    <Providers>
+      <RouterProvider router={router} />
+    </Providers>,
+  );
+  return router;
+}

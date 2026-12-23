@@ -38,6 +38,7 @@ import { apiFetch } from "@/lib/api/client";
 import type { Trip, TripCreate } from "@/lib/api/generated";
 
 import { ChoiceChips } from "./ChoiceChips";
+import { prefillFrom } from "./handoff";
 import {
   CURRENCIES,
   INTERESTS,
@@ -61,6 +62,7 @@ import {
   STYLE_LABEL,
   TRANSPORT_LABEL,
   byControl,
+  localDate,
   serverFieldErrors,
   toRequest,
   tripDays,
@@ -70,12 +72,6 @@ import {
 import { TripSummary } from "./TripSummary";
 
 const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
-
-/** "2026-12-17" → a local Date for the calendar. */
-function localDate(iso: string): Date {
-  const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
-  return new Date(y, m - 1, d);
-}
 
 function Section({
   title,
@@ -151,7 +147,10 @@ function Field({
  * same rules as the API before sending, and shows the API's field errors if it disagrees.
  */
 export function CreateTripPage() {
-  const [form, setForm] = useState<TripForm>(EMPTY_FORM);
+  const [params] = useSearchParams();
+  // A search handed over from the landing page (S1, T-132), or ?destination= from a suggestion.
+  const [handoff] = useState(() => prefillFrom(params));
+  const [form, setForm] = useState<TripForm>(() => ({ ...EMPTY_FORM, ...handoff.form }));
   // TRIP-08: the picked place's Map-only / Insufficient tier, counted by the API (T-134).
   const coverage = useCoverageCheck(form.destination);
   const shown: TripForm = { ...form, destination: coverage.place };
@@ -161,8 +160,7 @@ export function CreateTripPage() {
   >({});
   const formRef = useRef<HTMLFormElement>(null);
   const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const suggested = params.get("destination")?.slice(0, 100) ?? undefined;
+  const suggested = handoff.query;
   const queryClient = useQueryClient();
   const ids = {
     origin: useId(),
