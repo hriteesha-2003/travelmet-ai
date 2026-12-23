@@ -10,7 +10,7 @@ apps/api/        FastAPI backend (router → service → repository)
 apps/web/        React + TypeScript + Tailwind frontend
 packages/contracts/  generated OpenAPI spec and TypeScript types
 data/destinations/   curated destination datasets
-eval/            evaluation dataset E01–E30 (cases.yaml) and, later, run results
+eval/            evaluation dataset (cases.yaml), recorded API answers, run results
 docs/            blueprint, ADRs, evaluation report
 spikes/          throwaway experiments (e.g. model_speed.py for A-08/A-09)
 ```
@@ -198,8 +198,9 @@ traveller would enter it, and the outcome it must end in. `app/evaluation/cases.
 loads and checks the file, and `app/evaluation/outcome.py` holds one check per expected
 outcome. ADR 0026 explains the choices.
 
-- **Quality, E01–E18.** These run the configured model on recorded data, 3 times each.
-  The runner and report (T-402) aren't built yet, so no quality numbers exist.
+- **Quality, E01–E18.** These run the configured model on recorded API answers, 3
+  times each, in process, without a database (ADR 0027). No baseline has been run
+  yet, so no quality numbers exist.
 - **Robustness, E19–E30.** These run in CI on every push. Each case goes through the
   real planning graph with a fake model and fake services that fail as the case says:
   Overpass down (with and without a cache), OSRM, Open-Meteo or Frankfurter down, or a
@@ -215,6 +216,21 @@ planner does it: tight 1.05×, moderate 1.3×, generous 2×, impossible 0.6×.
 cd apps/api; pytest tests/eval -v                    # the robustness suite
 pytest tests/unit/test_eval_dataset.py               # the dataset matches §19.2
 ```
+
+A baseline (§19.4) runs from `apps/api`, with the model set as for the worker
+(`LLM_PROVIDER`, `LLM_MODEL`, `LLM_BASE_URL`):
+
+```
+.venv/bin/python scripts/run_eval.py --record --gpu "none"   # live services, once
+.venv/bin/python scripts/run_eval.py --gpu "none"            # both suites, replayed
+.venv/bin/python scripts/eval_report.py                      # docs/eval-report.md
+```
+
+`--record` keeps every API answer in `eval/fixtures/`. Later runs replay those
+answers, with the clock set to the recording's time, so runs differ only by what the
+model does. Results go to `eval/results/<date>-<commit>.json`. The report is
+generated from them, compared with the run before, and never edited by hand. Commit
+the fixtures, results and report together.
 
 ## API types (OpenAPI → TypeScript)
 
