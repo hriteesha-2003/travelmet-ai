@@ -10,6 +10,7 @@ apps/api/        FastAPI backend (router → service → repository)
 apps/web/        React + TypeScript + Tailwind frontend
 packages/contracts/  generated OpenAPI spec and TypeScript types
 data/destinations/   curated destination datasets
+eval/            evaluation dataset E01–E30 (cases.yaml) and, later, run results
 docs/            blueprint, ADRs, evaluation report
 spikes/          throwaway experiments (e.g. model_speed.py for A-08/A-09)
 ```
@@ -176,7 +177,7 @@ No native Ollama? Use the containerised one: see the `ollama` profile in `docker
 
 | Job | Steps |
 | --- | --- |
-| `api` | `ruff check .` · `mypy` · `pytest` (unit + integration, against a MongoDB service container) |
+| `api` | `ruff check .` · `mypy` · `pytest` (unit + integration, against a MongoDB service container) · the evaluation robustness suite (`pytest tests/eval`) |
 | `web` | `npm run lint` · `npm run typecheck` · `npm test` · `vite build` |
 
 Run the same checks locally before pushing:
@@ -189,6 +190,31 @@ cd apps/web; npm run lint; npm run typecheck; npm test
 To make a failing check block merging (T-007's check): on GitHub, open
 **Settings → Rules → Rulesets → New branch ruleset**, target `main`, enable
 **Require status checks to pass**, and add the `api` and `web` checks.
+
+## Evaluation dataset (§19)
+
+`eval/cases.yaml` holds the 30 evaluation cases from blueprint §19.2: a trip as a
+traveller would enter it, and the outcome it must end in. `app/evaluation/cases.py`
+loads and checks the file, and `app/evaluation/outcome.py` holds one check per expected
+outcome. ADR 0026 explains the choices.
+
+- **Quality, E01–E18.** These run the configured model on recorded data, 3 times each.
+  The runner and report (T-402) aren't built yet, so no quality numbers exist.
+- **Robustness, E19–E30.** These run in CI on every push. Each case goes through the
+  real planning graph with a fake model and fake services that fail as the case says:
+  Overpass down (with and without a cache), OSRM, Open-Meteo or Frankfurter down, or a
+  model that answers badly or times out. Each must end in its expected outcome. The
+  test also checks that its fault really happened. A control run of the same trip with
+  nothing wrong must not show the result, so a case can't pass without its fault.
+
+Budgets are levels, not prices. Each level is a multiple of the destination's
+minimum cost for the stay tier, worked out from its curated cost index the way the
+planner does it: tight 1.05×, moderate 1.3×, generous 2×, impossible 0.6×.
+
+```
+cd apps/api; pytest tests/eval -v                    # the robustness suite
+pytest tests/unit/test_eval_dataset.py               # the dataset matches §19.2
+```
 
 ## API types (OpenAPI → TypeScript)
 

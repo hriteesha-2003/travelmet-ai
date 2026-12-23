@@ -67,7 +67,11 @@ jobs:
         run: mypy
 
       - name: Tests (pytest, unit + integration against MongoDB and Redis)
-        run: pytest
+        run: pytest --ignore=tests/eval
+
+      # §19.1: fault injection with a fake model and fake services, on every push.
+      - name: Evaluation robustness suite, E19–E30 (T-401)
+        run: pytest tests/eval -v
 
       - name: OpenAPI spec is up to date (T-008)
         run: python scripts/export_openapi.py --check
