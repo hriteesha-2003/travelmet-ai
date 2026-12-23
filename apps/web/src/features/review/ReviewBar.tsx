@@ -6,6 +6,7 @@ import { byConcern } from "@/design-system/honest-data/issues";
 import { Button } from "@/design-system/primitives/button";
 import { Checkbox } from "@/design-system/primitives/checkbox";
 import { Label } from "@/design-system/primitives/label";
+import { useIsDemo } from "@/features/auth/auth-context";
 import { ApiError } from "@/lib/api/client";
 import type { Issue, VersionRead } from "@/lib/api/generated";
 
@@ -52,6 +53,7 @@ export function ReviewBar({ version }: { version: VersionRead }) {
   const submit = useSubmitReview(version.id);
   const job = useFollowJob(jobId, { tripId: version.trip_id, versionId: version.id });
 
+  const demo = useIsDemo(); // read-only: no decisions (T-131)
   const needsReview = version.status === "needs_review";
   const running = submit.isPending || (jobId !== null && !isTerminal(job.data));
   const outcome = job.data ? outcomeOf(job.data) : null;
@@ -89,7 +91,12 @@ export function ReviewBar({ version }: { version: VersionRead }) {
           {submitError ?? outcome}
         </p>
       )}
-      {!decided && !succeeded && (
+      {!decided && demo && (
+        <p className="text-small text-ink-600">
+          The demo is read-only: you can look at this plan, but not approve or reject it.
+        </p>
+      )}
+      {!decided && !succeeded && !demo && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           {needsReview ? (
             <div className="flex items-center gap-2">

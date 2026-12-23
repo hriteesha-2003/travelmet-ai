@@ -20,7 +20,9 @@ async def register(repo: UserRepository, data: RegisterRequest) -> UserPublic:
         raise AppError(409, "email_taken", "An account with this email already exists.") from None
 
     logger.info("user_registered", extra={"user_id": user.id})
-    return UserPublic(id=user.id, name=user.name, email=user.email, created_at=user.created_at)
+    return UserPublic(
+        id=user.id, name=user.name, email=user.email, created_at=user.created_at, role=user.role
+    )
 
 
 async def get_me(repo: UserRepository, user_id: str) -> UserPublic:
@@ -29,4 +31,6 @@ async def get_me(repo: UserRepository, user_id: str) -> UserPublic:
     if user is None:
         # Valid token, deleted account (P1): treat as signed out, not as a 404.
         raise AppError(401, "auth_required", "Please sign in again.")
-    return UserPublic(id=user.id, name=user.name, email=user.email, created_at=user.created_at)
+    return UserPublic(
+        id=user.id, name=user.name, email=user.email, created_at=user.created_at, role=user.role
+    )

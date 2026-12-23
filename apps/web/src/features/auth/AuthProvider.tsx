@@ -92,6 +92,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         startSession(result);
         return result.user;
       },
+      signInDemo: async () => {
+        const result = await session.demoLogin();
+        startSession(result);
+        return result.user;
+      },
       signUp: async (details) => {
         await session.register(details);
         const result = await session.login({ email: details.email, password: details.password });

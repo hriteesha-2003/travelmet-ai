@@ -2290,13 +2290,22 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "demo"
+            ],
+            "title": "Role",
+            "type": "string"
           }
         },
         "required": [
           "id",
           "name",
           "email",
-          "created_at"
+          "created_at",
+          "role"
         ],
         "title": "UserPublic",
         "type": "object"
@@ -2610,6 +2619,38 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/auth/demo": {
+      "post": {
+        "description": "Sign in to the read-only demo account (DISC-04). No credentials: one click.\n\nSets the refresh cookie like login. 503 `demo_unavailable` when it isn't seeded.",
+        "operationId": "demo_api_v1_auth_demo_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Demo",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "description": "Sign in (AUTH-02). Sets the refresh cookie. 401 `invalid_credentials` on mismatch.",

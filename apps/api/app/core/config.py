@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     job_timeout_s: float = 600.0  # whole job (§13.3); the job then fails job_timeout
     generation_limit: int = 5  # generations per user per window (PLAT-06)
     generation_window_s: int = 3600
+    # The demo account may start generations only when this is on (§16.2, §20).
+    # Off by default: the public demo shows seeded trips and calls no LLM (AC-13).
+    demo_live_generation: bool = False
     # Jobs one worker runs at once. Low because a local CPU model serves one plan at a time.
     worker_max_jobs: int = 2
     # Event stream (T-120): how often an open stream re-reads MongoDB when the Redis

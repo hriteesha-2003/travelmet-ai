@@ -100,6 +100,22 @@ async def login(
     return _session_body(session)
 
 
+@router.post("/demo")
+async def demo(
+    response: Response,
+    users: UserRepoDep,
+    tokens: RefreshTokenRepoDep,
+    settings: SettingsDep,
+) -> SessionResponse:
+    """Sign in to the read-only demo account (DISC-04). No credentials: one click.
+
+    Sets the refresh cookie like login. 503 `demo_unavailable` when it isn't seeded.
+    """
+    session = await sessions.demo_login(users, tokens, settings)
+    _set_refresh_cookie(response, session.refresh_token, settings)
+    return _session_body(session)
+
+
 @router.post("/refresh", dependencies=[CsrfGuard], response_model=SessionResponse)
 async def refresh(
     users: UserRepoDep,

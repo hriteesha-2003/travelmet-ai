@@ -5,6 +5,7 @@ import { Link, useParams } from "react-router";
 import { Button, buttonVariants } from "@/design-system/primitives/button";
 import { Skeleton } from "@/design-system/primitives/skeleton";
 import { ErrorState } from "@/design-system/primitives/states";
+import { useIsDemo } from "@/features/auth/auth-context";
 import { useTrip } from "@/features/trips/useTrips";
 import { ApiError } from "@/lib/api/client";
 import type { Trip } from "@/lib/api/generated";
@@ -63,6 +64,7 @@ function DaySkeletons({ days }: { days: number }) {
 
 function OutcomePanel({ outcome, tripId }: { outcome: Outcome; tripId: string }) {
   const retry = useStartPlanning(tripId, { replace: true });
+  const demo = useIsDemo(); // read-only: can't start a plan (T-131)
   if (outcome.kind === "ready") {
     return (
       <section className="mt-8 flex flex-col items-start gap-3 rounded-card border border-moss-600/40 bg-surface p-5">
@@ -73,7 +75,7 @@ function OutcomePanel({ outcome, tripId }: { outcome: Outcome; tripId: string })
       </section>
     );
   }
-  const retryable = outcome.kind === "cancelled" || canRetry(outcome.code);
+  const retryable = !demo && (outcome.kind === "cancelled" || canRetry(outcome.code));
   return (
     <section
       role="alert"

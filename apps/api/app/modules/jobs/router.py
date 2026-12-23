@@ -52,10 +52,12 @@ async def generate(
         limiter,
         events,
         user_id=user.id,
+        role=user.role,
         trip_id=trip_id,
         limit=settings.generation_limit,
         window_s=settings.generation_window_s,
         now=clock(),
+        live_demo=settings.demo_live_generation,
     )
     return JobAccepted(job_id=job_id)
 

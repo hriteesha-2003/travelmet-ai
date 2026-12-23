@@ -22,7 +22,7 @@ from app.core.db import Document
 from app.integrations.places import PlacesResult, get_places
 from app.integrations.timezones import get_time_zones
 from app.modules.auth.repository import UserRecord, get_user_repository
-from app.modules.auth.tokens import create_access_token
+from app.modules.auth.tokens import Role, create_access_token
 from app.modules.destinations.repository import CuratedArea, get_destination_repo
 from app.modules.jobs.repository import get_job_repo
 from app.modules.trips.repository import PageKey, get_trip_repo
@@ -158,10 +158,10 @@ def client(app: FastAPI, trips: FakeTrips, jobs: FakeJobs) -> Iterator[TestClien
     yield TestClient(app)
 
 
-def auth(user_id: str = ALICE) -> dict[str, str]:
+def auth(user_id: str = ALICE, role: Role = "user") -> dict[str, str]:
     # Tokens are checked against the real clock, not the fixed one the trip rules use.
     token = create_access_token(
-        user_id=user_id, role="user", settings=SETTINGS, now=datetime.now(UTC)
+        user_id=user_id, role=role, settings=SETTINGS, now=datetime.now(UTC)
     )
     return {"Authorization": f"Bearer {token}"}
 
@@ -443,6 +443,18 @@ def test_cursor_round_trip_and_garbage(client: TestClient) -> None:
     for bad in ("garbage!", "e30", encode_cursor(PageKey("2027-13-01", key.trip_id))):
         response = client.get(f"{URL}?cursor={bad}", headers=auth())
         assert field_errors(response) == {"query.cursor": "invalid_cursor"}
+
+
+def test_the_demo_reads_its_trips_but_cannot_create_one(
+    client: TestClient, trips: FakeTrips
+) -> None:
+    """T-131, §16.2: the demo account is read-only."""
+    response = client.post("/api/v1/trips", json=valid_body(), headers=auth(role="demo"))
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "demo_read_only"
+    assert trips.docs == {}
+    assert client.get("/api/v1/trips", headers=auth(role="demo")).status_code == 200
 
 
 def test_list_rejects_unknown_groups_and_limits(client: TestClient) -> None:

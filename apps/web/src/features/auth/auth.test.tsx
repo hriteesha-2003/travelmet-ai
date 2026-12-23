@@ -19,6 +19,7 @@ const USER = {
   name: "Asha",
   email: "asha@example.com",
   created_at: "2026-12-01T00:00:00Z",
+  role: "user",
 };
 const session = (token = "access-1", expires_in = 900) => ({
   status: 200,

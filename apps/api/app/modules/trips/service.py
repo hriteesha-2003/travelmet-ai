@@ -22,6 +22,8 @@ from app.core.provenance import SourceRef
 from app.integrations.geocoding import OSM_ATTRIBUTION, OSM_LICENCE
 from app.integrations.places import OverpassPlaces
 from app.integrations.timezones import TimeZoneLookup
+from app.modules.auth.permissions import ensure_can_write
+from app.modules.auth.tokens import Role
 from app.modules.destinations import coverage as coverage_tiers
 from app.modules.destinations.repository import DestinationRepository
 from app.modules.jobs.repository import JobRepository
@@ -92,9 +94,11 @@ async def create(
     places: OverpassPlaces,
     *,
     user_id: str,
+    role: Role,
     body: TripCreate,
     now: datetime,
 ) -> Trip:
+    ensure_can_write(role)  # the demo is read-only (§16.2)
     place = body.destination
     tz = await time_zones.at(lat=place.lat, lon=place.lon)
     if tz is None:

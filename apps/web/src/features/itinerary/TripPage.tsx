@@ -5,6 +5,7 @@ import { Link, useParams } from "react-router";
 import { CoverageBanner } from "@/design-system/honest-data/CoverageBanner";
 import { buttonVariants } from "@/design-system/primitives/button";
 import { EmptyState, ErrorState } from "@/design-system/primitives/states";
+import { useIsDemo } from "@/features/auth/auth-context";
 import { useSupportedDestinations } from "@/features/destinations/useSupportedDestinations";
 import { PlanTripButton } from "@/features/planning/PlanTripButton";
 import { planningPath } from "@/features/planning/usePlanning";
@@ -70,6 +71,7 @@ export function TripPage() {
   const version = useVersion(versionId);
   const insufficient = trip.data?.destination.tier === "insufficient";
   const supported = useSupportedDestinations(insufficient && !versionId);
+  const demo = useIsDemo(); // read-only: can't plan (T-131)
 
   const error = trip.error ?? version.error;
   let body: ReactNode;
@@ -87,7 +89,7 @@ export function TripPage() {
   } else if (!trip.data) {
     body = null;
   } else if (!versionId || !version.data) {
-    const plannable = trip.data.status === "draft" && trip.data.destination.tier !== "insufficient";
+    const plannable = !demo && trip.data.status === "draft" && trip.data.destination.tier !== "insufficient";
     body = (
       <>
         <TripNotice trip={trip.data} />

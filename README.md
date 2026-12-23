@@ -54,6 +54,11 @@ them once, and again after editing `data/destinations/`:
 .venv\Scripts\python scripts\seed_destinations.py
 ```
 
+Demo mode (T-131): `scripts\seed_demo.py` creates the read-only demo account and loads
+the trips recorded in `data/demo/` (see its README). "Try the demo" signs in with
+`POST /api/v1/auth/demo`. The demo can read but not create, plan or review: the API
+answers `403 demo_read_only`. `DEMO_LIVE_GENERATION=true` lets it plan again (ADR 0023).
+
 `POST /api/v1/trips/{id}/generate` answers `202 {job_id}`. Follow the job's progress on
 `GET /api/v1/jobs/{job_id}/events` (server-sent events; send `Last-Event-ID` to resume),
 or poll `GET /api/v1/jobs/{job_id}?after=<last seq>` (T-120).
@@ -125,6 +130,9 @@ The honest-data components (§14) live in `src/design-system/honest-data/`. Thes
 SourceBadge, the unavailable value, the range value, the completeness note, the
 coverage banner and the issue callout. `/styleguide` shows every state of each
 (ADR 0022).
+
+Demo (T-131): "Try the demo" on the login and home pages opens the demo account. A
+banner says it is read-only, and the controls it can't use are hidden (ADR 0023).
 
 Checks: `npm run lint`, `npm test`, `npm run typecheck`, `npm run build`.
 

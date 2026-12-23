@@ -158,6 +158,23 @@ def test_approving_queues_a_review_job_on_the_generations_thread(
     assert trips.docs[trip_id]["status"] == "in_review"
 
 
+def test_the_demo_cannot_review(
+    client: TestClient, jobs: FakeJobs, trips: FakeTrips, versions: FakeVersionStore
+) -> None:
+    """T-131, §16.2: approving or rejecting is a write."""
+    _, version_id = planned(trips, versions)
+
+    for decision in ("approve", "reject"):
+        response = client.post(
+            f"/api/v1/versions/{version_id}/review",
+            json={"decision": decision},
+            headers=auth(role="demo"),
+        )
+        assert response.status_code == 403
+        assert error_code(response) == "demo_read_only"
+    assert jobs.docs == {}
+
+
 def test_rejecting_queues_a_review_job(
     client: TestClient, jobs: FakeJobs, trips: FakeTrips, versions: FakeVersionStore
 ) -> None:

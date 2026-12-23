@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
 import { Button } from "@/design-system/primitives/button";
+import { TryDemoButton } from "@/features/demo/TryDemoButton";
 
 import { useAuth } from "./auth-context";
 import { AuthLayout } from "./AuthLayout";
@@ -98,6 +99,10 @@ export function LoginPage() {
           Log in
         </Button>
       </form>
+      <div className="mt-8 border-t border-line pt-6">
+        <p className="mb-3 text-small text-ink-600">Just looking? Open trips the planner already made.</p>
+        <TryDemoButton size="lg" block />
+      </div>
     </AuthLayout>
   );
 }

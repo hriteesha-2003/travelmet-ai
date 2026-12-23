@@ -6,6 +6,7 @@ import { Button } from "@/design-system/primitives/button";
 import { Skeleton } from "@/design-system/primitives/skeleton";
 import { EmptyState, ErrorState } from "@/design-system/primitives/states";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/design-system/primitives/tabs";
+import { useIsDemo } from "@/features/auth/auth-context";
 import { ApiError } from "@/lib/api/client";
 
 import { TripCard } from "./TripCard";
@@ -29,6 +30,17 @@ function Loading() {
 }
 
 function Empty({ group }: { group: TripGroup }) {
+  const demo = useIsDemo();
+  if (demo) {
+    // The demo's trips are seeded (T-131); it can't plan one of its own.
+    return (
+      <EmptyState
+        icon={<CalendarCheck aria-hidden="true" />}
+        title="No demo trips here"
+        description="The demo's trips are in another tab, or haven't been loaded on this server yet."
+      />
+    );
+  }
   if (group === "in_review") {
     return (
       <EmptyState

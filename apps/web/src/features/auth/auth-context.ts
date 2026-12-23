@@ -10,6 +10,8 @@ export type AuthState =
 export interface AuthContextValue {
   state: AuthState;
   signIn: (credentials: LoginRequestWritable) => Promise<UserPublic>;
+  /** Signs into the read-only demo account (DISC-04). */
+  signInDemo: () => Promise<UserPublic>;
   /** Creates the account, then signs in with the same details. */
   signUp: (details: RegisterRequestWritable) => Promise<UserPublic>;
   signOut: () => Promise<void>;
@@ -21,4 +23,14 @@ export function useAuth(): AuthContextValue {
   const value = useContext(AuthContext);
   if (!value) throw new Error("useAuth must be used inside <AuthProvider>");
   return value;
+}
+
+/**
+ * True for the read-only demo account (T-131). The app hides what the demo can't do;
+ * the API refuses it anyway (403 `demo_read_only`), so this is only for a clear page.
+ * Outside an AuthProvider (a component on its own, in a test) nobody is signed in.
+ */
+export function useIsDemo(): boolean {
+  const state = useContext(AuthContext)?.state;
+  return state?.status === "authenticated" && state.user.role === "demo";
 }

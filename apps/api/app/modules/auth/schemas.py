@@ -18,6 +18,7 @@ from pydantic import (
 )
 
 from app.modules.auth.passwords import MAX_LENGTH, MIN_LENGTH, is_common
+from app.modules.auth.tokens import Role
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
@@ -82,6 +83,7 @@ class UserPublic(BaseModel):
     name: str
     email: str
     created_at: datetime
+    role: Role  # "demo": read-only, so the app hides what it can't do (T-131)
 
 
 class SessionResponse(BaseModel):

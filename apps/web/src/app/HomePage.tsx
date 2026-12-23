@@ -2,6 +2,7 @@ import { Link } from "react-router";
 
 import { Button } from "@/design-system/primitives/button";
 import { useAuth } from "@/features/auth/auth-context";
+import { TryDemoButton } from "@/features/demo/TryDemoButton";
 
 import { HealthStatus } from "../features/platform/HealthStatus";
 
@@ -28,6 +29,7 @@ export function HomePage() {
             <Button asChild variant="secondary">
               <Link to="/login">Log in</Link>
             </Button>
+            <TryDemoButton />
           </>
         )}
       </nav>

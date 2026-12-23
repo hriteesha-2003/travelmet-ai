@@ -22,6 +22,8 @@ from bson import ObjectId
 from app.core.db import Document
 from app.core.errors import AppError, DependencyDown, service_unavailable
 from app.core.ownership import not_found
+from app.modules.auth.permissions import ensure_can_write
+from app.modules.auth.tokens import Role
 from app.modules.itinerary.repository import REVIEWABLE, VersionRepository
 from app.modules.itinerary.schemas import (
     IssueCounts,
@@ -64,10 +66,12 @@ async def start_review(
     events: EventStore,
     *,
     user_id: str,
+    role: Role,
     version_id: str,
     body: ReviewRequest,
     now: datetime,
 ) -> str:
+    ensure_can_write(role)  # the demo is read-only (§16.2)
     version = await versions.get(user_id=user_id, version_id=version_id)
     if version is None:
         raise not_found("version")

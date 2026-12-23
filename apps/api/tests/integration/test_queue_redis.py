@@ -148,6 +148,7 @@ def test_a_real_worker_runs_the_job(
                 RedisRateLimiter(redis),
                 events,
                 user_id=user_id,
+                role="user",
                 trip_id=trip_id,
                 limit=5,
                 window_s=3600,

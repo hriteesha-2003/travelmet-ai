@@ -23,7 +23,7 @@ from app.core.config import Settings, get_app_settings
 from app.core.errors import DependencyDown
 from app.core.rate_limit import Decision, MemoryRateLimiter, get_rate_limiter
 from app.modules.auth.repository import UserRecord, get_user_repository
-from app.modules.auth.tokens import create_access_token
+from app.modules.auth.tokens import Role, create_access_token
 from app.modules.destinations.repository import get_destination_repo
 from app.modules.jobs.events import get_event_store
 from app.modules.jobs.queue import get_job_queue
@@ -120,9 +120,9 @@ def client(
     yield TestClient(app)
 
 
-def auth(user_id: str = ALICE) -> dict[str, str]:
+def auth(user_id: str = ALICE, role: Role = "user") -> dict[str, str]:
     token = create_access_token(
-        user_id=user_id, role="user", settings=SETTINGS, now=datetime.now(UTC)
+        user_id=user_id, role=role, settings=SETTINGS, now=datetime.now(UTC)
     )
     return {"Authorization": f"Bearer {token}"}
 
@@ -157,6 +157,33 @@ def test_generate_queues_a_job_and_returns_202(
     assert (stored["status"], stored["type"], stored["attempts"]) == ("queued", "generate", 0)
     assert stored["thread_id"] == job_id and stored["trip_status_before"] == "draft"
     assert trips.docs[trip_id]["status"] == "planning"  # §11.2: generate sets planning
+
+
+def test_the_demo_cannot_start_a_generation(
+    client: TestClient, jobs: FakeJobs, trips: FakeTrips, queue: FakeQueue
+) -> None:
+    """T-131, §16.2: read-only, and live demo generation is off by default."""
+    trip_id = trips.add(ALICE)
+
+    response = client.post(f"/api/v1/trips/{trip_id}/generate", headers=auth(role="demo"))
+
+    assert response.status_code == 403
+    assert error_code(response) == "demo_read_only"
+    assert (jobs.docs, queue.enqueued) == ({}, [])
+    assert trips.docs[trip_id]["status"] == "draft"
+
+
+def test_live_demo_generation_lets_the_demo_plan(
+    app: FastAPI, client: TestClient, trips: FakeTrips, queue: FakeQueue
+) -> None:
+    live = SETTINGS.model_copy(update={"demo_live_generation": True})
+    app.dependency_overrides[get_app_settings] = lambda: live
+    trip_id = trips.add(ALICE)
+
+    response = client.post(f"/api/v1/trips/{trip_id}/generate", headers=auth(role="demo"))
+
+    assert response.status_code == 202, response.text
+    assert len(queue.enqueued) == 1
 
 
 def test_job_status_is_readable(client: TestClient, trips: FakeTrips) -> None:

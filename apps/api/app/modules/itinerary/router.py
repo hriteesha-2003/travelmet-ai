@@ -63,6 +63,7 @@ async def review_version(
         queue,
         events,
         user_id=user.id,
+        role=user.role,
         version_id=version_id,
         body=body,
         now=clock(),

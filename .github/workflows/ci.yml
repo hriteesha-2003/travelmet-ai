@@ -75,6 +75,9 @@ jobs:
       - name: Destination datasets valid, every value cited (T-116)
         run: python scripts/seed_destinations.py --check
 
+      - name: Demo recordings valid, real approved generations (T-131)
+        run: python scripts/seed_demo.py --check
+
   web:
     name: web (eslint, tsc, vitest)
     runs-on: ubuntu-latest

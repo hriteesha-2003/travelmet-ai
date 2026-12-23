@@ -21,13 +21,16 @@ export function RequireAuth() {
   return <Outlet />;
 }
 
-/** Wraps /login and /register: someone already signed in goes straight on. */
+/**
+ * Wraps /login and /register: someone already signed in goes straight on. Not the
+ * demo account (T-131): from the demo, signing up or logging in replaces its session.
+ */
 export function RedirectIfSignedIn() {
   const { state } = useAuth();
   const [params] = useSearchParams();
 
   if (state.status === "loading") return <PageLoading />;
-  if (state.status === "authenticated") {
+  if (state.status === "authenticated" && state.user.role !== "demo") {
     return <Navigate to={safeNext(params.get("next")) ?? HOME_AFTER_SIGN_IN} replace />;
   }
   return <Outlet />;

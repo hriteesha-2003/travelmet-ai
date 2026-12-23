@@ -33,6 +33,8 @@ from app.core.db import Document
 from app.core.errors import AppError, DependencyDown, service_unavailable
 from app.core.ownership import not_found
 from app.core.rate_limit import RateLimiter
+from app.modules.auth.permissions import ensure_can_generate
+from app.modules.auth.tokens import Role
 from app.modules.destinations import coverage
 from app.modules.destinations.repository import DestinationRepository
 from app.modules.jobs.events import EventStore
@@ -173,11 +175,14 @@ async def start_generation(
     events: EventStore,
     *,
     user_id: str,
+    role: Role,
     trip_id: str,
     limit: int,
     window_s: int,
     now: datetime,
+    live_demo: bool = False,
 ) -> str:
+    ensure_can_generate(role, live_demo=live_demo)  # §16.2
     trip = await trips.get(user_id=user_id, trip_id=trip_id)
     if trip is None:
         raise not_found("trip")

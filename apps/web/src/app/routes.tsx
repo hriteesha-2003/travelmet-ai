@@ -3,6 +3,7 @@ import type { RouteObject } from "react-router";
 import { RedirectIfSignedIn, RequireAuth } from "@/features/auth/guards";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
+import { ReadOnlyInDemo } from "@/features/demo/ReadOnlyInDemo";
 import { TripPage } from "@/features/itinerary/TripPage";
 import { PlanningPage } from "@/features/planning/PlanningPage";
 import { TripReviewPage } from "@/features/review/TripReviewPage";
@@ -11,6 +12,7 @@ import { CreateTripPage } from "@/features/trips/CreateTripPage";
 import { DashboardPage } from "./DashboardPage";
 import { HomePage } from "./HomePage";
 import { PageLoading } from "./PageLoading";
+import { SignedInLayout } from "./SignedInLayout";
 
 // Kept apart from router.tsx so tests can mount the same routes in a memory router.
 export const routes: RouteObject[] = [
@@ -27,11 +29,23 @@ export const routes: RouteObject[] = [
     // Everything here needs a session; others are sent to /login?next=… (T-104).
     element: <RequireAuth />,
     children: [
-      { path: "/dashboard", element: <DashboardPage /> },
-      { path: "/trips/new", element: <CreateTripPage /> },
-      { path: "/trips/:tripId", element: <TripPage /> },
-      { path: "/trips/:tripId/planning/:jobId", element: <PlanningPage /> },
-      { path: "/trips/:tripId/review", element: <TripReviewPage /> },
+      {
+        element: <SignedInLayout />,
+        children: [
+          { path: "/dashboard", element: <DashboardPage /> },
+          {
+            path: "/trips/new",
+            element: (
+              <ReadOnlyInDemo title="The demo can't plan new trips">
+                <CreateTripPage />
+              </ReadOnlyInDemo>
+            ),
+          },
+          { path: "/trips/:tripId", element: <TripPage /> },
+          { path: "/trips/:tripId/planning/:jobId", element: <PlanningPage /> },
+          { path: "/trips/:tripId/review", element: <TripReviewPage /> },
+        ],
+      },
     ],
   },
   {

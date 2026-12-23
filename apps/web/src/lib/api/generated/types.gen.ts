@@ -1102,6 +1102,10 @@ export type UserPublic = {
      * Name
      */
     name: string;
+    /**
+     * Role
+     */
+    role: 'user' | 'demo';
 };
 
 /**
@@ -1261,6 +1265,31 @@ export type RegisterRequestWritable = {
      */
     password: string;
 };
+
+export type DemoApiV1AuthDemoPostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/demo';
+};
+
+export type DemoApiV1AuthDemoPostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type DemoApiV1AuthDemoPostError = DemoApiV1AuthDemoPostErrors[keyof DemoApiV1AuthDemoPostErrors];
+
+export type DemoApiV1AuthDemoPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: SessionResponse;
+};
+
+export type DemoApiV1AuthDemoPostResponse = DemoApiV1AuthDemoPostResponses[keyof DemoApiV1AuthDemoPostResponses];
 
 export type LoginApiV1AuthLoginPostData = {
     body: LoginRequestWritable;

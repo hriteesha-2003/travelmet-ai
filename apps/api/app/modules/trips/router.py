@@ -37,7 +37,14 @@ async def create_trip(
     422 `validation_error` lists each invalid field in `details.fields`.
     """
     return await service.create(
-        repo, destinations, time_zones, places, user_id=user.id, body=body, now=clock()
+        repo,
+        destinations,
+        time_zones,
+        places,
+        user_id=user.id,
+        role=user.role,
+        body=body,
+        now=clock(),
     )
 
 

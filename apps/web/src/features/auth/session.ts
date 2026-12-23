@@ -1,5 +1,5 @@
 /**
- * Session calls (T-104, §16.1): login, register, refresh, logout, me.
+ * Session calls (T-104, §16.1): login, demo, register, refresh, logout, me.
  *
  * The access token stays in memory (client.ts); the refresh token is an httpOnly
  * cookie the browser sends to /api/v1/auth only, so this code never sees it.
@@ -33,6 +33,13 @@ function post<T>(path: string, body?: unknown, headers?: Record<string, string>)
 
 export async function login(credentials: LoginRequestWritable): Promise<SessionResponse> {
   const session = await post<SessionResponse>("/auth/login", credentials);
+  setAccessToken(session.access_token);
+  return session;
+}
+
+/** One click into the read-only demo account (DISC-04, T-131): no email or password. */
+export async function demoLogin(): Promise<SessionResponse> {
+  const session = await post<SessionResponse>("/auth/demo");
   setAccessToken(session.access_token);
   return session;
 }
