@@ -2234,23 +2234,48 @@
       },
       "RegenerateRequest": {
         "additionalProperties": false,
-        "description": "`POST /trips/{id}/regenerate` (§12.2). T-205 offers `day`; T-206 adds `trip`.",
+        "description": "`POST /trips/{id}/regenerate` (§12.2): `day` with `target`, the day number\n(T-205), or `trip` with a `modifier` (T-206). Replacing one activity is\n`PATCH /versions/{vid}/activities/{aid}` (T-204).",
         "properties": {
+          "modifier": {
+            "anyOf": [
+              {
+                "enum": [
+                  "cheaper",
+                  "more_relaxed",
+                  "more_attractions"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modifier"
+          },
           "scope": {
-            "const": "day",
+            "enum": [
+              "day",
+              "trip"
+            ],
             "title": "Scope",
             "type": "string"
           },
           "target": {
-            "maximum": 14.0,
-            "minimum": 1.0,
-            "title": "Target",
-            "type": "integer"
+            "anyOf": [
+              {
+                "maximum": 14.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
           }
         },
         "required": [
-          "scope",
-          "target"
+          "scope"
         ],
         "title": "RegenerateRequest",
         "type": "object"
@@ -4723,7 +4748,7 @@
     },
     "/api/v1/trips/{trip_id}/regenerate": {
       "post": {
-        "description": "Plan part of the trip again (PLAN-09). `scope: \"day\"` re-plans day `target` of the\ncurrent version and keeps its pinned stops and every other day as they are. The\nresult is a new version for review (§11.3). The same limits and errors as\n`/generate`, plus 409 `no_plan_yet`, 422 `invalid_day` and 403 `demo_read_only`.",
+        "description": "Plan the trip again (PLAN-09), keeping pinned stops. `scope: \"day\"` re-plans day\n`target` of the current version and keeps every other day as it is (T-205).\n`scope: \"trip\"` re-plans every day for a `modifier`: `cheaper`, `more_relaxed` or\n`more_attractions` (T-206). The result is a new version for review (§11.3).\nThe same limits and errors as `/generate`, plus 409 `no_plan_yet`, 422\n`invalid_day` and 403 `demo_read_only`.",
         "operationId": "regenerate_api_v1_trips__trip_id__regenerate_post",
         "parameters": [
           {

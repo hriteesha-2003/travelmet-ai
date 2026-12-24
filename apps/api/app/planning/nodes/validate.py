@@ -25,9 +25,9 @@ async def validate(state: PlanState, runtime: Runtime[PlanDeps]) -> PlanState:
             draft, critique = review(state["draft"], facts_of(state))
         else:  # T-205: its pins stay, and only the day being planned again goes back
             facts = facts_of(state)
-            draft, critique = review_with_pins(state["draft"], facts, regen.day, regen.pinned)
+            draft, critique = review_with_pins(state["draft"], facts, regen.pins)
             critique = critique.model_copy(
-                update={"replan": [d for d in critique.replan if d == regen.day]}
+                update={"replan": [d for d in critique.replan if d in regen.targets]}
             )
     fixed = len(critique.fixes)
     severities = [f.severity for f in critique.findings]
@@ -66,5 +66,5 @@ def offered(state: PlanState) -> frozenset[str]:
     but are allowed: the traveller chose them (T-205)."""
     regen = state.get("regeneration")
     pinned = {p.place_id for p in regen.pinned} if regen else set()
-    revise = [regen.day] if regen else None
+    revise = regen.targets if regen else None
     return planner_request(state, revise=revise).offered | pinned

@@ -111,15 +111,15 @@ def review(draft: Draft, facts: Facts) -> tuple[Draft, Critique]:
 
 
 def review_with_pins(
-    draft: Draft, facts: Facts, day: int, pins: list[PlannedStop]
+    draft: Draft, facts: Facts, pins: Mapping[int, list[PlannedStop]]
 ) -> tuple[Draft, Critique]:
-    """`review`, then the pinned stops of `day` put back where the traveller left them,
+    """`review`, then each day's pinned stops put back where the traveller left them,
     with the day's other stops moved around them (T-205, PLAN-09). The auto-fixes don't
     know about pins, so this runs after them, and the checks run again on the result."""
     draft, critique = review(draft, facts)
     if not pins:
         return draft, critique
-    days = [around_pins(d, pins, facts) if d.day == day else d for d in draft.days]
+    days = [around_pins(d, pins[d.day], facts) if pins.get(d.day) else d for d in draft.days]
     draft = draft.model_copy(update={"days": days})
     return draft, _critique(draft, facts, critique.fixes)
 

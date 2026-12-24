@@ -13,6 +13,7 @@ from pydantic import ValidationError
 
 from app.modules.destinations.coverage import RULES
 from app.modules.itinerary.schemas import ItineraryVersion
+from app.modules.trips.options import Pace
 from app.modules.trips.schemas import Trip
 from app.modules.trips.service import to_trip
 from app.planning.deps import PlanDeps, step
@@ -41,10 +42,16 @@ async def load_context(state: PlanState, runtime: Runtime[PlanDeps]) -> PlanStat
     async with step(deps, NODE, "Reading your trip"):
         context = await read_context(deps)
         regeneration = await read_regeneration(deps, context) if regenerate else None
+    if regeneration is not None and regeneration.modifier is not None:
+        context = modified(context, regeneration.modifier)
     days = len(context.dates)
     if regeneration is not None:
-        message = f"Planning day {regeneration.day} again in {context.destination}"
-        data: dict[str, object] = {"days": days, "tier": context.tier, "day": regeneration.day}
+        targets = regeneration.targets
+        what = f"day {targets[0]}" if len(targets) == 1 else "your trip"
+        message = f"Planning {what} again in {context.destination}"
+        data: dict[str, object] = {"days": days, "tier": context.tier, "targets": targets}
+        if regeneration.modifier:
+            data["modifier"] = regeneration.modifier
     else:
         message = f"Planning {days} {'day' if days == 1 else 'days'} in {context.destination}"
         data = {"days": days, "tier": context.tier}
@@ -63,8 +70,11 @@ async def read_regeneration(deps: PlanDeps, context: PlanContext) -> Regeneratio
     if doc is None or doc.get("trip_id") != deps.job.trip_id:
         raise PlanningFailed("version_not_found", VERSION_GONE)
     version = ItineraryVersion.model_validate({k: v for k, v in doc.items() if k != "_id"})
-    if not 1 <= spec.day <= len(version.days) or len(version.days) != len(context.dates):
+    if len(version.days) != len(context.dates) or (
+        spec.day is not None and not 1 <= spec.day <= len(version.days)
+    ):
         raise PlanningFailed("trip_invalid", TRIP_INVALID)
+    targets = [spec.day] if spec.day is not None else [d.day for d in version.days]
     draft = [
         PlannedDay(
             day=d.day,
@@ -84,16 +94,32 @@ async def read_regeneration(deps: PlanDeps, context: PlanContext) -> Regeneratio
         )
         for d in version.days
     ]
-    pinned = [p for p in draft[spec.day - 1].slots if _pinned(version, spec.day, p.place_id)]
+    pins = {
+        day: [p for p in draft[day - 1].slots if _pinned(version, day, p.place_id)]
+        for day in targets
+    }
     return Regeneration(
         version_id=spec.version_id,
         version=version.version,
-        day=spec.day,
+        targets=targets,
         draft=draft,
         days=version.days,
         issues=version.issues,
-        pinned=pinned,
+        pins={day: stops for day, stops in pins.items() if stops},
+        modifier=spec.modifier,
     )
+
+
+PACES: list[Pace] = ["relaxed", "balanced", "packed"]
+
+
+def modified(context: PlanContext, modifier: str) -> PlanContext:
+    """T-206: "more relaxed" and "more attractions" move the pace one step, with its
+    limits (§10.3). "Cheaper" changes what is offered first (app/planning/prompt.py)
+    and never the stay tier (§10.4)."""
+    step = {"more_relaxed": -1, "more_attractions": 1}.get(modifier, 0)
+    pace = PACES[min(max(PACES.index(context.pace) + step, 0), len(PACES) - 1)]
+    return context.model_copy(update={"pace": pace, "rules": PACE_RULES[pace]})
 
 
 def _pinned(version: ItineraryVersion, day: int, place_id: str) -> bool:

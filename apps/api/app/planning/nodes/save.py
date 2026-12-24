@@ -103,20 +103,21 @@ def regenerated(
     routes: dict[int, Route],
     now: datetime,
 ) -> ItineraryVersion:
-    """T-205 (PLAN-09): the version with its one day planned again.
+    """PLAN-09: the version with its target days planned again: one (T-205) or all
+    (T-206).
 
-    That day is built like any generated day. Every other day is the earlier version's,
-    exactly. The budget is worked out again over all of them (app/planning/recost.py).
+    Those days are built like any generated day. Every other day is the earlier
+    version's, exactly. The budget is worked out again over all of them (app/planning/recost.py).
     The issues keep the other days' as they were, with this run's for its day and the
     trip.
     """
     draft = state["draft"]
     only = cast(PlanState, {**state, "draft": draft.model_copy(
-        update={"days": [d for d in draft.days if d.day == regen.day]})})  # fmt: skip
+        update={"days": [d for d in draft.days if d.day in regen.targets]})})  # fmt: skip
     built = build_version(
         only, job_id=job_id, user_id=user_id, number=number, routes=routes, now=now
     )
-    days = [built.days[n - 1] if n == regen.day else d for n, d in enumerate(regen.days, 1)]
+    days = [built.days[n - 1] if n in regen.targets else d for n, d in enumerate(regen.days, 1)]
     context = state["context"]
     trip = TripFacts(
         travellers=context.travellers,
@@ -129,9 +130,9 @@ def regenerated(
     budget = recost_with(version, trip, state["costs"])
     fresh = [
         i for i in built.issues
-        if i.day == regen.day or (i.day is None and i.check != "budget")
+        if i.day in regen.targets or (i.day is None and i.check != "budget")
     ]  # fmt: skip
-    kept = [i for i in regen.issues if i.day is not None and i.day != regen.day]
+    kept = [i for i in regen.issues if i.day is not None and i.day not in regen.targets]
     issues = [*kept, *fresh]
     if budget is not None and budget.remaining_minor is not None and budget.remaining_minor < 0:
         message = "The typical cost is over the trip's budget."
@@ -156,7 +157,7 @@ async def day_routes(state: PlanState, routing: Routing) -> dict[int, Route]:
     routes = {}
     regen = state.get("regeneration")
     for day in state["draft"].days:
-        if regen is not None and day.day != regen.day:
+        if regen is not None and day.day not in regen.targets:
             continue  # kept as it was, with its own line
         points = [Point(lat=places[s.place_id].lat, lon=places[s.place_id].lon) for s in day.slots]
         if len(points) >= 2:

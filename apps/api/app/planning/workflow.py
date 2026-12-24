@@ -24,12 +24,18 @@ class Progress(Protocol):
     ) -> None: ...
 
 
+# T-206's whole-trip wishes (PLAN-09).
+Modifier = Literal["cheaper", "more_relaxed", "more_attractions"]
+
+
 @dataclass(frozen=True)
 class Regenerate:
-    """What a regeneration job changes (T-205, PLAN-09): one day of a version."""
+    """What a regeneration job changes (PLAN-09): one day of a version (T-205), or the
+    whole trip with a modifier (T-206)."""
 
     version_id: str  # the version it starts from: the trip's current one when queued
-    day: int
+    day: int | None  # None: every day
+    modifier: Modifier | None = None
 
 
 @dataclass(frozen=True)

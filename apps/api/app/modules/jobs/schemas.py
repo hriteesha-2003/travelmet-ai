@@ -1,11 +1,12 @@
 """Job and event shapes (§11.1 `jobs` and `job_events`, §11.2, §13.2, PLAT-01, PLAT-02)."""
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.llm.metrics import LlmSummary
+from app.planning.workflow import Modifier
 
 JobType = Literal["generate", "resume_review", "regenerate"]  # P1 adds assistant
 JobState = Literal["queued", "running", "succeeded", "failed", "cancelled"]
@@ -99,9 +100,20 @@ class JobLlmCalls(BaseModel):
 
 
 class RegenerateRequest(BaseModel):
-    """`POST /trips/{id}/regenerate` (§12.2). T-205 offers `day`; T-206 adds `trip`."""
+    """`POST /trips/{id}/regenerate` (§12.2): `day` with `target`, the day number
+    (T-205), or `trip` with a `modifier` (T-206). Replacing one activity is
+    `PATCH /versions/{vid}/activities/{aid}` (T-204)."""
 
     model_config = ConfigDict(extra="forbid")
 
-    scope: Literal["day"]
-    target: int = Field(ge=1, le=14)  # the day number
+    scope: Literal["day", "trip"]
+    target: int | None = Field(default=None, ge=1, le=14)
+    modifier: Modifier | None = None
+
+    @model_validator(mode="after")
+    def _matches_scope(self) -> Self:
+        if self.scope == "day" and (self.target is None or self.modifier is not None):
+            raise ValueError("a day needs its target, and takes no modifier")
+        if self.scope == "trip" and (self.modifier is None or self.target is not None):
+            raise ValueError("the whole trip needs a modifier, and takes no target")
+        return self

@@ -1083,17 +1083,23 @@ export type Prose = {
 /**
  * RegenerateRequest
  *
- * `POST /trips/{id}/regenerate` (§12.2). T-205 offers `day`; T-206 adds `trip`.
+ * `POST /trips/{id}/regenerate` (§12.2): `day` with `target`, the day number
+ * (T-205), or `trip` with a `modifier` (T-206). Replacing one activity is
+ * `PATCH /versions/{vid}/activities/{aid}` (T-204).
  */
 export type RegenerateRequest = {
     /**
+     * Modifier
+     */
+    modifier?: 'cheaper' | 'more_relaxed' | 'more_attractions' | null;
+    /**
      * Scope
      */
-    scope: 'day';
+    scope: 'day' | 'trip';
     /**
      * Target
      */
-    target: number;
+    target?: number | null;
 };
 
 /**

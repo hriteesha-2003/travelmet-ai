@@ -181,7 +181,11 @@ async def _start(
 
 def regenerate_of(job: dict[str, Any]) -> Regenerate | None:
     spec = job.get("regenerate") if job.get("type") == "regenerate" else None
-    return Regenerate(version_id=spec["version_id"], day=spec["day"]) if spec else None
+    if not spec:
+        return None
+    return Regenerate(
+        version_id=spec["version_id"], day=spec.get("day"), modifier=spec.get("modifier")
+    )
 
 
 async def _attempt(

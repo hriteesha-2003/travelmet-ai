@@ -36,7 +36,7 @@ export function RegenerateDay({ tripId, day }: { tripId: string; day: Day }) {
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" loading={start.isPending} onClick={() => start.mutate(day.day)}>
+        <Button type="button" size="sm" loading={start.isPending} onClick={() => start.mutate({ day: day.day })}>
           Plan again
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={() => setAsking(false)}>

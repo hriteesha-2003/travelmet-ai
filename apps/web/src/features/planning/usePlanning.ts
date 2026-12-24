@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 
 import { ApiError, apiFetch } from "@/lib/api/client";
-import type { Job, JobAccepted, JobEvent } from "@/lib/api/generated";
+import type { Job, JobAccepted, JobEvent, RegenerateRequest } from "@/lib/api/generated";
 
 import { followJob } from "./follow-job";
 import { progressOf } from "./stages";
@@ -55,20 +55,27 @@ function activeJobOf(error: unknown): string | null {
  * `POST /trips/{id}/generate`, then to the planning screen. If the trip is already
  * being planned, that job is followed instead of failing. With a day, that day is
  * planned again instead (`POST /trips/{id}/regenerate`, T-205): pins and the other
- * days stay.
+ * days stay. With a modifier, every day is, for that wish (T-206).
  */
+export type Modifier = NonNullable<RegenerateRequest["modifier"]>;
+export type PlanAgain = { day: number } | { modifier: Modifier };
+
 export function useStartPlanning(tripId: string, { replace = false }: { replace?: boolean } = {}) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (day?: number) => {
+    mutationFn: async (change?: PlanAgain) => {
       try {
         const accepted =
-          day === undefined
+          change === undefined
             ? await apiFetch<JobAccepted>(`/trips/${tripId}/generate`, { method: "POST" })
             : await apiFetch<JobAccepted>(`/trips/${tripId}/regenerate`, {
                 method: "POST",
-                body: JSON.stringify({ scope: "day", target: day }),
+                body: JSON.stringify(
+                  "day" in change
+                    ? { scope: "day", target: change.day }
+                    : { scope: "trip", modifier: change.modifier },
+                ),
               });
         return accepted.job_id;
       } catch (error) {

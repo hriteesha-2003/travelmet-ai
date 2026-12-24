@@ -271,3 +271,26 @@ describe("Planning one day again (T-205)", () => {
     expect(await day1.findByRole("alert")).toHaveTextContent("You can plan again in 12 minutes.");
   });
 });
+
+describe("Changing the whole plan (T-206)", () => {
+  it("plans every day again for the chosen wish, after saying what it does", async () => {
+    const { calls, router } = open({ "POST /trips/t1/regenerate": { status: 202, body: { job_id: "j7" } } });
+    const panel = within(await screen.findByRole("region", { name: "Change the whole plan" }));
+    fireEvent.click(panel.getByRole("button", { name: "Cheaper" }));
+    expect(panel.getByRole("button", { name: "Cheaper" })).toHaveAttribute("aria-pressed", "true");
+    expect(panel.getByText(/Your stay tier stays the same/)).toBeInTheDocument();
+    expect(calls).not.toContain("POST /trips/t1/regenerate");
+
+    fireEvent.click(panel.getByRole("button", { name: "Plan it cheaper" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/trips/t1/planning/j7"));
+    const call = vi.mocked(fetch).mock.calls.find(([url]) => String(url).endsWith("/regenerate"));
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ scope: "trip", modifier: "cheaper" });
+  });
+
+  it("is not offered where the plan can't be changed", async () => {
+    open({}, { user: DEMO });
+    await screen.findByRole("article", { name: "Amber Fort" });
+    expect(screen.queryByRole("region", { name: "Change the whole plan" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Plan day/ })).not.toBeInTheDocument();
+  });
+});

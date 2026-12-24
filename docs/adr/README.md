@@ -57,6 +57,7 @@ To add one, copy the shape of the latest, number it next, and list it here:
 | [0045](0045-reordering-stops.md) | Reordering stops within and across days |
 | [0046](0046-replacing-a-stop.md) | Replacing a stop with a nearby candidate |
 | [0047](0047-regenerating-one-day.md) | Regenerating one day, keeping pins |
+| [0048](0048-whole-trip-modifiers.md) | Whole-trip modifiers |
 
 ## The final decisions of §25
 

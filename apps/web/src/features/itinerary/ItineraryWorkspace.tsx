@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { BudgetMeter } from "./BudgetMeter";
 import { dayAnchor, dayColour } from "./day";
 import { DaySection } from "./DaySection";
+import { ChangeWholePlan } from "./ChangeWholePlan";
 import { type Editing, EditingContext } from "./editing";
 import { ReorderProvider } from "./Reorder";
 
@@ -198,6 +199,7 @@ export function ItineraryWorkspace({
         {/* Hidden, not unmounted, behind another view: a marker click comes back to the same scroll. */}
         <div hidden={!showDays} className="flex flex-col gap-6 xl:col-span-7">
           <DayChips days={version.days.map((d) => d.day)} />
+          {editing && <ChangeWholePlan tripId={editing.tripId} />}
           {tripIssues.length > 0 && (
             <ul aria-label="Checks on the whole trip" className="flex flex-col gap-2">
               {tripIssues.map((issue, i) => (

@@ -79,10 +79,12 @@ async def regenerate(
     settings: SettingsDep,
     clock: ClockDep,
 ) -> JobAccepted:
-    """Plan part of the trip again (PLAN-09). `scope: "day"` re-plans day `target` of the
-    current version and keeps its pinned stops and every other day as they are. The
-    result is a new version for review (§11.3). The same limits and errors as
-    `/generate`, plus 409 `no_plan_yet`, 422 `invalid_day` and 403 `demo_read_only`.
+    """Plan the trip again (PLAN-09), keeping pinned stops. `scope: "day"` re-plans day
+    `target` of the current version and keeps every other day as it is (T-205).
+    `scope: "trip"` re-plans every day for a `modifier`: `cheaper`, `more_relaxed` or
+    `more_attractions` (T-206). The result is a new version for review (§11.3).
+    The same limits and errors as `/generate`, plus 409 `no_plan_yet`, 422
+    `invalid_day` and 403 `demo_read_only`.
     """
     job_id = await service.start_regeneration(
         jobs,
@@ -95,6 +97,7 @@ async def regenerate(
         role=user.role,
         trip_id=trip_id,
         day=body.target,
+        modifier=body.modifier,
         limit=settings.generation_limit,
         window_s=settings.generation_window_s,
         now=clock(),

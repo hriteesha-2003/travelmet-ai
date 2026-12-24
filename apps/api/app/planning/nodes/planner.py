@@ -49,9 +49,9 @@ async def planner(state: PlanState, runtime: Runtime[PlanDeps]) -> PlanState:
     critique = state.get("issues")
     revise = critique.replan if draft is not None and critique is not None else None
     regen = state.get("regeneration")
-    if regen is not None and draft is None:  # T-205: the first request plans its one day
+    if regen is not None and draft is None:  # a regeneration's first request: its days only
         ensure_pins_known(state, regen)
-        revise = [regen.day]
+        revise = regen.targets
     request = planner_request(state, revise=revise)
 
     result: Structured[PlannerAnswer] | None = None
@@ -144,14 +144,14 @@ def ensure_pins_known(state: PlanState, regen: Regeneration) -> None:
 
 
 def with_pins(days: list[PlannedDay], regen: Regeneration) -> list[PlannedDay]:
-    """The regenerated day with its pinned stops, as they were (PLAN-09), in time order.
-    The model was told to leave them out; a copy it added anyway is dropped."""
+    """Each regenerated day with its pinned stops, as they were (PLAN-09), in time
+    order. The model was told to leave them out; a copy it added anyway is dropped."""
+    everywhere = {p.place_id for p in regen.pinned}
     result = []
     for day in days:
-        if day.day == regen.day:
-            pinned = {p.place_id for p in regen.pinned}
-            others = [s for s in day.slots if s.place_id not in pinned]
-            slots = sorted([*others, *regen.pinned], key=lambda s: s.start)
+        if day.day in regen.targets:
+            others = [s for s in day.slots if s.place_id not in everywhere]
+            slots = sorted([*others, *regen.pins.get(day.day, [])], key=lambda s: s.start)
             day = day.model_copy(update={"slots": slots})
         result.append(day)
     return result

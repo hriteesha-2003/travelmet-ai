@@ -318,20 +318,26 @@ class Outcome(_State):
 
 
 class Regeneration(_State):
-    """`load_context`, for a regeneration (T-205, PLAN-09): the version it starts from.
+    """`load_context`, for a regeneration (PLAN-09): the version it starts from.
 
     `draft` is that version as the Planner's draft, so a first request re-plans only
-    `day`, like a revision (§10.5). `days` are the version's own days: every other day
-    is saved exactly as it was. `pinned` are the day's pinned stops, kept.
+    the `targets`, like a revision (§10.5): one day (T-205) or all (T-206). `days` are
+    the version's own days: every other day is saved exactly as it was. `pins` are
+    each target day's pinned stops, kept. `modifier` is a whole-trip wish (T-206).
     """
 
     version_id: str
     version: int
-    day: int
+    targets: list[int]
     draft: list[PlannedDay]
     days: list[ItineraryDay]
     issues: list[ItineraryIssue]
-    pinned: list[PlannedStop]
+    pins: dict[int, list[PlannedStop]]
+    modifier: Literal["cheaper", "more_relaxed", "more_attractions"] | None = None
+
+    @property
+    def pinned(self) -> list[PlannedStop]:
+        return [p for stops in self.pins.values() for p in stops]
 
 
 class PlanState(TypedDict, total=False):

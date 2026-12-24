@@ -119,3 +119,51 @@ def test_a_pin_no_longer_in_the_map_data_fails_before_any_llm_call() -> None:
         regenerate(world, v1, day=2)
     assert failed.value.code == "pinned_place_unavailable"
     assert world.planner.requests == []
+
+
+# --- T-206: the whole trip with a modifier (PLAN-09) -------------------------------------
+
+
+def regenerate_trip(world: World, version_id: str, modifier: Any) -> ItineraryVersion:
+    world.regenerate = Regenerate(version_id=version_id, day=None, modifier=modifier)
+    world.job_id, world.thread_id = REGEN_JOB, "job-thread-2"
+    world.planner = FakePlanner()
+    result = run(world)
+    return world.versions.by_id(result.version_id)
+
+
+def test_cheaper_lowers_the_typical_total() -> None:
+    world, v1 = planned_once()
+    before = world.versions.by_id(v1)
+    after = regenerate_trip(world, v1, "cheaper")
+    assert before.budget is not None and after.budget is not None
+    assert after.budget.typical_minor < before.budget.typical_minor
+    assert after.derived_from is not None and after.derived_from.version_id == v1
+    (request,) = world.planner.payloads()
+    assert request["change"] == "cheaper"
+    assert [d["day"] for d in request["days"]] == [1, 2, 3]  # every day planned again
+
+
+def test_cheaper_keeps_the_stay_tier_and_pins() -> None:
+    world, v1 = planned_once()
+    pinned = pin(world, v1, day=1, index=0)
+    before = world.versions.by_id(v1)
+    after = regenerate_trip(world, v1, "cheaper")
+    assert pinned in {s.place.id for s in after.days[0].slots}
+    stay = [line for line in after.budget.lines if line.category == "stay"] if after.budget else []
+    was = [line for line in before.budget.lines if line.category == "stay"] if before.budget else []
+    assert stay == was  # §10.4: never a cheaper stay tier
+
+
+@pytest.mark.parametrize(
+    ("modifier", "pace"), [("more_relaxed", "relaxed"), ("more_attractions", "packed")]
+)
+def test_pace_modifiers_move_the_pace_one_step(modifier: str, pace: str) -> None:
+    world, v1 = planned_once()
+    first = world.planner.payloads()[0]
+    assert first["trip"]["pace"] == "balanced"
+    regenerate_trip(world, v1, modifier)
+    (request,) = world.planner.payloads()
+    assert request["trip"]["pace"] == pace
+    limit = {"relaxed": 3, "packed": 6}[pace]
+    assert request["rules"]["max_activities"] == limit

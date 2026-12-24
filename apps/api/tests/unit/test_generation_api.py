@@ -687,7 +687,7 @@ def test_a_day_is_queued_for_planning_again(
     job_id = response.json()["job_id"]
     stored = jobs.docs[job_id]
     assert stored["type"] == "regenerate"
-    assert stored["regenerate"] == {"version_id": VERSION, "day": 2}
+    assert stored["regenerate"] == {"version_id": VERSION, "day": 2, "modifier": None}
     assert queue.enqueued == [(job_id, ALICE)]
     assert trips.docs[trip_id]["status"] == "planning"
 

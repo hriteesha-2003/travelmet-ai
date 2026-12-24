@@ -50,6 +50,8 @@ from app.planning.rules import (
 from app.planning.state import OFFERED, Candidate, EntryFee, PlannerAnswer, PlanState
 
 CostBand = Literal["free", "low", "medium", "high", "unknown"]
+# "Cheaper" (T-206): known prices lowest first; an unknown fee can't be called cheap.
+CHEAPEST_FIRST: dict[CostBand, int] = {"free": 0, "low": 1, "medium": 2, "high": 3, "unknown": 4}
 SLOTS: list[Slot] = ["morning", "afternoon", "evening"]
 
 
@@ -121,6 +123,8 @@ class PlannerInput(_Payload):
     rules: DayRules
     days: list[DayOptions]
     issues: list[IssueNote] = []  # a revision's; the first request sends no such field
+    # T-206: a whole-trip wish when the trip is planned again; not sent otherwise.
+    change: Literal["cheaper", "more_relaxed", "more_attractions"] | None = None
 
 
 SYSTEM_PROMPT = """You plan the days of a trip. The user message is one JSON object \
@@ -150,6 +154,10 @@ describe places: the app adds facts from its own data.
 
 A request with "issues" revises an earlier plan: plan only the days in "days", \
 solving those issues. The other days are kept as they are.
+
+A request with "change" plans the trip again for that wish: "cheaper" (choose \
+free and low-cost places; candidates are listed cheapest first), "more_relaxed" \
+(fewer, longer stops) or "more_attractions" (more sights). The rules already reflect it.
 
 A day with "fixed" stops already has them, pinned by the traveller at that slot and \
 start. Plan the rest of the day around them, and do not list them in your answer.
@@ -196,19 +204,22 @@ def planner_request(state: PlanState, revise: list[int] | None = None) -> Planne
             for f in (critique.findings if critique else [])
             if f.severity == "critical" and (f.day is None or f.day in revise)
         ]
-    fixed: list[FixedStop] = []
+    fixed: dict[int, list[FixedStop]] = {}
     if regen is not None:
         kept |= {p.place_id for p in regen.pinned}
-        names = {a.place.id: a for a in regen.days[regen.day - 1].slots}
-        fixed = [
-            FixedStop(
-                name=_text(names[p.place_id].place.name.value, MAX_PLACE_NAME) or "Pinned stop",
-                slot=p.slot,
-                start=p.start,
-                visit_min=names[p.place_id].duration_min.value,
-            )
-            for p in regen.pinned
-        ]
+        for day_no, pins in regen.pins.items():
+            names = {a.place.id: a for a in regen.days[day_no - 1].slots}
+            fixed[day_no] = [
+                FixedStop(
+                    name=_text(names[p.place_id].place.name.value, MAX_PLACE_NAME) or "Pinned stop",
+                    slot=p.slot,
+                    start=p.start,
+                    visit_min=names[p.place_id].duration_min.value,
+                )
+                for p in pins
+            ]
+    modifier = regen.modifier if regen is not None else None
+    cheaper = modifier == "cheaper"
     weather = {d.date: d for d in state["weather"].days}
     by_id = {c.id: c for c in [*candidates.attractions, *candidates.food]}
     fees = {f.place_id: f for f in costs.fees}
@@ -219,6 +230,8 @@ def planner_request(state: PlanState, revise: list[int] | None = None) -> Planne
         if revise and cluster.day not in revise:
             continue
         free = [i for i in cluster.attractions if i not in kept]
+        if cheaper:  # T-206: the cheapest of the whole group first, then the best
+            free.sort(key=lambda i: CHEAPEST_FIRST[cost_band(fees.get(i), lunch)])
         sights = [by_id[i] for i in free[:PLANNER_ATTRACTIONS_PER_DAY]]
         meals = [
             by_id[i] for i in [i for i in cluster.food if i not in kept][:PLANNER_FOOD_PER_DAY]
@@ -234,7 +247,7 @@ def planner_request(state: PlanState, revise: list[int] | None = None) -> Planne
                     if c.visit_min.value is not None  # no visit time: nothing to plan with
                 ],
                 meal_candidates=[_meal(c) for c in meals],
-                fixed=fixed if regen is not None and cluster.day == regen.day else [],
+                fixed=fixed.get(cluster.day, []),
             )
         )
     payload = PlannerInput(
@@ -255,6 +268,7 @@ def planner_request(state: PlanState, revise: list[int] | None = None) -> Planne
         ),
         days=days,
         issues=issues,
+        change=modifier,
     )
     offered = frozenset(
         [s.id for d in days for s in d.candidates] + [m.id for d in days for m in d.meal_candidates]
