@@ -89,6 +89,21 @@ async def save_version(state: PlanState, runtime: Runtime[PlanDeps]) -> PlanStat
             trip_id=job.trip_id,
             pool={**pool.model_dump(mode="json"), "saved_at": now},
         )
+        if regen is not None and regen.note is not None:
+            # T-212: the reviewed version made way for this one; its review says why.
+            await services.versions.decide(
+                user_id=job.user_id,
+                version_id=regen.version_id,
+                review={
+                    "decision": "request_changes",
+                    "note": regen.note,
+                    "acknowledged_issues": False,
+                    "decided_at": now,
+                    "job_id": job.job_id,
+                    "thread_expired": False,
+                },
+                now=now,
+            )
     severities = [f.severity for f in state["issues"].findings]
     await job.progress.node(
         "completed",

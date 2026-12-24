@@ -19,14 +19,25 @@ from fastapi.testclient import TestClient
 from app.core.clock import get_clock
 from app.core.config import get_app_settings
 from app.core.db import Document
+from app.core.rate_limit import MemoryRateLimiter, get_rate_limiter
 from app.modules.auth.repository import get_user_repository
+from app.modules.destinations.repository import get_destination_repo
 from app.modules.itinerary.repository import get_version_repo
 from app.modules.jobs.events import get_event_store
 from app.modules.jobs.queue import get_job_queue
 from app.modules.jobs.repository import get_job_repo
 from app.modules.trips.repository import get_trip_repo
 from tests.unit.job_fakes import FakeEvents, FakeJobs, FakeQueue, FakeTrips
-from tests.unit.test_generation_api import ALICE, BOB, NOW, SETTINGS, FakeUsers, auth, error_code
+from tests.unit.test_generation_api import (
+    ALICE,
+    BOB,
+    NOW,
+    SETTINGS,
+    FakeDestinations,
+    FakeUsers,
+    auth,
+    error_code,
+)
 
 # Golden fixtures, shared with the web app (T-127).
 FIXTURES = Path(__file__).parents[4] / "packages" / "contracts" / "fixtures" / "itinerary"
@@ -106,6 +117,8 @@ def client(
     app.dependency_overrides[get_job_queue] = lambda: queue
     app.dependency_overrides[get_clock] = lambda: lambda: NOW
     app.dependency_overrides[get_event_store] = lambda: events
+    app.dependency_overrides[get_destination_repo] = lambda: FakeDestinations()
+    app.dependency_overrides[get_rate_limiter] = lambda: MemoryRateLimiter()
     yield TestClient(app)
 
 
@@ -113,7 +126,7 @@ def planned(
     trips: FakeTrips, versions: FakeVersionStore, status: str = "proposed"
 ) -> tuple[str, str]:
     """A trip in review with one version: (trip id, version id)."""
-    trip_id = trips.add(ALICE, status="in_review")
+    trip_id = trips.add(ALICE, status="in_review", days=3)
     version_id = versions.add(ALICE, trip_id, status=status)
     trips.docs[trip_id]["current_version_id"] = version_id
     return trip_id, version_id
@@ -217,12 +230,102 @@ def test_rejecting_needs_review_needs_no_acknowledgement(
 # --- Refused ----------------------------------------------------------------------------
 
 
-def test_requesting_changes_is_not_available_yet(
+# --- T-212: request changes (PLAN-17) ---------------------------------------------------
+
+
+def test_requesting_changes_queues_a_replan_of_the_chosen_days_with_the_note(
+    client: TestClient,
+    jobs: FakeJobs,
+    trips: FakeTrips,
+    versions: FakeVersionStore,
+    queue: FakeQueue,
+) -> None:
+    trip_id, version_id = planned(trips, versions)
+
+    response = review(
+        client, version_id, decision="request_changes", note="  More street food  ", days=[3, 1]
+    )
+
+    assert response.status_code == 202, response.text
+    job = jobs.docs[response.json()["job_id"]]
+    assert (job["type"], job["status"]) == ("regenerate", "queued")
+    assert job["regenerate"] == {
+        "version_id": version_id,
+        "day": None,
+        "modifier": None,
+        "days": [1, 3],
+        "note": "More street food",
+    }
+    assert queue.enqueued == [(str(job["_id"]), ALICE)] and queue.reviews == []
+    assert trips.docs[trip_id]["status"] == "planning"
+    # The version changes only when the new one is saved (test_planning_regenerate.py).
+    assert versions.docs[version_id]["status"] == "proposed"
+
+
+def test_every_day_is_planned_again_when_none_is_named(
+    client: TestClient, jobs: FakeJobs, trips: FakeTrips, versions: FakeVersionStore
+) -> None:
+    _, version_id = planned(trips, versions)
+    job_id = review(client, version_id, decision="request_changes", note="Slower").json()["job_id"]
+    assert "days" not in jobs.docs[job_id]["regenerate"]
+
+
+@pytest.mark.parametrize(
+    ("body", "code"),
+    [
+        ({"note": "   "}, "note_required"),
+        ({}, "note_required"),
+        ({"note": "x", "days": [4]}, "invalid_day"),
+        ({"note": "x", "days": [1, 1]}, "invalid_day"),
+        ({"note": "x", "days": []}, "validation_error"),
+    ],
+)
+def test_a_request_for_changes_needs_a_note_and_days_of_the_trip(
+    client: TestClient,
+    jobs: FakeJobs,
+    trips: FakeTrips,
+    versions: FakeVersionStore,
+    body: dict[str, Any],
+    code: str,
+) -> None:
+    _, version_id = planned(trips, versions)
+    response = review(client, version_id, decision="request_changes", **body)
+    assert (response.status_code, error_code(response)) == (422, code)
+    assert jobs.docs == {}
+
+
+def test_days_are_only_for_requesting_changes(
     client: TestClient, trips: FakeTrips, versions: FakeVersionStore
 ) -> None:
     _, version_id = planned(trips, versions)
-    response = review(client, version_id, decision="request_changes", note="More food")
-    assert (response.status_code, error_code(response)) == (422, "decision_not_available")
+    response = review(client, version_id, decision="approve", days=[1])
+    assert (response.status_code, error_code(response)) == (422, "validation_error")
+
+
+def test_the_demo_cannot_request_changes(
+    client: TestClient, jobs: FakeJobs, trips: FakeTrips, versions: FakeVersionStore
+) -> None:
+    _, version_id = planned(trips, versions)
+    response = client.post(
+        f"/api/v1/versions/{version_id}/review",
+        json={"decision": "request_changes", "note": "x"},
+        headers=auth(role="demo"),
+    )
+    assert (response.status_code, error_code(response)) == (403, "demo_read_only")
+    assert jobs.docs == {}
+
+
+def test_only_the_current_plan_under_review_can_be_changed(
+    client: TestClient, trips: FakeTrips, versions: FakeVersionStore
+) -> None:
+    trip_id, first = planned(trips, versions)
+    second = versions.add(ALICE, trip_id, version=2)
+    trips.docs[trip_id]["current_version_id"] = second
+    old = review(client, first, decision="request_changes", note="x")
+    assert (old.status_code, error_code(old)) == (409, "version_not_current")
+    versions.docs[second]["status"] = "approved"
+    done = review(client, second, decision="request_changes", note="x")
+    assert (done.status_code, error_code(done)) == (409, "version_not_reviewable")
 
 
 @pytest.mark.parametrize(

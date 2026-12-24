@@ -25,7 +25,7 @@ Slot = Literal["morning", "afternoon", "evening"]
 LegMode = Literal["walk", "drive", "transit", "taxi"]
 VersionStatus = Literal["proposed", "needs_review", "approved", "rejected", "superseded"]  # §11.2
 REVIEWABLE: tuple[VersionStatus, ...] = ("proposed", "needs_review")
-Decision = Literal["approve", "reject"]  # P1 adds request_changes (§12.2)
+Decision = Literal["approve", "reject", "request_changes"]  # request_changes: T-212
 CreatedFrom = Literal["generation", "edit", "assistant", "restore"]
 Severity = Literal["info", "warning", "critical"]
 CheckName = Literal[  # §10.4
@@ -370,11 +370,19 @@ class VersionList(BaseModel):
 
 
 class ReviewRequest(BaseModel):
-    """`POST /versions/{vid}/review` (§12.2). `request_changes` is P1."""
+    """`POST /versions/{vid}/review` (§12.2). `request_changes` (T-212) needs a note."""
 
     model_config = ConfigDict(extra="forbid")
 
     decision: Literal["approve", "reject", "request_changes"]
     note: str | None = Field(default=None, max_length=500)
+    # T-212: with request_changes, the days to plan again (default: every day).
+    days: list[int] | None = Field(default=None, min_length=1, max_length=MAX_DAYS)
     # Required to approve a `needs_review` version (ITIN-03): "I understand these issues".
     acknowledge_issues: bool = False
+
+    @model_validator(mode="after")
+    def _days_go_with_changes(self) -> Self:
+        if self.days is not None and self.decision != "request_changes":
+            raise ValueError("days are only for request_changes")
+        return self

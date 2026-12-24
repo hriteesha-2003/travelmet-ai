@@ -25,6 +25,7 @@ from bson import ObjectId
 from app.core.db import Document
 from app.core.errors import AppError, DependencyDown, service_unavailable
 from app.core.ownership import not_found
+from app.core.rate_limit import RateLimiter
 from app.modules.auth.permissions import ensure_can_write
 from app.modules.auth.tokens import Role
 from app.modules.destinations.repository import DestinationRepository
@@ -41,7 +42,13 @@ from app.modules.itinerary.schemas import (
 from app.modules.jobs.events import EventStore
 from app.modules.jobs.queue import JobQueue
 from app.modules.jobs.repository import ActiveJobExists, JobRepository
-from app.modules.jobs.service import QUEUE_DOWN_ERROR, end_job, job_active, settle_if_lost
+from app.modules.jobs.service import (
+    QUEUE_DOWN_ERROR,
+    end_job,
+    job_active,
+    settle_if_lost,
+    start_regeneration,
+)
 from app.modules.jobs.service import resting_status as trip_resting_status
 from app.modules.trips.repository import TripRepository
 
@@ -62,6 +69,72 @@ async def list_versions(
         raise not_found("trip")
     docs = await versions.list_for_trip(user_id=user_id, trip_id=trip_id)
     return VersionList(items=summaries(docs))
+
+
+async def request_changes(
+    versions: VersionRepository,
+    trips: TripRepository,
+    jobs: JobRepository,
+    destinations: DestinationRepository,
+    queue: JobQueue,
+    limiter: RateLimiter,
+    events: EventStore,
+    *,
+    user_id: str,
+    role: Role,
+    version_id: str,
+    body: ReviewRequest,
+    now: datetime,
+    limit: int,
+    window_s: int,
+    daily_cap: int | None,
+) -> str:
+    """PLAN-17 (T-212): "Request changes" plans the chosen days again (every day by
+    default) with the traveller's note, which the Planner reads as data. It is a
+    regeneration (ADR 0047): pins stay, the other days are kept exactly, and the new
+    version goes to review. When it is saved, this version becomes `superseded`, with
+    the request recorded as its review.
+
+    The version must be yours, under review and current (404, 409 as for a review).
+    422 `note_required` without a note, `invalid_day` for a day not in the trip; the
+    generation limits apply (429), and the demo can't (403)."""
+    ensure_can_write(role)
+    version = await versions.get(user_id=user_id, version_id=version_id)
+    if version is None:
+        raise not_found("version")
+    if version["status"] not in REVIEWABLE:
+        raise AppError(
+            409,
+            "version_not_reviewable",
+            "This plan has already been reviewed.",
+            details={"status": version["status"]},
+        )
+    trip = await trips.get(user_id=user_id, trip_id=version["trip_id"])
+    if trip is None:
+        raise not_found("version")
+    if trip.get("current_version_id") != version_id:
+        raise AppError(409, "version_not_current", "A newer plan exists for this trip.")
+    note = (body.note or "").strip()
+    if not note:
+        raise AppError(422, "note_required", "Say what you'd like changed.")
+    return await start_regeneration(
+        jobs,
+        trips,
+        destinations,
+        queue,
+        limiter,
+        events,
+        user_id=user_id,
+        role=role,
+        trip_id=version["trip_id"],
+        day=None,
+        days=body.days,
+        note=note,
+        limit=limit,
+        window_s=window_s,
+        now=now,
+        daily_cap=daily_cap,
+    )
 
 
 async def start_review(

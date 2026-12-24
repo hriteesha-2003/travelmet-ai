@@ -23,7 +23,6 @@ from app.modules.destinations.schemas import CoverageTier
 from app.modules.itinerary.schemas import (
     CheckName,
     ClockTime,
-    Decision,
     Money,
     Severity,
     Slot,
@@ -303,7 +302,8 @@ class ReviewDecision(_State):
     """`human_review`: the user's decision, passed in when the graph resumes (T-130)."""
 
     version_id: str
-    decision: Decision
+    # A review job applies only these; "request changes" is a regeneration (T-212).
+    decision: Literal["approve", "reject"]
     note: str | None = Field(default=None, max_length=500)
     acknowledged_issues: bool
     decided_at: datetime
@@ -334,6 +334,8 @@ class Regeneration(_State):
     issues: list[ItineraryIssue]
     pins: dict[int, list[PlannedStop]]
     modifier: Literal["cheaper", "more_relaxed", "more_attractions"] | None = None
+    # T-212: the traveller's "request changes" note, for the Planner, as data.
+    note: str | None = None
 
     @property
     def pinned(self) -> list[PlannedStop]:

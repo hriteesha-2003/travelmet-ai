@@ -70,11 +70,12 @@ async def read_regeneration(deps: PlanDeps, context: PlanContext) -> Regeneratio
     if doc is None or doc.get("trip_id") != deps.job.trip_id:
         raise PlanningFailed("version_not_found", VERSION_GONE)
     version = ItineraryVersion.model_validate({k: v for k, v in doc.items() if k != "_id"})
+    asked = list(spec.days) if spec.days else [spec.day] if spec.day is not None else None
     if len(version.days) != len(context.dates) or (
-        spec.day is not None and not 1 <= spec.day <= len(version.days)
+        asked is not None and not all(1 <= d <= len(version.days) for d in asked)
     ):
         raise PlanningFailed("trip_invalid", TRIP_INVALID)
-    targets = [spec.day] if spec.day is not None else [d.day for d in version.days]
+    targets = sorted(set(asked)) if asked is not None else [d.day for d in version.days]
     draft = [
         PlannedDay(
             day=d.day,
@@ -107,6 +108,7 @@ async def read_regeneration(deps: PlanDeps, context: PlanContext) -> Regeneratio
         issues=version.issues,
         pins={day: stops for day, stops in pins.items() if stops},
         modifier=spec.modifier,
+        note=spec.note,
     )
 
 

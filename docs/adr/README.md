@@ -62,6 +62,7 @@ To add one, copy the shape of the latest, number it next, and list it here:
 | [0050](0050-cancelling-a-job.md) | Cancelling a job |
 | [0051](0051-version-history-and-restore.md) | Version history and restore |
 | [0052](0052-editing-and-deleting-a-trip.md) | Editing and deleting a trip |
+| [0053](0053-request-changes.md) | Request changes |
 
 ## The final decisions of §25
 

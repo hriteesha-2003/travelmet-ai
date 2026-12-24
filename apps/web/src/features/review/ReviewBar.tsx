@@ -10,6 +10,7 @@ import { useIsDemo } from "@/features/auth/auth-context";
 import { ApiError } from "@/lib/api/client";
 import type { Issue, VersionRead } from "@/lib/api/generated";
 
+import { RequestChanges } from "./RequestChanges";
 import { isTerminal, outcomeOf, useFollowJob, useSubmitReview } from "./useReview";
 
 type Decision = "approve" | "reject";
@@ -41,7 +42,7 @@ function IssuePanel({ issues }: { issues: Issue[] }) {
 }
 
 /**
- * The sticky review bar (S7, ITIN-03): Approve · Reject. Approving a `needs_review`
+ * The sticky review bar (S7, ITIN-03): Approve · Reject · Request changes (T-212). Approving a `needs_review`
  * plan needs "I understand these issues" ticked; the server checks it again. The
  * decision is applied by a `resume_review` job; its events give the outcome.
  */
@@ -111,7 +112,8 @@ export function ReviewBar({ version }: { version: VersionRead }) {
           ) : (
             <span />
           )}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <RequestChanges version={version} disabled={running} />
             <Button
               variant="secondary"
               onClick={() => decide("reject")}

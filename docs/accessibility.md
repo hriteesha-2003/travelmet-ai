@@ -97,6 +97,8 @@ Then, per screen:
       covers the focused element.
 - [ ] For a plan that needs review, the issues' callouts come before the "I understand
       these issues" checkbox, and the checkbox works with Space.
+- [ ] "Request changes" opens a region named by its heading: the note's label, the day
+      checkboxes (Space) and a missing note are read out; Cancel closes it (T-212).
 
 **S8 Itinerary and S9 Budget**
 - [ ] The Itinerary, Map and Budget buttons say which is pressed.

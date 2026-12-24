@@ -272,7 +272,8 @@ class FakeVersions:
         again = (doc.get("review") or {}).get("job_id") == review["job_id"]
         if doc["status"] not in allowed and not again:
             return None
-        doc.update(status="approved" if approve else "rejected", review=review, updated_at=now)
+        status = {"approve": "approved", "reject": "rejected"}.get(review["decision"], "superseded")
+        doc.update(status=status, review=review, updated_at=now)
         return dict(doc)
 
     async def supersede_approved(

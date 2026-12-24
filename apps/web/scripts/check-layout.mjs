@@ -309,6 +309,13 @@ const SCREENS = [
     api: { ...signedIn, "GET /trips/t1": ok(trip({ status: "in_review", approved_version_id: null })), "GET /versions/v1": ok(version(name)) },
     ready: "Reject",
   })),
+  {
+    name: "S7 review, request changes open",
+    path: "/trips/t1/review",
+    api: { ...signedIn, "GET /trips/t1": ok(trip({ status: "in_review", approved_version_id: null })), "GET /versions/v1": ok(version("jaipur_proposed")) },
+    ready: "Reject",
+    steps: [{ click: "Request changes" }, { wait: "Days to plan again" }],
+  },
   ...[
     ["S8 itinerary", []],
     ["S8 map", [{ click: "Map" }]],

@@ -1237,7 +1237,7 @@ export type Review = {
     /**
      * Decision
      */
-    decision: 'approve' | 'reject';
+    decision: 'approve' | 'reject' | 'request_changes';
     /**
      * Job Id
      */
@@ -1255,13 +1255,17 @@ export type Review = {
 /**
  * ReviewRequest
  *
- * `POST /versions/{vid}/review` (§12.2). `request_changes` is P1.
+ * `POST /versions/{vid}/review` (§12.2). `request_changes` (T-212) needs a note.
  */
 export type ReviewRequest = {
     /**
      * Acknowledge Issues
      */
     acknowledge_issues?: boolean;
+    /**
+     * Days
+     */
+    days?: Array<number> | null;
     /**
      * Decision
      */

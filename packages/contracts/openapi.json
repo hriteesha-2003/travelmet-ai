@@ -2510,7 +2510,8 @@
           "decision": {
             "enum": [
               "approve",
-              "reject"
+              "reject",
+              "request_changes"
             ],
             "title": "Decision",
             "type": "string"
@@ -2547,12 +2548,28 @@
       },
       "ReviewRequest": {
         "additionalProperties": false,
-        "description": "`POST /versions/{vid}/review` (§12.2). `request_changes` is P1.",
+        "description": "`POST /versions/{vid}/review` (§12.2). `request_changes` (T-212) needs a note.",
         "properties": {
           "acknowledge_issues": {
             "default": false,
             "title": "Acknowledge Issues",
             "type": "boolean"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "maxItems": 7,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
           },
           "decision": {
             "enum": [
@@ -5750,7 +5767,7 @@
     },
     "/api/v1/versions/{version_id}/review": {
       "post": {
-        "description": "Approve or reject the plan (PLAN-13, ITIN-03). Returns at once with a\n`resume_review` job: follow it on `GET /jobs/{job_id}/events` for the outcome.\n\n404 `version_not_found`; 409 `version_not_reviewable`, `version_not_current`,\n`job_active` (details.job_id); 422 `acknowledgement_required` (approving a\n`needs_review` plan without `acknowledge_issues`), `decision_not_available`\n(`request_changes`, P1); 503 `service_unavailable` if the job queue is down.",
+        "description": "Approve or reject the plan (PLAN-13, ITIN-03), or request changes (PLAN-17).\nReturns at once with a job: follow it on `GET /jobs/{job_id}/events`.\n\nApprove and reject queue a `resume_review` job. `request_changes` needs a `note`\nand may name `days` (default: every day); it queues a regeneration that plans\nthose days again with the note, and the result is a new version to review.\n\n404 `version_not_found`; 409 `version_not_reviewable`, `version_not_current`,\n`job_active` (details.job_id); 422 `acknowledgement_required` (approving a\n`needs_review` plan without `acknowledge_issues`), `note_required`, `invalid_day`;\n429 `rate_limited` for request_changes; 503 `service_unavailable` if the job queue\nis down.",
         "operationId": "review_version_api_v1_versions__version_id__review_post",
         "parameters": [
           {

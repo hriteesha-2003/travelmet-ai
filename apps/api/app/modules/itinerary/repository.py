@@ -75,6 +75,10 @@ SUMMARY_FIELDS = {
 }
 
 
+# A review's decision → the version's status after it (§11.2, T-212).
+DECIDED = {"approve": "approved", "reject": "rejected", "request_changes": "superseded"}
+
+
 class VersionRepository:
     def __init__(self, db: Database) -> None:
         self._versions = db[COLLECTION]
@@ -142,8 +146,9 @@ class VersionRepository:
     async def decide(
         self, *, user_id: str, version_id: str, review: Document, now: datetime
     ) -> Document | None:
-        """Approve or reject a version under review; None if it can't be (decided by
-        another job, or a needs_review approval without the acknowledgement)."""
+        """Approve or reject a version under review, or mark it superseded by the plan
+        its "request changes" made (T-212); None if it can't be (decided by another
+        job, or a needs_review approval without the acknowledgement)."""
         query = owned_filter(user_id=user_id, resource_id=version_id)
         if query is None:
             return None
@@ -153,7 +158,7 @@ class VersionRepository:
             {"status": {"$in": list(allowed)}},
             {"review.job_id": review["job_id"]},  # this job applied it already
         ]
-        status = "approved" if approve else "rejected"
+        status = DECIDED[review["decision"]]
         return await self._versions.find_one_and_update(
             query,
             {"$set": {"status": status, "review": review, "updated_at": now}},

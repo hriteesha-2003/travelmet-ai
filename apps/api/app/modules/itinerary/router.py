@@ -9,6 +9,8 @@ from typing import Annotated
 from fastapi import APIRouter, Body, Query, status
 
 from app.core.clock import ClockDep
+from app.core.config import SettingsDep
+from app.core.rate_limit import RateLimiterDep
 from app.modules.auth.dependencies import CurrentUserDep
 from app.modules.destinations.repository import DestinationRepoDep
 from app.modules.itinerary import alternatives, history, service
@@ -68,16 +70,43 @@ async def review_version(
     jobs: JobRepoDep,
     queue: JobQueueDep,
     events: EventStoreDep,
+    destinations: DestinationRepoDep,
+    limiter: RateLimiterDep,
+    settings: SettingsDep,
     clock: ClockDep,
 ) -> JobAccepted:
-    """Approve or reject the plan (PLAN-13, ITIN-03). Returns at once with a
-    `resume_review` job: follow it on `GET /jobs/{job_id}/events` for the outcome.
+    """Approve or reject the plan (PLAN-13, ITIN-03), or request changes (PLAN-17).
+    Returns at once with a job: follow it on `GET /jobs/{job_id}/events`.
+
+    Approve and reject queue a `resume_review` job. `request_changes` needs a `note`
+    and may name `days` (default: every day); it queues a regeneration that plans
+    those days again with the note, and the result is a new version to review.
 
     404 `version_not_found`; 409 `version_not_reviewable`, `version_not_current`,
     `job_active` (details.job_id); 422 `acknowledgement_required` (approving a
-    `needs_review` plan without `acknowledge_issues`), `decision_not_available`
-    (`request_changes`, P1); 503 `service_unavailable` if the job queue is down.
+    `needs_review` plan without `acknowledge_issues`), `note_required`, `invalid_day`;
+    429 `rate_limited` for request_changes; 503 `service_unavailable` if the job queue
+    is down.
     """
+    if body.decision == "request_changes":
+        job_id = await service.request_changes(
+            versions,
+            trips,
+            jobs,
+            destinations,
+            queue,
+            limiter,
+            events,
+            user_id=user.id,
+            role=user.role,
+            version_id=version_id,
+            body=body,
+            now=clock(),
+            limit=settings.generation_limit,
+            window_s=settings.generation_window_s,
+            daily_cap=settings.llm_daily_generation_cap,
+        )
+        return JobAccepted(job_id=job_id)
     job_id = await service.start_review(
         versions,
         trips,

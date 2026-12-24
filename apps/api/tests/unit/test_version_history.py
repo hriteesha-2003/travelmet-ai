@@ -16,7 +16,9 @@ from fastapi.testclient import TestClient
 from app.core.clock import get_clock
 from app.core.config import get_app_settings
 from app.core.db import Document
+from app.core.rate_limit import MemoryRateLimiter, get_rate_limiter
 from app.modules.auth.repository import get_user_repository
+from app.modules.destinations.repository import get_destination_repo
 from app.modules.itinerary.history import changes, summaries
 from app.modules.itinerary.repository import get_version_repo
 from app.modules.itinerary.schemas import VersionRead
@@ -25,7 +27,7 @@ from app.modules.jobs.queue import get_job_queue
 from app.modules.jobs.repository import get_job_repo
 from app.modules.trips.repository import get_trip_repo
 from tests.unit.job_fakes import FakeEvents, FakeJobs, FakeQueue
-from tests.unit.test_generation_api import SETTINGS, FakeUsers, auth, error_code
+from tests.unit.test_generation_api import SETTINGS, FakeDestinations, FakeUsers, auth, error_code
 from tests.unit.test_versioning import ASHA, NOW, RAVI, FakeTrips, FakeVersions
 
 
@@ -61,6 +63,8 @@ def client(app: FastAPI, store: Versions, trip: FakeTrips, jobs: FakeJobs) -> It
     app.dependency_overrides[get_job_queue] = lambda: FakeQueue()
     app.dependency_overrides[get_event_store] = lambda: FakeEvents()
     app.dependency_overrides[get_clock] = lambda: lambda: NOW
+    app.dependency_overrides[get_destination_repo] = lambda: FakeDestinations()
+    app.dependency_overrides[get_rate_limiter] = lambda: MemoryRateLimiter()
     yield TestClient(app)
 
 

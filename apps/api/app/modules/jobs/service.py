@@ -326,10 +326,13 @@ async def start_regeneration(
     now: datetime,
     modifier: str | None = None,
     daily_cap: int | None = None,
+    days: list[int] | None = None,
+    note: str | None = None,
 ) -> str:
     """PLAN-09: plan one day of the trip's current version again (T-205), or the whole
-    trip with a modifier (T-206), keeping pins. A generation job with what to change,
-    under the same limits; the demo can't (§16.2). 409 `no_plan_yet` without a
+    trip with a modifier (T-206), keeping pins. PLAN-17 (T-212): some `days` again with
+    the traveller's `note`, from "request changes". A generation job with what to
+    change, under the same limits; the demo can't (§16.2). 409 `no_plan_yet` without a
     version, 422 `invalid_day`."""
     ensure_can_write(role)
     trip = await trips.get(user_id=user_id, trip_id=trip_id)
@@ -338,7 +341,8 @@ async def start_regeneration(
     version_id = trip.get("current_version_id")
     if not version_id:
         raise AppError(409, "no_plan_yet", "This trip has no plan to change yet.")
-    if day is not None and not 1 <= day <= trip["days"]:
+    asked = [day] if day is not None else days or []
+    if any(not 1 <= d <= trip["days"] for d in asked) or len(set(asked)) != len(asked):
         raise AppError(422, "invalid_day", "That day isn't in this trip.")
     return await start_generation(
         jobs,
@@ -354,7 +358,13 @@ async def start_regeneration(
         window_s=window_s,
         now=now,
         daily_cap=daily_cap,
-        regenerate={"version_id": version_id, "day": day, "modifier": modifier},
+        regenerate={
+            "version_id": version_id,
+            "day": day,
+            "modifier": modifier,
+            **({"days": sorted(days)} if days else {}),
+            **({"note": note} if note else {}),
+        },
     )
 
 

@@ -37,6 +37,10 @@ class Regenerate:
     version_id: str  # the version it starts from: the trip's current one when queued
     day: int | None  # None: every day
     modifier: Modifier | None = None
+    # T-212 (PLAN-17): "Request changes" from review: the days to plan again (None:
+    # `day`, or every day) and the traveller's note, which the Planner reads as data.
+    days: tuple[int, ...] | None = None
+    note: str | None = None
 
 
 @dataclass(frozen=True)

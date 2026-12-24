@@ -311,6 +311,18 @@ describe("P0 screens have no axe violations (T-406, NFR-007)", { timeout: 20_000
     await expectNoViolations();
   });
 
+  it("S7 review, request changes open (T-212)", async () => {
+    fakeApi({
+      ...signedIn,
+      "GET /trips/t1": ok(jaipurTrip({ status: "in_review", approved_version_id: null })),
+      "GET /versions/v1": ok(goldenVersion("jaipur_proposed")),
+    });
+    renderApp("/trips/t1/review");
+    fireEvent.click(await screen.findByRole("button", { name: "Request changes" }));
+    await screen.findByText("Days to plan again");
+    await expectNoViolations();
+  });
+
   async function openTrip() {
     fakeApi({
       ...signedIn,

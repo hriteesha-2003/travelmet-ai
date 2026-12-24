@@ -187,8 +187,13 @@ def regenerate_of(job: dict[str, Any]) -> Regenerate | None:
     spec = job.get("regenerate") if job.get("type") == "regenerate" else None
     if not spec:
         return None
+    days = spec.get("days")
     return Regenerate(
-        version_id=spec["version_id"], day=spec.get("day"), modifier=spec.get("modifier")
+        version_id=spec["version_id"],
+        day=spec.get("day"),
+        modifier=spec.get("modifier"),
+        days=tuple(days) if days else None,
+        note=spec.get("note"),
     )
 
 
