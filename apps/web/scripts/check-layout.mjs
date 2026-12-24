@@ -1,0 +1,526 @@
+#!/usr/bin/env node
+// T-407, NFR-012: no P0 screen scrolls sideways at 360 px.
+//
+// Serves the built app (`npm run build` first) with `vite preview`, opens each P0
+// screen in headless Chrome at 360 × 780 (phone emulation), and fails if the page is
+// wider than the viewport. The API is faked inside the page, as in the unit tests, so
+// nothing else needs to run. Map tiles are blocked: no traffic to openstreetmap.org.
+//
+// Needs Google Chrome or Chromium (CHROME_PATH to choose one) and Node 22+ (its
+// built-in WebSocket speaks Chrome's DevTools protocol; no packages are added).
+//
+//   node scripts/check-layout.mjs                 # every screen at 360 px
+//   node scripts/check-layout.mjs --width 320     # another width
+//   node scripts/check-layout.mjs --shots DIR     # also save a full-page PNG of each
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const WEB = join(dirname(fileURLToPath(import.meta.url)), "..");
+const FIXTURES = join(WEB, "../../packages/contracts/fixtures/itinerary");
+const PORT = 4179;
+const BASE = `http://127.0.0.1:${PORT}`;
+
+const args = process.argv.slice(2);
+const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+const WIDTH = Number(option("--width") ?? 360);
+const SHOTS = option("--shots");
+
+// --- The fake API: the same shapes as src/test/app.tsx and src/test/fixtures.ts -----
+
+const AT = "2027-01-03T10:00:00Z";
+const ok = (body) => ({ status: 200, body });
+const err = (status, code, message) => ({ status, body: { error: { code, message, details: {}, request_id: "r1" } } });
+const ASHA = { id: "u1", name: "Asha", email: "asha@example.com", created_at: "2026-12-20T00:00:00Z", role: "user" };
+const session = (user) => ok({ access_token: "a1", token_type: "bearer", expires_in: 900, user });
+const SIGNED_OUT = err(401, "auth_required", "Please sign in again.");
+const signedIn = { "POST /auth/refresh": session(ASHA) };
+const anonymous = { "POST /auth/refresh": SIGNED_OUT };
+
+function trip(over = {}) {
+  return {
+    id: "t1",
+    destination: {
+      slug: "jaipur",
+      name: "Jaipur",
+      region: "Rajasthan",
+      country: "India",
+      country_code: "IN",
+      lat: 26.9,
+      lon: 75.8,
+      osm_id: null,
+      tz: "Asia/Kolkata",
+      tier: "curated",
+      source: { type: "curated", name: "Travelmet", status: "verified" },
+    },
+    origin: null,
+    start_date: "2027-02-10",
+    end_date: "2027-02-12",
+    days: 3,
+    travellers: 2,
+    budget: { amount_minor: 5_000_000, currency: "INR" },
+    style: "cultural",
+    interests: ["history", "photography", "food"],
+    pace: "balanced",
+    stay_tier: "mid_range",
+    transport: "mixed",
+    notes: null,
+    status: "approved",
+    group: "upcoming",
+    current_version_id: "v1",
+    approved_version_id: "v1",
+    out_of_date: false,
+    active_job_id: null,
+    created_at: "2026-12-16T00:00:00Z",
+    updated_at: "2026-12-16T00:00:00Z",
+    ...over,
+  };
+}
+
+const version = (name, over = {}) => ({
+  id: "v1",
+  ...JSON.parse(readFileSync(join(FIXTURES, `${name}.json`), "utf8")),
+  ...over,
+});
+
+const job = (status, error = null) => ({
+  id: "j1",
+  trip_id: "t1",
+  type: "generate",
+  status,
+  attempts: 1,
+  error,
+  result: null,
+  events: [],
+  created_at: AT,
+  started_at: null,
+  finished_at: null,
+  updated_at: AT,
+});
+
+const ev = (seq, type, message, node = null, data = {}) => ({ job_id: "j1", seq, type, message, node, data, at: AT });
+const stream = (list) => ({
+  status: 200,
+  stream: list.map((e) => `id: ${e.seq}\nevent: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join(""),
+});
+
+const planning = trip({ status: "planning", current_version_id: null, approved_version_id: null, active_job_id: "j1" });
+const draft = trip({ id: "t2", status: "draft", current_version_id: null, approved_version_id: null });
+// A long name, to see that headings and cards wrap instead of widening the page.
+const longName = trip({
+  id: "t3",
+  destination: { ...trip().destination, name: "Thiruvananthapuram Central Railway Station Area", region: "Kerala" },
+});
+const placesFailed = { code: "places_unavailable", message: "Place data is unavailable right now. Try again in a few minutes." };
+
+const suggestion = {
+  name: "Jaipur",
+  region: "Rajasthan",
+  country: "India",
+  country_code: "IN",
+  lat: 26.9155,
+  lon: 75.819,
+  kind: "city",
+  osm_id: "R1",
+  time_zone: { value: "Asia/Kolkata", source: { type: "derived", name: "timezonefinder", status: "verified" } },
+  source: { type: "api_live", name: "Photon", status: "verified" },
+  coverage: { tier: "curated", curated_slug: "jaipur", counts: null },
+};
+
+const call = (kind, attempt, outcome, latency_ms) => ({
+  node: "planner",
+  kind,
+  attempt,
+  provider: "ollama",
+  model: "qwen2.5:7b-instruct-q4_K_M",
+  input_tokens: 12_800,
+  output_tokens: 3_600,
+  latency_ms,
+  outcome,
+  at: AT,
+});
+const llmCalls = ok({
+  job_id: "j1",
+  calls: [call("generate", 1, "invalid_output", 61_000), call("repair", 1, "ok", 24_000)],
+  summary: {
+    calls: 2,
+    answered: 2,
+    outcomes: { invalid_output: 1, ok: 1 },
+    input_tokens: 25_600,
+    output_tokens: 7_200,
+    calls_without_tokens: 0,
+    latency_ms: 85_000,
+    latency_p50_ms: 24_000,
+    latency_p95_ms: 61_000,
+  },
+});
+
+/**
+ * Each screen: where to open it, what the API answers, the text that shows it is
+ * ready, and any steps before measuring (click a button or link by its text, or
+ * type into a field found by its label).
+ */
+const SCREENS = [
+  { name: "S1 landing", path: "/", api: anonymous, ready: "Your next journey" },
+  { name: "S1 about", path: "/about", api: { ...anonymous, "GET /health": ok({ status: "ok", database: "ok" }) }, ready: "About Travelmet AI" },
+  { name: "S2 log in, errors showing", path: "/login", api: anonymous, ready: "Welcome back", steps: [{ click: "Log in" }] },
+  { name: "S2 sign up", path: "/register", api: anonymous, ready: "Password" },
+  { name: "S14 session expired", path: "/login?expired=1", api: anonymous, ready: "Welcome back" },
+  {
+    name: "S4 dashboard",
+    path: "/dashboard",
+    api: { ...signedIn, "GET /trips": ok({ items: [trip(), draft, longName], next_cursor: null }) },
+    ready: "Thiruvananthapuram",
+  },
+  { name: "S4 dashboard, no trips", path: "/dashboard", api: { ...signedIn, "GET /trips": ok({ items: [], next_cursor: null }) }, ready: "Hello, Asha" },
+  { name: "S5 create trip", path: "/trips/new", api: { ...signedIn, "GET /destinations/supported": ok([]) }, ready: "Plan a trip" },
+  {
+    name: "S5 create trip, destination list open",
+    path: "/trips/new",
+    api: { ...signedIn, "GET /destinations/supported": ok([]), "GET /destinations/search": ok({ items: [suggestion] }) },
+    ready: "Plan a trip",
+    steps: [{ type: ["Destination", "jaipur"] }, { wait: "Rajasthan, India" }],
+  },
+  {
+    name: "S6 planning in progress",
+    path: "/trips/t1/planning/j1",
+    api: {
+      ...signedIn,
+      "GET /trips/t1": ok(planning),
+      "GET /jobs/j1/events": stream([
+        ev(1, "job.started", "Planning started"),
+        ev(2, "node.started", "Reading your trip", "load_context"),
+        ev(3, "node.completed", "Planning 3 days in Jaipur", "load_context"),
+        ev(4, "node.started", "Finding places that match your interests", "research_places"),
+      ]),
+      "GET /jobs/j1": ok(job("running")),
+    },
+    ready: "Finding places that match your interests",
+  },
+  {
+    name: "S6 plan ready, model calls open",
+    path: "/trips/t1/planning/j1",
+    api: {
+      ...signedIn,
+      "GET /trips/t1": ok(planning),
+      "GET /jobs/j1/events": stream([ev(1, "job.awaiting_review", "Your plan is ready to review", null, { version_id: "v1" })]),
+      "GET /jobs/j1": ok(job("succeeded")),
+      "GET /jobs/j1/llm-calls": llmCalls,
+    },
+    ready: "Model calls:",
+    steps: [{ click: "Model calls:" }],
+  },
+  {
+    name: "S14 generation failed",
+    path: "/trips/t1/planning/j1",
+    api: {
+      ...signedIn,
+      "GET /trips/t1": ok(planning),
+      "GET /jobs/j1/events": stream([
+        ev(1, "node.started", "Finding places that match your interests", "research_places"),
+        ev(2, "node.failed", placesFailed.message, "research_places", { code: placesFailed.code }),
+        ev(3, "job.failed", placesFailed.message, null, { code: placesFailed.code }),
+      ]),
+      "GET /jobs/j1": ok(job("failed", placesFailed)),
+    },
+    ready: "Try again",
+  },
+  ...["jaipur_proposed", "jaipur_needs_review"].map((name) => ({
+    name: `S7 review, ${name}`,
+    path: "/trips/t1/review",
+    api: { ...signedIn, "GET /trips/t1": ok(trip({ status: "in_review", approved_version_id: null })), "GET /versions/v1": ok(version(name)) },
+    ready: "Reject",
+  })),
+  ...[
+    ["S8 itinerary", []],
+    ["S8 map", [{ click: "Map" }]],
+    ["S9 budget", [{ click: "Budget" }]],
+  ].map(([name, steps]) => ({
+    name,
+    path: "/trips/t1",
+    api: { ...signedIn, "GET /trips/t1": ok(trip()), "GET /versions/v1": ok(version("jaipur_proposed", { status: "approved" })) },
+    ready: "City Palace",
+    steps,
+  })),
+  {
+    name: "S14 rate limited",
+    path: "/trips/t2",
+    api: {
+      ...signedIn,
+      "GET /trips/t2": ok(draft),
+      "POST /trips/t2/generate": err(429, "rate_limited", "You can plan again in 12 minutes."),
+    },
+    ready: "No plan yet",
+    steps: [{ click: "Plan the trip to Jaipur" }, { wait: "You can plan again in 12 minutes." }],
+  },
+  { name: "S14 page not found", path: "/nowhere", api: anonymous, ready: "Page not found" },
+  // Long names: one long word in a display heading must wrap, not widen the page.
+  {
+    name: "S8 itinerary, long destination name",
+    path: "/trips/t3",
+    api: {
+      ...signedIn,
+      "GET /trips/t3": ok(longName),
+      "GET /versions/v1": ok(version("jaipur_proposed", { status: "approved" })),
+    },
+    ready: "City Palace",
+  },
+  {
+    name: "S6 planning, long destination name",
+    path: "/trips/t3/planning/j1",
+    api: {
+      ...signedIn,
+      "GET /trips/t3": ok({ ...longName, status: "planning", current_version_id: null, approved_version_id: null, active_job_id: "j1" }),
+      "GET /jobs/j1/events": stream([ev(1, "node.started", "Reading your trip", "load_context")]),
+      "GET /jobs/j1": ok(job("running")),
+    },
+    ready: "Reading your trip",
+  },
+];
+
+/** Runs in the page before the app: answers /api/* from `replies`, as fakeApi does. */
+function fakeApiSource(replies) {
+  return `(() => {
+    const replies = ${JSON.stringify(replies)};
+    const real = window.fetch.bind(window);
+    window.fetch = async (input, init = {}) => {
+      const url = new URL(typeof input === "string" ? input : input.url, location.href);
+      if (url.origin !== location.origin || !(url.pathname.startsWith("/api/") || url.pathname === "/health")) {
+        return real(input, init);
+      }
+      const key = (init.method || "GET").toUpperCase() + " " + url.pathname.replace("/api/v1", "") + url.search;
+      const reply = replies[key] ?? replies[key.split("?")[0]] ??
+        { status: 404, body: { error: { code: "not_found", message: "Not found.", details: {}, request_id: "r1" } } };
+      if (reply.stream !== undefined) {
+        return new Response(reply.stream, { status: reply.status, headers: { "Content-Type": "text/event-stream" } });
+      }
+      return new Response(JSON.stringify(reply.body), { status: reply.status, headers: { "Content-Type": "application/json" } });
+    };
+  })();`;
+}
+
+// --- Chrome over the DevTools protocol --------------------------------------------
+
+function chromePath() {
+  const candidates = [
+    process.env.CHROME_PATH,
+    "/usr/bin/google-chrome",
+    "/usr/bin/google-chrome-stable",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+  ].filter(Boolean);
+  const found = candidates.find((p) => existsSync(p));
+  if (!found) throw new Error("No Chrome or Chromium found; set CHROME_PATH.");
+  return found;
+}
+
+function launchChrome(profile) {
+  const flags = [
+    "--headless=new",
+    "--remote-debugging-port=0",
+    `--user-data-dir=${profile}`,
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--disable-extensions",
+    "--disable-gpu",
+    "--lang=en-US",
+  ];
+  // CI runners restrict the user namespaces Chrome's sandbox needs. Only local pages load.
+  if (process.env.CI) flags.push("--no-sandbox");
+  const chrome = spawn(chromePath(), [...flags, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+  const endpoint = new Promise((resolve, reject) => {
+    let log = "";
+    chrome.stderr.on("data", (chunk) => {
+      log += chunk;
+      const match = log.match(/DevTools listening on (ws:\/\/\S+)/);
+      if (match) resolve(match[1]);
+    });
+    chrome.on("exit", (code) => reject(new Error(`Chrome exited (${code}):\n${log}`)));
+  });
+  return { chrome, endpoint };
+}
+
+class Cdp {
+  constructor(url) {
+    this.ws = new WebSocket(url);
+    this.id = 0;
+    this.pending = new Map();
+    this.ws.addEventListener("message", (event) => {
+      const message = JSON.parse(event.data);
+      const waiter = this.pending.get(message.id);
+      if (!waiter) return;
+      this.pending.delete(message.id);
+      if (message.error) waiter.reject(new Error(`${waiter.method}: ${message.error.message}`));
+      else waiter.resolve(message.result);
+    });
+    this.open = new Promise((resolve, reject) => {
+      this.ws.addEventListener("open", resolve, { once: true });
+      this.ws.addEventListener("error", reject, { once: true });
+    });
+  }
+
+  send(method, params = {}, sessionId) {
+    const id = ++this.id;
+    this.ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
+    return new Promise((resolve, reject) => this.pending.set(id, { resolve, reject, method }));
+  }
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function evaluate(cdp, session, expression) {
+  const { result, exceptionDetails } = await cdp.send(
+    "Runtime.evaluate",
+    { expression, returnByValue: true, awaitPromise: true },
+    session,
+  );
+  if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+  return result.value;
+}
+
+async function waitForText(cdp, session, text, timeoutMs = 10_000) {
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    if (await evaluate(cdp, session, `document.body?.innerText.includes(${JSON.stringify(text)})`)) return;
+    await sleep(100);
+  }
+  throw new Error(`"${text}" never appeared`);
+}
+
+// Clicks the first button, link or disclosure whose text or aria-label starts with `text`.
+const clickSource = (text) => `(() => {
+  const target = [...document.querySelectorAll("button, a, summary, [role=tab]")]
+    .find((el) => [el.textContent, el.getAttribute("aria-label")].some((n) => n?.trim().startsWith(${JSON.stringify(text)})));
+  if (!target) throw new Error("nothing to click: " + ${JSON.stringify(text)});
+  target.click();
+})()`;
+
+// Focuses the field labelled `label` (its <label>, aria-label or aria-labelledby).
+const focusSource = (label) => `(() => {
+  const named = (el) => [el.getAttribute("aria-label"), ...(el.getAttribute("aria-labelledby") ?? "").split(" ")
+    .map((id) => document.getElementById(id)?.textContent), ...[...(el.labels ?? [])].map((l) => l.textContent)];
+  const field = [...document.querySelectorAll("input, textarea")]
+    .find((el) => named(el).some((n) => n?.trim() === ${JSON.stringify(label)}));
+  if (!field) throw new Error("no field: " + ${JSON.stringify(label)});
+  field.focus();
+})()`;
+
+/** How much wider than the viewport the page is, and the widest elements that stick out. */
+const MEASURE = `(() => {
+  const viewport = document.documentElement.clientWidth;
+  const width = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth);
+  const clipped = (el) => {
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      if (getComputedStyle(p).overflowX !== "visible") return true;
+    }
+    return false;
+  };
+  const describe = (el) => el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") +
+    (typeof el.className === "string" && el.className ? "." + el.className.trim().split(/\\s+/).slice(0, 4).join(".") : "") +
+    ' "' + (el.textContent ?? "").trim().slice(0, 40) + '"';
+  const out = [];
+  for (const el of document.querySelectorAll("body *")) {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || clipped(el)) continue;
+    if (r.right > viewport + 0.5) out.push({ over: Math.round(r.right - viewport), what: describe(el) });
+  }
+  out.sort((a, b) => b.over - a.over);
+  return { viewport, width, offenders: out.slice(0, 8) };
+})()`;
+
+async function check(cdp, screen) {
+  const { targetId } = await cdp.send("Target.createTarget", { url: "about:blank" });
+  const { sessionId } = await cdp.send("Target.attachToTarget", { targetId, flatten: true });
+  try {
+    await cdp.send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: 780, deviceScaleFactor: 2, mobile: true }, sessionId);
+    await cdp.send("Network.enable", {}, sessionId);
+    await cdp.send("Network.setBlockedURLs", { urls: ["*tile.openstreetmap.org*", "*openstreetmap.org/*"] }, sessionId);
+    await cdp.send("Page.enable", {}, sessionId);
+    await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: fakeApiSource(screen.api) }, sessionId);
+    await cdp.send("Page.navigate", { url: BASE + screen.path }, sessionId);
+    await waitForText(cdp, sessionId, screen.ready);
+    for (const step of screen.steps ?? []) {
+      if (step.click) await evaluate(cdp, sessionId, clickSource(step.click));
+      if (step.type) {
+        await evaluate(cdp, sessionId, focusSource(step.type[0]));
+        await cdp.send("Input.insertText", { text: step.type[1] }, sessionId);
+      }
+      if (step.wait) await waitForText(cdp, sessionId, step.wait);
+      await sleep(150);
+    }
+    await sleep(400); // fonts, transitions and the map settle
+    const measured = await evaluate(cdp, sessionId, MEASURE);
+    if (SHOTS) {
+      const { data } = await cdp.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true }, sessionId);
+      writeFileSync(join(SHOTS, `${screen.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.png`), Buffer.from(data, "base64"));
+    }
+    return measured;
+  } finally {
+    await cdp.send("Target.closeTarget", { targetId });
+  }
+}
+
+// --- Run ---------------------------------------------------------------------------
+
+async function waitForServer(url, timeoutMs = 20_000) {
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    try {
+      if ((await fetch(url)).ok) return;
+    } catch {
+      // not up yet
+    }
+    await sleep(200);
+  }
+  throw new Error(`${url} did not start`);
+}
+
+async function main() {
+  if (!existsSync(join(WEB, "dist/index.html"))) throw new Error("No build: run `npm run build` first.");
+  if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+  const preview = spawn(join(WEB, "node_modules/.bin/vite"), ["preview", "--port", String(PORT), "--strictPort", "--host", "127.0.0.1"], {
+    cwd: WEB,
+    stdio: "ignore",
+  });
+  const profile = mkdtempSync(join(tmpdir(), "layout-check-"));
+  const { chrome, endpoint } = launchChrome(profile);
+  let failed = 0;
+  try {
+    await waitForServer(BASE);
+    const cdp = new Cdp(await endpoint);
+    await cdp.open;
+    console.log(`P0 screens at ${WIDTH} px (T-407, NFR-012)`);
+    for (const screen of SCREENS) {
+      try {
+        const { viewport, width, offenders } = await check(cdp, screen);
+        if (width > viewport) {
+          failed++;
+          console.log(`  FAIL ${screen.name}: ${width} px wide in a ${viewport} px viewport`);
+          for (const o of offenders) console.log(`         +${o.over} px  ${o.what}`);
+        } else {
+          console.log(`  ok   ${screen.name}`);
+        }
+      } catch (error) {
+        failed++;
+        console.log(`  FAIL ${screen.name}: ${error.message}`);
+      }
+    }
+    cdp.ws.close();
+  } finally {
+    chrome.kill();
+    preview.kill();
+    await sleep(200);
+    rmSync(profile, { recursive: true, force: true });
+  }
+  console.log(failed ? `${failed} of ${SCREENS.length} screens failed.` : `All ${SCREENS.length} screens fit.`);
+  process.exit(failed ? 1 : 0);
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

@@ -46,7 +46,7 @@ const VIEWS: { view: View; label: string; icon: ReactNode }[] = [
  */
 function ViewSwitch({ view, views, onChange }: { view: View; views: View[]; onChange: (view: View) => void }) {
   return (
-    <div role="group" aria-label="View" className="inline-flex w-fit rounded-full border border-line bg-surface p-1">
+    <div role="group" aria-label="View" className="inline-flex w-fit max-w-full rounded-full border border-line bg-surface p-1">
       {VIEWS.filter((option) => views.includes(option.view)).map((option) => (
         <button
           key={option.view}
@@ -54,7 +54,7 @@ function ViewSwitch({ view, views, onChange }: { view: View; views: View[]; onCh
           aria-pressed={view === option.view}
           onClick={() => onChange(option.view)}
           className={cn(
-            "inline-flex h-11 items-center gap-2 rounded-full px-4 text-small sm:h-9 [&_svg]:size-4",
+            "inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-small sm:h-9 sm:gap-2 sm:px-4 [&_svg]:size-4",
             view === option.view ? "bg-ink-900 text-paper" : "text-ink-900 hover:bg-accent",
           )}
         >

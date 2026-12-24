@@ -159,7 +159,13 @@ Accessibility (T-406, NFR-007): `npm test` also runs the automated checks.
 The manual keyboard checklist and its results are in `docs/accessibility.md`
 (ADR 0030).
 
-Checks: `npm run lint`, `npm test`, `npm run typecheck`, `npm run build`.
+Layout (T-407, NFR-012): after a build, `npm run check:layout` opens every P0 screen in
+headless Chrome at 360 px and fails if any of them scrolls sideways. It needs Chrome or
+Chromium (set `CHROME_PATH` to choose one) and fakes the API in the page. Add `--width
+320` to check another width, or `--shots <dir>` to save screenshots (ADR 0031).
+
+Checks: `npm run lint`, `npm test`, `npm run typecheck`, `npm run build`,
+`npm run check:layout`.
 
 ### Everything with Docker
 

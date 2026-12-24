@@ -123,3 +123,8 @@ jobs:
 
       - name: Build
         run: npx vite build
+
+      # Headless Chrome (preinstalled on GitHub's Ubuntu runners) opens every P0 screen
+      # of the build at 360 px against a fake API in the page; none may scroll sideways.
+      - name: No horizontal scroll at 360 px (T-407, NFR-012)
+        run: npm run check:layout

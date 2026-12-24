@@ -36,29 +36,33 @@ export function ModelCalls({ jobId }: { jobId: string }) {
     <details className="mt-6 rounded-card border border-line bg-surface p-4">
       <summary className="cursor-pointer text-small text-ink-900">Model calls: {callsLine(summary)}</summary>
       <p className="mt-3 text-small text-ink-600">Model: {models}</p>
-      <table className="mt-3 w-full text-left text-small">
-        <caption className="sr-only">Each call to the planner's model</caption>
-        <thead className="text-ink-600">
-          <tr>
-            <th scope="col" className="py-1 pr-3 font-medium">Call</th>
-            <th scope="col" className="py-1 pr-3 font-medium">Result</th>
-            <th scope="col" className="py-1 pr-3 text-right font-medium">Tokens in</th>
-            <th scope="col" className="py-1 pr-3 text-right font-medium">Tokens out</th>
-            <th scope="col" className="py-1 text-right font-medium">Time</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-line text-ink-900">
-          {list.map((c, n) => (
-            <tr key={n}>
-              <td className="py-1 pr-3">{step(c)}</td>
-              <td className="py-1 pr-3">{OUTCOMES[c.outcome] ?? c.outcome}</td>
-              <td className="py-1 pr-3 text-right tabular-nums">{tokens(c.input_tokens)}</td>
-              <td className="py-1 pr-3 text-right tabular-nums">{tokens(c.output_tokens)}</td>
-              <td className="py-1 text-right tabular-nums">{seconds(c.latency_ms)}</td>
+      {/* Its own scroller: on a narrow phone the table may scroll, the page never does
+          (T-407). Focusable, so the keyboard can scroll it too. */}
+      <div role="region" aria-label="Calls" tabIndex={0} className="mt-3 overflow-x-auto">
+        <table className="w-full text-left text-small">
+          <caption className="sr-only">Each call to the planner's model</caption>
+          <thead className="text-ink-600">
+            <tr>
+              <th scope="col" className="py-1 pr-3 font-medium">Call</th>
+              <th scope="col" className="py-1 pr-3 font-medium">Result</th>
+              <th scope="col" className="py-1 pr-3 text-right font-medium">Tokens in</th>
+              <th scope="col" className="py-1 pr-3 text-right font-medium">Tokens out</th>
+              <th scope="col" className="py-1 text-right font-medium">Time</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="divide-y divide-line text-ink-900">
+            {list.map((c, n) => (
+              <tr key={n}>
+                <td className="py-1 pr-3">{step(c)}</td>
+                <td className="py-1 pr-3">{OUTCOMES[c.outcome] ?? c.outcome}</td>
+                <td className="py-1 pr-3 text-right whitespace-nowrap tabular-nums">{tokens(c.input_tokens)}</td>
+                <td className="py-1 pr-3 text-right whitespace-nowrap tabular-nums">{tokens(c.output_tokens)}</td>
+                <td className="py-1 text-right whitespace-nowrap tabular-nums">{seconds(c.latency_ms)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {partial && (
         <p className="mt-3 text-small text-ink-600">
           {summary.calls_without_tokens} of {summary.calls} calls had no token count from the provider; the token
