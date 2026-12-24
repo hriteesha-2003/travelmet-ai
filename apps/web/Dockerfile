@@ -15,7 +15,10 @@ RUN npm run build
 
 # ---- runtime stage: unprivileged nginx (runs as a non-root user, listens on 8080)
 FROM nginxinc/nginx-unprivileged:1.29-alpine
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# The image's entrypoint renders /etc/nginx/templates/*.template into conf.d at start,
+# substituting environment variables (T-409): API_UPSTREAM says where the API is.
+ENV API_UPSTREAM=http://api:8000
+COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 
 EXPOSE 8080

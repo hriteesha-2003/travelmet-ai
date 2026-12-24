@@ -323,6 +323,80 @@ def test_rate_limit_store_down_is_503(app: FastAPI, client: TestClient, trips: F
     assert trips.docs[trip_id]["status"] == "draft"
 
 
+# --- The server's daily cap (§20.1, §20.3, K11; T-409) ----------------------------------
+
+
+def with_cap(app: FastAPI, cap: int | None) -> None:
+    capped = SETTINGS.model_copy(update={"llm_daily_generation_cap": cap})
+    app.dependency_overrides[get_app_settings] = lambda: capped
+
+
+def test_a_cap_of_zero_switches_planning_off(
+    app: FastAPI, client: TestClient, jobs: FakeJobs, trips: FakeTrips, limiter: MemoryRateLimiter
+) -> None:
+    with_cap(app, 0)
+    trip_id = trips.add(ALICE)
+
+    response = generate(client, trip_id)
+
+    assert response.status_code == 503 and error_code(response) == "generation_off"
+    assert (
+        response.json()["error"]["message"] == "Planning new trips is switched off on this server."
+    )
+    assert jobs.docs == {} and trips.docs[trip_id]["status"] == "draft"
+    assert all(not hits for hits in limiter.hits.values())  # nobody's hourly slot was used
+
+
+def test_the_daily_cap_counts_every_user_and_says_when(
+    app: FastAPI, client: TestClient, trips: FakeTrips, clock: Clock, limiter: MemoryRateLimiter
+) -> None:
+    with_cap(app, 2)
+    assert generate(client, trips.add(ALICE)).status_code == 202
+    clock.advance(minutes=90)
+    assert generate(client, trips.add(BOB), BOB).status_code == 202
+    clock.advance(minutes=30)  # 2 hours after the first plan
+
+    response = generate(client, trips.add(ALICE))
+
+    assert response.status_code == 429 and error_code(response) == "rate_limited"
+    assert response.headers["Retry-After"] == str(22 * 3600)  # the first leaves the 24 h window
+    assert response.json()["error"]["message"] == (
+        "This server's daily planning limit is reached. You can plan again in 22 hours."
+    )
+    # Her first plan left the hour long ago; the refused request's slot came back too.
+    assert limiter.hits["generate:" + ALICE] == []
+
+    clock.advance(hours=22)
+    assert generate(client, trips.add(ALICE)).status_code == 202
+
+
+def test_with_no_cap_only_the_hourly_limit_applies(
+    app: FastAPI, client: TestClient, trips: FakeTrips, limiter: MemoryRateLimiter
+) -> None:
+    with_cap(app, None)
+    for user in (ALICE, BOB):
+        for _ in range(5):
+            assert generate(client, trips.add(user), user).status_code == 202
+    assert "generate:all" not in limiter.hits
+
+
+def test_a_refused_job_gives_back_its_daily_slot(
+    app: FastAPI, client: TestClient, trips: FakeTrips, queue: FakeQueue
+) -> None:
+    with_cap(app, 1)
+    queue.down = True
+    assert generate(client, trips.add(ALICE)).status_code == 503
+    queue.down = False
+    assert generate(client, trips.add(ALICE)).status_code == 202  # the cap's one slot was free
+
+
+def test_an_empty_cap_setting_means_no_cap() -> None:
+    empty = Settings.model_validate({"app_env": "test", "llm_daily_generation_cap": ""})
+    assert empty.llm_daily_generation_cap is None
+    with pytest.raises(ValueError):
+        Settings(app_env="test", llm_daily_generation_cap=-1)
+
+
 # --- Queue down: never a job no worker will run ------------------------------------------
 
 

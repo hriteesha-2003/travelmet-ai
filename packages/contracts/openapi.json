@@ -3642,7 +3642,7 @@
     },
     "/api/v1/trips/{trip_id}/generate": {
       "post": {
-        "description": "Start planning the trip in the background (PLAN-01). Returns at once with the job id.\n\n409 `job_active` (details.job_id: the running job), 409 `trip_invalid`,\n409 `coverage_insufficient`, 429 `rate_limited` with `Retry-After` (PLAT-06),\n503 `service_unavailable` if the job queue is down.",
+        "description": "Start planning the trip in the background (PLAN-01). Returns at once with the job id.\n\n409 `job_active` (details.job_id: the running job), 409 `trip_invalid`,\n409 `coverage_insufficient`, 429 `rate_limited` with `Retry-After` (PLAT-06, or the\nserver's daily cap), 503 `generation_off` when planning is switched off (§20.1),\n503 `service_unavailable` if the job queue is down.",
         "operationId": "generate_api_v1_trips__trip_id__generate_post",
         "parameters": [
           {

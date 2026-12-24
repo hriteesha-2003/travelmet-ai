@@ -42,7 +42,8 @@ async def generate(
     """Start planning the trip in the background (PLAN-01). Returns at once with the job id.
 
     409 `job_active` (details.job_id: the running job), 409 `trip_invalid`,
-    409 `coverage_insufficient`, 429 `rate_limited` with `Retry-After` (PLAT-06),
+    409 `coverage_insufficient`, 429 `rate_limited` with `Retry-After` (PLAT-06, or the
+    server's daily cap), 503 `generation_off` when planning is switched off (§20.1),
     503 `service_unavailable` if the job queue is down.
     """
     job_id = await service.start_generation(
@@ -58,6 +59,7 @@ async def generate(
         limit=settings.generation_limit,
         window_s=settings.generation_window_s,
         now=clock(),
+        daily_cap=settings.llm_daily_generation_cap,
         live_demo=settings.demo_live_generation,
     )
     return JobAccepted(job_id=job_id)

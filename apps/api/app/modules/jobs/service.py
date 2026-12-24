@@ -7,8 +7,10 @@
 2. Its coverage tier must allow planning (409 `coverage_insufficient`, §8.7).
 3. No job may be active for it (409 `job_active`, with the job's id so the UI can
    follow it, §13.4). A job lost to a crash doesn't count: see `settle_if_lost`.
-4. The user must be under the generation limit (429 `rate_limited` with `Retry-After`).
-   Only accepted requests count; a refusal after this point gives the slot back.
+4. Planning must be on for this server (503 `generation_off` when
+   LLM_DAILY_GENERATION_CAP is 0, §20.1), the user under the generation limit, and the
+   server under its daily cap (429 `rate_limited` with `Retry-After`, K11). Only
+   accepted requests count; a refusal after this point gives the slots back.
 5. The job is saved `queued`, the trip set to `planning` (§11.2), event `job.queued`
    written, and the job queued. If the queue is down, the job fails at once (event
    `job.failed`), the trip goes back, and the user gets 503 `service_unavailable`:
@@ -78,6 +80,27 @@ def rate_limited(retry_after_s: int) -> AppError:
     minutes = max(1, math.ceil(retry_after_s / 60))
     return limit_error(
         retry_after_s, f"You can plan again in {minutes} minute{'s' if minutes != 1 else ''}."
+    )
+
+
+DAY_S = 24 * 3600
+ALL_USERS_KEY = "generate:all"  # the server's daily cap, across every user (§20.3)
+
+
+def generation_off() -> AppError:
+    return AppError(503, "generation_off", "Planning new trips is switched off on this server.")
+
+
+def daily_cap_reached(retry_after_s: int) -> AppError:
+    hours = math.ceil(retry_after_s / 3600)
+    wait = (
+        f"{hours} hour{'s' if hours != 1 else ''}"
+        if retry_after_s >= 3600
+        else f"{max(1, math.ceil(retry_after_s / 60))} minutes"
+    )
+    return limit_error(
+        retry_after_s,
+        f"This server's daily planning limit is reached. You can plan again in {wait}.",
     )
 
 
@@ -182,6 +205,7 @@ async def start_generation(
     window_s: int,
     now: datetime,
     live_demo: bool = False,
+    daily_cap: int | None = None,
 ) -> str:
     ensure_can_generate(role, live_demo=live_demo)  # §16.2
     trip = await trips.get(user_id=user_id, trip_id=trip_id)
@@ -204,6 +228,9 @@ async def start_generation(
     if active is not None:
         raise job_active(str(active["_id"]))
 
+    if daily_cap == 0:
+        raise generation_off()
+
     rate_key = f"generate:{user_id}"
     try:
         decision = await limiter.hit(rate_key, limit=limit, window_s=window_s, now=now)
@@ -211,7 +238,22 @@ async def start_generation(
         raise service_unavailable() from None
     if not decision.allowed:
         raise rate_limited(decision.retry_after_s)
-    token = decision.token or ""
+    taken = [(rate_key, decision.token or "")]
+
+    async def give_back() -> None:
+        for key, token in taken:
+            await limiter.release(key, token)
+
+    if daily_cap is not None:
+        try:
+            whole = await limiter.hit(ALL_USERS_KEY, limit=daily_cap, window_s=DAY_S, now=now)
+        except DependencyDown:
+            await give_back()
+            raise service_unavailable() from None
+        if not whole.allowed:
+            await give_back()
+            raise daily_cap_reached(whole.retry_after_s)
+        taken.append((ALL_USERS_KEY, whole.token or ""))
 
     oid = ObjectId()
     job_id = str(oid)
@@ -232,7 +274,7 @@ async def start_generation(
     try:
         await jobs.insert(doc)
     except ActiveJobExists:  # another request for this trip won the race
-        await limiter.release(rate_key, token)
+        await give_back()
         raced = await jobs.active_for_trip(user_id=user_id, trip_id=trip_id)
         raise job_active(str(raced["_id"]) if raced else "") from None
     await trips.set_status(user_id=user_id, trip_id=trip_id, status="planning", now=now)
@@ -246,7 +288,7 @@ async def start_generation(
     except DependencyDown:
         logger.warning("job_queue_unreachable", extra={"job_id": job_id, "user_id": user_id})
         await end_job(jobs, trips, events, doc, error=QUEUE_DOWN_ERROR, now=now)
-        await limiter.release(rate_key, token)
+        await give_back()
         raise service_unavailable() from None
     return job_id
 

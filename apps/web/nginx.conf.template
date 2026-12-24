@@ -1,4 +1,9 @@
-# Serves the built React app and forwards API calls to the api service.
+# Serves the built React app and forwards API calls to the API, so the browser talks
+# to one origin (the refresh cookie and the event stream stay same-origin).
+#
+# A template: at start, the nginx image fills in ${API_UPSTREAM} from the environment
+# (default http://api:8000, the compose service; set it to the API's URL elsewhere,
+# e.g. https://travelmet-api.example.com). nginx's own $variables are left alone.
 server {
     listen 8080;
     server_name _;
@@ -8,11 +13,15 @@ server {
     server_tokens off;
 
     # API: everything under /api (the API serves /api/v1/...), passed through
-    # unchanged, same as the Vite dev proxy. `api` is the compose service name.
+    # unchanged, same as the Vite dev proxy.
     location /api/ {
-        proxy_pass http://api:8000;
+        proxy_pass ${API_UPSTREAM};
         proxy_http_version 1.1;
-        proxy_set_header Host $host;
+        # The upstream's own name: a hosted API is routed by it. The browser's host
+        # travels in X-Forwarded-Host. SNI for an https upstream.
+        proxy_set_header Host $proxy_host;
+        proxy_ssl_server_name on;
+        proxy_set_header X-Forwarded-Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
         # Server-sent events (planning progress, M1) must stream, not buffer.
@@ -22,9 +31,13 @@ server {
 
     # Plain /health too, for quick checks from a browser or curl.
     location = /health {
-        proxy_pass http://api:8000;
+        proxy_pass ${API_UPSTREAM};
         proxy_http_version 1.1;
-        proxy_set_header Host $host;
+        # The upstream's own name: a hosted API is routed by it. The browser's host
+        # travels in X-Forwarded-Host. SNI for an https upstream.
+        proxy_set_header Host $proxy_host;
+        proxy_ssl_server_name on;
+        proxy_set_header X-Forwarded-Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
         # Server-sent events (planning progress, M1) must stream, not buffer.

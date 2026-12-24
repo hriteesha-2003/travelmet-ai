@@ -192,6 +192,16 @@ docker compose exec api python scripts/check_worker.py
 Stop everything with `docker compose down` (data is kept in Docker volumes).
 No native Ollama? Use the containerised one: see the `ollama` profile in `docker-compose.yml`.
 
+## Deploying the demo (§20)
+
+`docs/deploy.md` is the runbook. It covers what runs where, every setting, seeding
+from a checkout, and `scripts/smoke_deploy.py <url>`, which checks a deployed demo end
+to end without starting a plan.
+- Planning is off on the demo by default (`LLM_DAILY_GENERATION_CAP=0`).
+- The web image finds the API through `API_UPSTREAM`.
+
+See ADR 0032.
+
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on every push and pull request (PLAT-07):

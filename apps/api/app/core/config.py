@@ -10,7 +10,7 @@ from functools import lru_cache
 from typing import Annotated, Literal
 
 from fastapi import Depends, Request
-from pydantic import SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # An origin as browsers send it: scheme, host, optional port; no path, no trailing slash.
@@ -49,6 +49,10 @@ class Settings(BaseSettings):
     job_timeout_s: float = 600.0  # whole job (§13.3); the job then fails job_timeout
     generation_limit: int = 5  # generations per user per window (PLAT-06)
     generation_window_s: int = 3600
+    # The whole server's cap on plans in any 24 hours, across every user (§20.3, K11).
+    # Unset: no cap (local development). 0: planning is off, as on the public demo by
+    # default (§20.1). N: set it with a hosted LLM, below its spend cap.
+    llm_daily_generation_cap: int | None = Field(default=None, ge=0)
     # Destination autocomplete (§16.3, T-404): searches per user per window. The web app
     # waits for a pause in typing, so a person typing normally stays well under it.
     autocomplete_limit: int = 60
@@ -116,7 +120,7 @@ class Settings(BaseSettings):
     frankfurter_timeout_s: float = 8.0  # §13.3
     fx_cache_ttl_hours: int = 12  # §11.1
 
-    @field_validator("jwt_secret", mode="before")
+    @field_validator("jwt_secret", "llm_daily_generation_cap", mode="before")
     @classmethod
     def _empty_is_unset(cls, value: object) -> object:
         # JWT_SECRET= (empty, as docker compose passes it through) means "not set".
