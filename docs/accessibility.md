@@ -103,6 +103,8 @@ Then, per screen:
 - [ ] Map: the day filter buttons work. The map pans with the arrow keys and zooms
       with + and −.
 - [ ] Budget: the table is read with its headers.
+- [ ] Edit stop: the form is announced by the stop's name. Remove asks first. After
+      Save or Cancel, focus returns to "Edit stop" (T-202).
 
 **S14 System states**
 - [ ] The 404 page links home and to your trips.

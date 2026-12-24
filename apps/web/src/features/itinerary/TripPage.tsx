@@ -11,8 +11,9 @@ import { PlanTripButton } from "@/features/planning/PlanTripButton";
 import { planningPath } from "@/features/planning/usePlanning";
 import { useTrip } from "@/features/trips/useTrips";
 import { ApiError } from "@/lib/api/client";
-import type { Trip } from "@/lib/api/generated";
+import type { Trip, VersionRead } from "@/lib/api/generated";
 
+import { canEdit, useActivityEditing } from "./editing";
 import { ItineraryWorkspace, WorkspaceSkeleton } from "./ItineraryWorkspace";
 import { useVersion } from "./useVersion";
 import { VersionPill } from "./VersionPill";
@@ -58,6 +59,14 @@ function TripNotice({ trip }: { trip: Trip }) {
     );
   }
   return null;
+}
+
+/** The workspace, with the stop controls where the plan can be changed (T-202). */
+function EditableWorkspace({ trip, version, demo }: { trip: Trip; version: VersionRead; demo: boolean }) {
+  const editing = useActivityEditing(trip, version, canEdit(trip, version, demo));
+  return (
+    <ItineraryWorkspace trip={trip} version={version} status={<VersionPill version={version} />} editing={editing} />
+  );
 }
 
 /**
@@ -106,7 +115,7 @@ export function TripPage() {
     body = (
       <>
         <TripNotice trip={trip.data} />
-        <ItineraryWorkspace trip={trip.data} version={version.data} status={<VersionPill version={version.data} />} />
+        <EditableWorkspace trip={trip.data} version={version.data} demo={demo} />
       </>
     );
   }

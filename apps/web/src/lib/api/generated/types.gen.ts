@@ -20,6 +20,10 @@ export type Activity = {
      */
     links?: Array<Link>;
     /**
+     * Note
+     */
+    note?: string | null;
+    /**
      * Pinned
      */
     pinned?: boolean;
@@ -1030,6 +1034,20 @@ export type RegisterRequest = {
 };
 
 /**
+ * RemoveActivity
+ */
+export type RemoveActivity = {
+    /**
+     * Action
+     */
+    action: 'remove';
+    /**
+     * Revision
+     */
+    revision: number;
+};
+
+/**
  * ResetPasswordRequest
  *
  * AUTH-06: the token from the link, and the new password.
@@ -1410,6 +1428,32 @@ export type TripPage = {
      * Next Cursor
      */
     next_cursor: string | null;
+};
+
+/**
+ * UpdateActivity
+ */
+export type UpdateActivity = {
+    /**
+     * Action
+     */
+    action: 'update';
+    /**
+     * Note
+     */
+    note?: string | null;
+    /**
+     * Pinned
+     */
+    pinned?: boolean | null;
+    /**
+     * Revision
+     */
+    revision: number;
+    /**
+     * Start
+     */
+    start?: string | null;
 };
 
 /**
@@ -2432,6 +2476,47 @@ export type GetVersionApiV1VersionsVersionIdGetResponses = {
 };
 
 export type GetVersionApiV1VersionsVersionIdGetResponse = GetVersionApiV1VersionsVersionIdGetResponses[keyof GetVersionApiV1VersionsVersionIdGetResponses];
+
+export type EditActivityApiV1VersionsVersionIdActivitiesActivityIdPatchData = {
+    /**
+     * Edit
+     */
+    body: ({
+        action: 'update';
+    } & UpdateActivity) | ({
+        action: 'remove';
+    } & RemoveActivity);
+    path: {
+        /**
+         * Version Id
+         */
+        version_id: string;
+        /**
+         * Activity Id
+         */
+        activity_id: string;
+    };
+    query?: never;
+    url: '/api/v1/versions/{version_id}/activities/{activity_id}';
+};
+
+export type EditActivityApiV1VersionsVersionIdActivitiesActivityIdPatchErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type EditActivityApiV1VersionsVersionIdActivitiesActivityIdPatchError = EditActivityApiV1VersionsVersionIdActivitiesActivityIdPatchErrors[keyof EditActivityApiV1VersionsVersionIdActivitiesActivityIdPatchErrors];
+
+export type EditActivityApiV1VersionsVersionIdActivitiesActivityIdPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: VersionRead;
+};
+
+export type EditActivityApiV1VersionsVersionIdActivitiesActivityIdPatchResponse = EditActivityApiV1VersionsVersionIdActivitiesActivityIdPatchResponses[keyof EditActivityApiV1VersionsVersionIdActivitiesActivityIdPatchResponses];
 
 export type ReviewVersionApiV1VersionsVersionIdReviewPostData = {
     body: ReviewRequest;

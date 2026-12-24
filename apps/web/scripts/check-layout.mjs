@@ -321,6 +321,13 @@ const SCREENS = [
     steps,
   })),
   {
+    name: "S8 editing a stop",
+    path: "/trips/t1",
+    api: { ...signedIn, "GET /trips/t1": ok(trip()), "GET /versions/v1": ok(version("jaipur_proposed", { status: "approved" })) },
+    ready: "City Palace",
+    steps: [{ click: "Edit stop" }, { wait: "Your note" }, { click: "Remove stop" }, { wait: "Keep it" }],
+  },
+  {
     name: "S14 rate limited",
     path: "/trips/t2",
     api: {

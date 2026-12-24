@@ -24,6 +24,9 @@ from app.core.errors import AppError, DependencyDown, service_unavailable
 from app.core.ownership import not_found
 from app.modules.auth.permissions import ensure_can_write
 from app.modules.auth.tokens import Role
+from app.modules.destinations.repository import DestinationRepository
+from app.modules.itinerary.changes import apply_change
+from app.modules.itinerary.edits import RemoveActivity, UpdateActivity, edit_content
 from app.modules.itinerary.repository import REVIEWABLE, VersionRepository
 from app.modules.itinerary.schemas import (
     IssueCounts,
@@ -163,3 +166,36 @@ def _summary(doc: Document) -> VersionSummary:
 
 def _without_id(doc: Document) -> Document:
     return {k: v for k, v in doc.items() if k != "_id"}
+
+
+async def edit_activity(
+    versions: VersionRepository,
+    trips: TripRepository,
+    destinations: DestinationRepository,
+    *,
+    user_id: str,
+    role: Role,
+    version_id: str,
+    activity_id: str,
+    edit: UpdateActivity | RemoveActivity,
+    now: datetime,
+) -> VersionRead:
+    """T-202: one activity changed, under the rules of §11.3 (ADR 0043)."""
+    ensure_can_write(role)
+    doc = await versions.get(user_id=user_id, version_id=version_id)
+    trip = await trips.get(user_id=user_id, trip_id=doc["trip_id"]) if doc else None
+    if doc is None or trip is None:
+        raise not_found("version")
+    slug = (trip.get("destination") or {}).get("slug")
+    dataset = await destinations.dataset(slug) if slug else None
+    return await apply_change(
+        versions,
+        trips,
+        user_id=user_id,
+        role=role,
+        version_id=version_id,
+        change="edit",
+        content=edit_content(edit, activity_id, trip, dataset, now),
+        now=now,
+        revision=edit.revision,
+    )

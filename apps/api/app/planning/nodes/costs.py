@@ -10,6 +10,8 @@ unavailable (`no_cost_data`); a failed exchange rate keeps the local currency an
 marks the conversion unavailable.
 """
 
+from collections.abc import Sequence
+from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, cast
 
@@ -21,7 +23,7 @@ from app.integrations.fx import NAME as FX_NAME
 from app.modules.destinations.dataset import Dataset, Range, Taxi, Value, curated_source
 from app.modules.destinations.dataset import Unavailable as Missing
 from app.modules.itinerary.schemas import Money
-from app.modules.trips.options import ZERO_DECIMAL, Currency
+from app.modules.trips.options import ZERO_DECIMAL, Currency, StayTier
 from app.planning.deps import PlanDeps, Rates, step
 from app.planning.state import (
     Candidate,
@@ -59,16 +61,32 @@ async def estimate(deps: PlanDeps, context: PlanContext, candidates: Candidates)
     if dataset is None:
         return no_cost_data(candidates)
 
-    now = services.clock()
     currency = cast(Currency, dataset.currency)  # a supported currency: checked on load
+    fx = await _conversion(services.rates, currency, context.currency)
+    return cost_estimates(
+        dataset, context.stay_tier, candidates.attractions, fx=fx, now=services.clock()
+    )
+
+
+def cost_estimates(
+    dataset: Dataset,
+    stay_tier: StayTier,
+    attractions: Sequence[Candidate],
+    *,
+    fx: Conversion | None,
+    now: datetime,
+) -> CostEstimates:
+    """The dataset's prices for a stay tier, in its currency. Pure: the planner uses it,
+    and so does an edit, which recalculates the budget with no LLM (T-202, BUD-04)."""
+    currency = cast(Currency, dataset.currency)
     source = curated_source(
         type="cost_index",
         name=f"{dataset.name} cost index",
         reviewed_at=dataset.reviewed_at,
         now=now,
     )
-    stay = getattr(dataset.stay, context.stay_tier)
-    meals = getattr(dataset.meals, context.stay_tier)
+    stay = getattr(dataset.stay, stay_tier)
+    meals = getattr(dataset.meals, stay_tier)
     transport = dataset.transport
     transit = transport.transit
     fees = _fees_by_place(dataset)
@@ -85,8 +103,8 @@ async def estimate(deps: PlanDeps, context: PlanContext, candidates: Candidates)
         transit_day_pass=(
             _money(transit.day_pass, currency, source) if transit and transit.day_pass else None
         ),
-        fees=[_entry_fee(c, fees, currency, source) for c in candidates.attractions],
-        fx=await _conversion(services.rates, currency, context.currency),
+        fees=[_entry_fee(c, fees, currency, source) for c in attractions],
+        fx=fx,
     )
 
 

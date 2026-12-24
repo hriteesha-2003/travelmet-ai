@@ -1,10 +1,16 @@
-import { Clock, MapPin, Pin, Wallet } from "lucide-react";
+import { Clock, MapPin, NotebookPen, Pencil, Pin, Wallet } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+
+import { Button } from "@/design-system/primitives/button";
+import { toast } from "@/design-system/primitives/toast";
 
 import { RangeValue } from "@/design-system/honest-data/RangeValue";
 import { FactValue, SourceBadge } from "@/design-system/honest-data/SourceBadge";
 import type { Activity } from "@/lib/api/generated";
 import { minutes } from "@/lib/format";
 
+import { ActivityEditor } from "./ActivityEditor";
+import { useEditing } from "./editing";
 import { ExternalLink } from "./ExternalLink";
 
 const INTEREST: Record<Activity["why"]["tag"], string> = {
@@ -33,6 +39,22 @@ export function WhyChip({ tag }: { tag: Activity["why"]["tag"] }) {
  */
 export function ActivityCard({ activity }: { activity: Activity }) {
   const { place, why } = activity;
+  const editing = useEditing();
+  const [open, setOpen] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
+  // Back to "Edit stop" once it is shown again. After a remove the card is gone.
+  useEffect(() => {
+    if (!open && refocus.current) {
+      refocus.current = false;
+      editButton.current?.focus();
+    }
+  }, [open]);
+  const done = (message: string) => {
+    refocus.current = true;
+    setOpen(false);
+    if (message) toast.success(message);
+  };
   return (
     <article
       aria-labelledby={`${activity.id}-name`}
@@ -94,6 +116,16 @@ export function ActivityCard({ activity }: { activity: Activity }) {
         )}
       </div>
 
+      {activity.note && (
+        <p className="flex items-start gap-1.5 text-small text-ink-900">
+          <NotebookPen aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-ink-600" />
+          <span>
+            <span className="font-medium">Your note: </span>
+            {activity.note}
+          </span>
+        </p>
+      )}
+
       {activity.links && activity.links.length > 0 && (
         <ul className="flex flex-wrap gap-x-4 gap-y-1">
           {activity.links.map((link) => (
@@ -103,6 +135,24 @@ export function ActivityCard({ activity }: { activity: Activity }) {
           ))}
         </ul>
       )}
+
+      {editing &&
+        (open ? (
+          <ActivityEditor activity={activity} editing={editing} onDone={done} />
+        ) : (
+          <Button
+            ref={editButton}
+            type="button"
+            size="sm"
+            variant="secondary"
+            className="self-start"
+            aria-label={`Edit ${place.name.value ?? "this stop"}`}
+            onClick={() => setOpen(true)}
+          >
+            <Pencil aria-hidden="true" />
+            Edit stop
+          </Button>
+        ))}
     </article>
   );
 }

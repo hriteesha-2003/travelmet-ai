@@ -33,6 +33,18 @@
             "title": "Links",
             "type": "array"
           },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
           "pinned": {
             "default": false,
             "title": "Pinned",
@@ -2131,6 +2143,27 @@
         "title": "RegisterRequest",
         "type": "object"
       },
+      "RemoveActivity": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "remove",
+            "title": "Action",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "action"
+        ],
+        "title": "RemoveActivity",
+        "type": "object"
+      },
       "ResetPasswordRequest": {
         "additionalProperties": false,
         "description": "AUTH-06: the token from the link, and the new password.",
@@ -2926,6 +2959,62 @@
           "next_cursor"
         ],
         "title": "TripPage",
+        "type": "object"
+      },
+      "UpdateActivity": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "update",
+            "title": "Action",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "pinned": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned"
+          },
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          }
+        },
+        "required": [
+          "revision",
+          "action"
+        ],
+        "title": "UpdateActivity",
         "type": "object"
       },
       "UserPublic": {
@@ -4695,6 +4784,88 @@
           }
         ],
         "summary": "Get Version",
+        "tags": [
+          "versions"
+        ]
+      }
+    },
+    "/api/v1/versions/{version_id}/activities/{activity_id}": {
+      "patch": {
+        "description": "Change one stop: its time, note or pin, or remove it (ITIN-04).\n\nThe budget and the legs are worked out again with no LLM call (BUD-04). A version\nunder review changes in place; an approved one becomes a new version (§11.3). Send\nthe version's `revision`: 409 `version_changed` if it moved on. 409\n`version_not_current` for an older version. 404 for someone else's version, or\n`activity_not_found`. 403 `demo_read_only` for the demo account.",
+        "operationId": "edit_activity_api_v1_versions__version_id__activities__activity_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "title": "Version Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "activity_id",
+            "required": true,
+            "schema": {
+              "title": "Activity Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "remove": "#/components/schemas/RemoveActivity",
+                    "update": "#/components/schemas/UpdateActivity"
+                  },
+                  "propertyName": "action"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/UpdateActivity"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RemoveActivity"
+                  }
+                ],
+                "title": "Edit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit Activity",
         "tags": [
           "versions"
         ]

@@ -56,12 +56,17 @@ OWNED: frozenset[Operation] = frozenset(
         ("GET", f"{API}/jobs/{{job_id}}/llm-calls"),
         ("GET", f"{API}/versions/{{version_id}}"),
         ("POST", f"{API}/versions/{{version_id}}/review"),
+        ("PATCH", f"{API}/versions/{{version_id}}/activities/{{activity_id}}"),
     }
 )
 
 # A request body each OWNED write accepts, so it gets past validation to the lookup.
 BODIES: dict[Operation, dict[str, object]] = {
     ("POST", f"{API}/versions/{{version_id}}/review"): {"decision": "approve"},
+    ("PATCH", f"{API}/versions/{{version_id}}/activities/{{activity_id}}"): {
+        "action": "remove",
+        "revision": 0,
+    },
 }
 
 ALL: frozenset[Operation] = PUBLIC | SIGNED_IN | OWNER_LISTS | OWNED
@@ -78,6 +83,9 @@ DEMO_REFUSED: dict[Operation, str] = {
     ),
     ("POST", f"{API}/versions/{{version_id}}/review"): (
         "tests.unit.test_review_api:test_the_demo_cannot_review"
+    ),
+    ("PATCH", f"{API}/versions/{{version_id}}/activities/{{activity_id}}"): (
+        "tests.unit.test_activity_edits:test_the_demo_cannot_edit_an_activity"
     ),
     ("PUT", f"{API}/users/me/preferences"): (
         "tests.unit.test_preferences:test_the_demo_cannot_save_preferences"

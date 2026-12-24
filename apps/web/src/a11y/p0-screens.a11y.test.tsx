@@ -325,6 +325,14 @@ describe("P0 screens have no axe violations (T-406, NFR-007)", () => {
     await expectNoViolations();
   });
 
+  it("S8 editing a stop, the remove confirmation showing", async () => {
+    await openTrip();
+    fireEvent.click(screen.getAllByRole("button", { name: /^Edit / })[0]!);
+    fireEvent.click(await screen.findByRole("button", { name: "Remove stop" }));
+    await screen.findByRole("button", { name: "Keep it" });
+    await expectNoViolations();
+  });
+
   it("S8 map", async () => {
     await openTrip();
     fireEvent.click(screen.getByRole("button", { name: "Map" }));

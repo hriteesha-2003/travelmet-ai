@@ -105,6 +105,8 @@ class Activity(_Strict):
     why: Why
     leg_from_previous: Leg | None = None  # none for the first stop of a day
     links: list[Link] = Field(default_factory=list, max_length=5)
+    # The user's own note (ITIN-04): typed by them, shown as theirs, never sent to the LLM.
+    note: str | None = Field(default=None, max_length=300)
 
 
 class DayRoute(_Strict):

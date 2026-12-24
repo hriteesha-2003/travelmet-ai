@@ -4,11 +4,15 @@ Thin: parse, call, respond. Every lookup is by id *and* user id: someone else's
 version or trip is a 404 (AUTH-04).
 """
 
-from fastapi import APIRouter, status
+from typing import Annotated
+
+from fastapi import APIRouter, Body, status
 
 from app.core.clock import ClockDep
 from app.modules.auth.dependencies import CurrentUserDep
+from app.modules.destinations.repository import DestinationRepoDep
 from app.modules.itinerary import service
+from app.modules.itinerary.edits import ActivityEdit
 from app.modules.itinerary.repository import VersionRepoDep
 from app.modules.itinerary.schemas import ReviewRequest, VersionList, VersionRead
 from app.modules.jobs.events import EventStoreDep
@@ -69,3 +73,35 @@ async def review_version(
         now=clock(),
     )
     return JobAccepted(job_id=job_id)
+
+
+@router.patch("/versions/{version_id}/activities/{activity_id}")
+async def edit_activity(
+    version_id: str,
+    activity_id: str,
+    edit: Annotated[ActivityEdit, Body()],
+    user: CurrentUserDep,
+    versions: VersionRepoDep,
+    trips: TripRepoDep,
+    destinations: DestinationRepoDep,
+    clock: ClockDep,
+) -> VersionRead:
+    """Change one stop: its time, note or pin, or remove it (ITIN-04).
+
+    The budget and the legs are worked out again with no LLM call (BUD-04). A version
+    under review changes in place; an approved one becomes a new version (§11.3). Send
+    the version's `revision`: 409 `version_changed` if it moved on. 409
+    `version_not_current` for an older version. 404 for someone else's version, or
+    `activity_not_found`. 403 `demo_read_only` for the demo account.
+    """
+    return await service.edit_activity(
+        versions,
+        trips,
+        destinations,
+        user_id=user.id,
+        role=user.role,
+        version_id=version_id,
+        activity_id=activity_id,
+        edit=edit,
+        now=clock(),
+    )

@@ -53,6 +53,7 @@ To add one, copy the shape of the latest, number it next, and list it here:
 | [0041](0041-onboarding-and-prefill.md) | Onboarding, and new trips that start from saved preferences |
 | [0042](0042-account-passwords-and-deletion.md) | Profile, passwords, and deleting an account |
 | [0043](0043-version-rules-for-changes.md) | How changes to a plan become versions |
+| [0044](0044-editing-stops-and-recosting.md) | Editing a stop, and working the budget out again in code |
 
 ## The final decisions of §25
 

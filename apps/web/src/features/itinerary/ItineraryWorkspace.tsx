@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { BudgetMeter } from "./BudgetMeter";
 import { dayAnchor, dayColour } from "./day";
 import { DaySection } from "./DaySection";
+import { type Editing, EditingContext } from "./editing";
 
 // Leaflet is the biggest thing on the page: it loads in its own chunk, with the map.
 const MapPanel = lazy(() => import("./map/MapPanel"));
@@ -118,10 +119,13 @@ export function ItineraryWorkspace({
   trip,
   version,
   status,
+  editing = null,
 }: {
   trip: Trip;
   version: VersionRead;
   status?: ReactNode;
+  /** The stop controls (T-202), where the version can be changed; null is read-only. */
+  editing?: Editing | null;
 }) {
   const { name, region, country } = trip.destination;
   const place = [region, country].filter((part) => part && part !== name).join(", ");
@@ -149,6 +153,7 @@ export function ItineraryWorkspace({
   const viewSwitch = <ViewSwitch view={shown} views={views} onChange={setView} />;
 
   return (
+    <EditingContext.Provider value={editing}>
     <div ref={root} className="flex flex-col gap-6">
       <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
@@ -216,6 +221,7 @@ export function ItineraryWorkspace({
         )}
       </div>
     </div>
+    </EditingContext.Provider>
   );
 }
 
