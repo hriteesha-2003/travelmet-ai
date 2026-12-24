@@ -14,6 +14,7 @@ export function RequireAuth() {
 
   if (state.status === "loading") return <PageLoading />;
   if (state.status === "anonymous") {
+    if (state.after) return <Navigate to={state.after} replace />;
     const params = new URLSearchParams({ next: location.pathname + location.search });
     if (state.expired) params.set("expired", "1");
     return <Navigate to={`/login?${params.toString()}`} replace />;

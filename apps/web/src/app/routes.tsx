@@ -1,14 +1,17 @@
 import type { RouteObject } from "react-router";
 
+import { ForgotPasswordPage } from "@/features/auth/ForgotPasswordPage";
 import { RedirectIfSignedIn, RequireAuth } from "@/features/auth/guards";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
+import { ResetPasswordPage } from "@/features/auth/ResetPasswordPage";
 import { ReadOnlyInDemo } from "@/features/demo/ReadOnlyInDemo";
 import { TripPage } from "@/features/itinerary/TripPage";
 import { AboutPage, NotFoundPage, PrivacyPage, TermsPage } from "@/features/landing/InfoPages";
 import { LandingPage } from "@/features/landing/LandingPage";
 import { PlanningPage } from "@/features/planning/PlanningPage";
 import { OnboardingPage } from "@/features/preferences/OnboardingPage";
+import { ProfilePage } from "@/features/profile/ProfilePage";
 import { TripReviewPage } from "@/features/review/TripReviewPage";
 import { CreateTripPage } from "@/features/trips/CreateTripPage";
 
@@ -28,8 +31,11 @@ export const routes: RouteObject[] = [
     children: [
       { path: "/login", element: <LoginPage /> },
       { path: "/register", element: <RegisterPage /> },
+      { path: "/forgot-password", element: <ForgotPasswordPage /> }, // AUTH-06 (T-309)
     ],
   },
+  // A reset link works whoever is signed in here: it is about the link's account.
+  { path: "/reset-password", element: <ResetPasswordPage /> },
   {
     // Everything here needs a session; others are sent to /login?next=… (T-104).
     element: <RequireAuth />,
@@ -44,6 +50,15 @@ export const routes: RouteObject[] = [
             element: (
               <ReadOnlyInDemo title="The demo has no preferences to set">
                 <OnboardingPage />
+              </ReadOnlyInDemo>
+            ),
+          },
+          {
+            // S11 (T-309). The demo has no profile of its own to change.
+            path: "/profile",
+            element: (
+              <ReadOnlyInDemo title="The demo has no profile to change">
+                <ProfilePage />
               </ReadOnlyInDemo>
             ),
           },

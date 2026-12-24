@@ -10,7 +10,7 @@ from typing import Annotated
 
 from bson import ObjectId
 from fastapi import Depends
-from pymongo import ASCENDING, IndexModel
+from pymongo import ASCENDING, IndexModel, ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from app.core.db import Database, DbDep, Document
@@ -81,6 +81,26 @@ class UserRepository:
             return None
         doc = await self._users.find_one({"_id": ObjectId(user_id)})
         return _to_record(doc) if doc else None
+
+    async def set_name(self, user_id: str, name: str) -> UserRecord | None:
+        """PREF-05. None if the account is gone."""
+        if not ObjectId.is_valid(user_id):
+            return None
+        doc = await self._users.find_one_and_update(
+            {"_id": ObjectId(user_id)},
+            {"$set": {"name": name}},
+            return_document=ReturnDocument.AFTER,
+        )
+        return _to_record(doc) if doc else None
+
+    async def set_password_hash(self, user_id: str, password_hash: str) -> bool:
+        """AUTH-05, AUTH-06. False if the account is gone."""
+        if not ObjectId.is_valid(user_id):
+            return False
+        result = await self._users.update_one(
+            {"_id": ObjectId(user_id)}, {"$set": {"password_hash": password_hash}}
+        )
+        return result.matched_count == 1
 
 
 def get_user_repository(db: DbDep) -> UserRepository:

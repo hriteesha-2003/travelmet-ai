@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import type { PreferencesRead } from "@/lib/api/generated";
+
 import { amountText, complete, formFromPreferences, NO_PREFERENCES } from "./preferences";
 
 describe("formFromPreferences (PREF-03, T-106)", () => {
@@ -31,6 +33,11 @@ describe("formFromPreferences (PREF-03, T-106)", () => {
 
   it("fills every field the API leaves out", () => {
     expect(complete({ pace: "packed" })).toEqual({ ...NO_PREFERENCES, pace: "packed" });
+  });
+
+  it("keeps only the preference fields, so a read's saved_at is never sent back (T-309)", () => {
+    const read: PreferencesRead = { ...NO_PREFERENCES, pace: "packed", saved_at: "2026-12-24T09:00:00Z" };
+    expect(complete(read)).toEqual({ ...NO_PREFERENCES, pace: "packed" });
   });
 });
 

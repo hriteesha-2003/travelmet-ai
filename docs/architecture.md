@@ -52,12 +52,12 @@ ADR 0035).
 
 | Package | What it holds |
 | --- | --- |
-| `modules/auth` | Register, log in, refresh, log out, the demo sign-in (ADR 0002, 0003, 0023) |
+| `modules/auth` | Register, log in, refresh, log out, the demo sign-in, change and reset passwords (ADR 0002, 0003, 0023, 0042) |
 | `modules/trips` | Trips: create, list in groups, read (ADR 0005) |
 | `modules/destinations` | Place search with coverage tier, curated datasets, coverage checks, the cheapest plan and each budget band's amount (ADR 0004, 0009, 0010, 0041) |
 | `modules/jobs` | Starting plans, job status, the event log and its stream, model-call metrics (ADR 0011, 0012, 0028) |
 | `modules/itinerary` | Versions: read, list, review (ADR 0016, 0017) |
-| `modules/users` | The signed-in user's own data: saved preferences (ADR 0040) |
+| `modules/users` | The signed-in user's own data: saved preferences, profile, deleting the account and everything it owns (ADR 0040, 0042) |
 | `modules/demo` | The read-only demo account and its recorded trips (ADR 0023) |
 | `planning/` | The planning graph, the critic, budget, travel times, the Planner prompt (ADR 0013–0015) |
 | `llm/` | The provider interface, its Ollama and OpenAI-compatible adapters, structured output with one repair, and the call log (ADR 0014, 0028, 0034) |
@@ -219,6 +219,7 @@ and sends a User-Agent with `CONTACT_EMAIL` (DATA-12).
 | `checkpoints` | The planning graph's state after each node, per job |
 | `llm_calls` | One record per model call: model, tokens, latency, outcome. No prompt or answer text. Kept 90 days |
 | `user_preferences` | One document per user: styles, interests, budget band, stay tier, transport, pace, accessibility flags |
+| `password_resets` | Hashes of reset links: single use, deleted after 30 minutes |
 | `destinations` | The seeded curated datasets and shared defaults |
 | `cache` | Answers from the public services, with expiry |
 
@@ -265,10 +266,11 @@ React with TypeScript, Tailwind and shadcn/ui on Radix. Routes are in
 | Path | Screen (§14) |
 | --- | --- |
 | `/` | S1 Landing: search, how it works, "Try the demo" |
-| `/login`, `/register` | S2 |
+| `/login`, `/register`, `/forgot-password`, `/reset-password` | S2, with password reset by link (ADR 0042) |
 | `/onboarding` | S3 Onboarding after sign-up: six skippable questions, then a review (ADR 0041) |
 | `/dashboard` | S4: your trips in tabs |
 | `/trips/new` | S5 Create trip: starts from saved preferences, with a live summary beside the form, or a bottom sheet on phones |
+| `/profile` | S11 Profile: name, preferences, travel history, password, delete account (ADR 0042) |
 | `/trips/:id/planning/:jobId` | S6 Planning: stages as they happen, failure and retry, model calls |
 | `/trips/:id/review` | S7 Review: the workspace with the review bar |
 | `/trips/:id` | S8 Itinerary workspace: days, map (S8) and budget (S9) |

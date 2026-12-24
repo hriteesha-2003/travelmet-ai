@@ -1,4 +1,4 @@
-import { Eye, LogOut, Plus } from "lucide-react";
+import { Eye, LogOut, Plus, UserRound } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 
@@ -66,10 +66,20 @@ export function DashboardPage() {
     <div className="min-h-screen">
       <header className="flex items-center justify-between border-b border-line bg-surface px-6 py-4">
         <span className="font-display text-h3 text-ink-900">Travelmet AI</span>
-        <Button variant="ghost" size="sm" loading={leaving} onClick={onSignOut}>
-          {!leaving && <LogOut aria-hidden="true" />}
-          {demo ? "Leave the demo" : "Log out"}
-        </Button>
+        <div className="flex items-center gap-1">
+          {!demo && (
+            <Button variant="ghost" size="sm" asChild>
+              <Link to="/profile">
+                <UserRound aria-hidden="true" />
+                Profile
+              </Link>
+            </Button>
+          )}
+          <Button variant="ghost" size="sm" loading={leaving} onClick={onSignOut}>
+            {!leaving && <LogOut aria-hidden="true" />}
+            {demo ? "Leave the demo" : "Log out"}
+          </Button>
+        </div>
       </header>
       <main id="main" className="outline-none mx-auto max-w-3xl px-6 py-10">
         <h1 className="font-display text-h1 text-ink-900">Hello, {name}</h1>

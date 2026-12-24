@@ -89,7 +89,8 @@ function Empty({ group }: { group: TripGroup }) {
   );
 }
 
-function GroupPanel({ group }: { group: TripGroup }) {
+/** One group's trips, a page at a time: a dashboard tab, and S11's travel history (PREF-05). */
+export function TripGroupList({ group }: { group: TripGroup }) {
   const trips = useTrips(group);
 
   if (trips.isPending) return <Loading />;
@@ -152,7 +153,7 @@ export function TripList() {
       </TabsList>
       {GROUPS.map((g) => (
         <TabsContent key={g.value} value={g.value}>
-          {group === g.value && <GroupPanel group={g.value} />}
+          {group === g.value && <TripGroupList group={g.value} />}
         </TabsContent>
       ))}
     </Tabs>

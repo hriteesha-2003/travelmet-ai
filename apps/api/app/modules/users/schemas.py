@@ -9,6 +9,7 @@ from typing import Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.modules.auth.schemas import Name
 from app.modules.trips.options import (
     MAX_INTERESTS,
     BudgetBand,
@@ -54,3 +55,11 @@ class PreferencesRead(Preferences):
     saved_at: datetime | None = Field(
         default=None, description="When they were last saved; null if never"
     )
+
+
+class ProfileUpdate(BaseModel):
+    """PREF-05: the name. The email can't be changed in V1."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: Name

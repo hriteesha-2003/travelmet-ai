@@ -32,10 +32,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const endSession = useCallback(
-    (expired: boolean) => {
+    (expired: boolean, after?: string) => {
       setNextRefresh(null);
       queryClient.clear(); // no previous user's data left in the cache
-      setState({ status: "anonymous", expired });
+      setState({ status: "anonymous", expired, after });
     },
     [queryClient],
   );
@@ -103,13 +103,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         startSession(result, true);
         return result.user;
       },
-      signOut: async () => {
+      signOut: async (after) => {
         try {
           await session.logout();
         } finally {
-          endSession(false);
+          endSession(false, after);
         }
       },
+      updateUser: (user) =>
+        setState((current) => (current.status === "authenticated" ? { ...current, user } : current)),
     }),
     [state, startSession, endSession],
   );

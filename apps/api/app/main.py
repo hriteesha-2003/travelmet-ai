@@ -23,8 +23,8 @@ from app.integrations import cache
 from app.integrations.base import Throttle, make_http_client
 from app.llm import calls as llm_calls
 from app.modules.auth import repository as users_repository
+from app.modules.auth import resets_repository, sessions_repository
 from app.modules.auth import router as auth
-from app.modules.auth import sessions_repository
 from app.modules.destinations import repository as destinations_repository
 from app.modules.destinations import router as destinations
 from app.modules.itinerary import repository as versions_repository
@@ -42,6 +42,7 @@ from app.planning import checkpointer
 INDEXES: dict[str, list[IndexModel]] = {
     users_repository.COLLECTION: users_repository.INDEXES,
     sessions_repository.COLLECTION: sessions_repository.INDEXES,
+    resets_repository.COLLECTION: resets_repository.INDEXES,  # P1 (T-309)
     cache.COLLECTION: cache.INDEXES,
     destinations_repository.COLLECTION: destinations_repository.INDEXES,
     trips_repository.COLLECTION: trips_repository.INDEXES,

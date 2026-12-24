@@ -82,6 +82,22 @@ export type BudgetLine = {
 };
 
 /**
+ * ChangePasswordRequest
+ *
+ * AUTH-05: the current password, then the new one.
+ */
+export type ChangePasswordRequest = {
+    /**
+     * Current Password
+     */
+    current_password: string;
+    /**
+     * New Password
+     */
+    new_password: string;
+};
+
+/**
  * CheapestPlan
  *
  * The cheapest plan a curated destination allows at a stay tier (§19.1, PREF-03):
@@ -821,6 +837,18 @@ export type Money = {
 };
 
 /**
+ * PasswordCheck
+ *
+ * The current password, to confirm something that can't be undone (AUTH-07).
+ */
+export type PasswordCheck = {
+    /**
+     * Password
+     */
+    password: string;
+};
+
+/**
  * Place
  */
 export type Place = {
@@ -944,6 +972,18 @@ export type PreferencesRead = {
 };
 
 /**
+ * ProfileUpdate
+ *
+ * PREF-05: the name. The email can't be changed in V1.
+ */
+export type ProfileUpdate = {
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
  * Prose
  *
  * Words written for the user: a day title or a "why" line.
@@ -971,6 +1011,31 @@ export type RegisterRequest = {
      * Name
      */
     name: string;
+};
+
+/**
+ * ResetPasswordRequest
+ *
+ * AUTH-06: the token from the link, and the new password.
+ */
+export type ResetPasswordRequest = {
+    /**
+     * Token
+     */
+    token: string;
+};
+
+/**
+ * ResetRequest
+ *
+ * AUTH-06: ask for a reset link. The answer is the same whether or not the email
+ * has an account.
+ */
+export type ResetRequest = {
+    /**
+     * Email
+     */
+    email: string;
 };
 
 /**
@@ -1517,6 +1582,22 @@ export type RegisterRequestWritable = {
     password: string;
 };
 
+/**
+ * ResetPasswordRequest
+ *
+ * AUTH-06: the token from the link, and the new password.
+ */
+export type ResetPasswordRequestWritable = {
+    /**
+     * New Password
+     */
+    new_password: string;
+    /**
+     * Token
+     */
+    token: string;
+};
+
 export type DemoApiV1AuthDemoPostData = {
     body?: never;
     path?: never;
@@ -1622,6 +1703,79 @@ export type MeApiV1AuthMeGetResponses = {
 };
 
 export type MeApiV1AuthMeGetResponse = MeApiV1AuthMeGetResponses[keyof MeApiV1AuthMeGetResponses];
+
+export type ChangePasswordApiV1AuthPasswordChangePostData = {
+    body: ChangePasswordRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/password/change';
+};
+
+export type ChangePasswordApiV1AuthPasswordChangePostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type ChangePasswordApiV1AuthPasswordChangePostError = ChangePasswordApiV1AuthPasswordChangePostErrors[keyof ChangePasswordApiV1AuthPasswordChangePostErrors];
+
+export type ChangePasswordApiV1AuthPasswordChangePostResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type ChangePasswordApiV1AuthPasswordChangePostResponse = ChangePasswordApiV1AuthPasswordChangePostResponses[keyof ChangePasswordApiV1AuthPasswordChangePostResponses];
+
+export type ResetPasswordApiV1AuthPasswordResetPostData = {
+    body: ResetPasswordRequestWritable;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/password/reset';
+};
+
+export type ResetPasswordApiV1AuthPasswordResetPostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type ResetPasswordApiV1AuthPasswordResetPostError = ResetPasswordApiV1AuthPasswordResetPostErrors[keyof ResetPasswordApiV1AuthPasswordResetPostErrors];
+
+export type ResetPasswordApiV1AuthPasswordResetPostResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type ResetPasswordApiV1AuthPasswordResetPostResponse = ResetPasswordApiV1AuthPasswordResetPostResponses[keyof ResetPasswordApiV1AuthPasswordResetPostResponses];
+
+export type RequestPasswordResetApiV1AuthPasswordResetRequestPostData = {
+    body: ResetRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/password/reset-request';
+};
+
+export type RequestPasswordResetApiV1AuthPasswordResetRequestPostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type RequestPasswordResetApiV1AuthPasswordResetRequestPostError = RequestPasswordResetApiV1AuthPasswordResetRequestPostErrors[keyof RequestPasswordResetApiV1AuthPasswordResetRequestPostErrors];
+
+export type RequestPasswordResetApiV1AuthPasswordResetRequestPostResponses = {
+    /**
+     * Successful Response
+     */
+    202: unknown;
+};
 
 export type RefreshApiV1AuthRefreshPostData = {
     body?: never;
@@ -2103,6 +2257,31 @@ export type ListVersionsApiV1TripsTripIdVersionsGetResponses = {
 
 export type ListVersionsApiV1TripsTripIdVersionsGetResponse = ListVersionsApiV1TripsTripIdVersionsGetResponses[keyof ListVersionsApiV1TripsTripIdVersionsGetResponses];
 
+export type DeleteAccountApiV1UsersMeDeleteData = {
+    body: PasswordCheck;
+    path?: never;
+    query?: never;
+    url: '/api/v1/users/me';
+};
+
+export type DeleteAccountApiV1UsersMeDeleteErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type DeleteAccountApiV1UsersMeDeleteError = DeleteAccountApiV1UsersMeDeleteErrors[keyof DeleteAccountApiV1UsersMeDeleteErrors];
+
+export type DeleteAccountApiV1UsersMeDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteAccountApiV1UsersMeDeleteResponse = DeleteAccountApiV1UsersMeDeleteResponses[keyof DeleteAccountApiV1UsersMeDeleteResponses];
+
 export type GetPreferencesApiV1UsersMePreferencesGetData = {
     body?: never;
     path?: never;
@@ -2152,6 +2331,56 @@ export type PutPreferencesApiV1UsersMePreferencesPutResponses = {
 };
 
 export type PutPreferencesApiV1UsersMePreferencesPutResponse = PutPreferencesApiV1UsersMePreferencesPutResponses[keyof PutPreferencesApiV1UsersMePreferencesPutResponses];
+
+export type GetProfileApiV1UsersMeProfileGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/users/me/profile';
+};
+
+export type GetProfileApiV1UsersMeProfileGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetProfileApiV1UsersMeProfileGetError = GetProfileApiV1UsersMeProfileGetErrors[keyof GetProfileApiV1UsersMeProfileGetErrors];
+
+export type GetProfileApiV1UsersMeProfileGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: UserPublic;
+};
+
+export type GetProfileApiV1UsersMeProfileGetResponse = GetProfileApiV1UsersMeProfileGetResponses[keyof GetProfileApiV1UsersMeProfileGetResponses];
+
+export type PutProfileApiV1UsersMeProfilePutData = {
+    body: ProfileUpdate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/users/me/profile';
+};
+
+export type PutProfileApiV1UsersMeProfilePutErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type PutProfileApiV1UsersMeProfilePutError = PutProfileApiV1UsersMeProfilePutErrors[keyof PutProfileApiV1UsersMeProfilePutErrors];
+
+export type PutProfileApiV1UsersMeProfilePutResponses = {
+    /**
+     * Successful Response
+     */
+    200: UserPublic;
+};
+
+export type PutProfileApiV1UsersMeProfilePutResponse = PutProfileApiV1UsersMeProfilePutResponses[keyof PutProfileApiV1UsersMeProfilePutResponses];
 
 export type GetVersionApiV1VersionsVersionIdGetData = {
     body?: never;

@@ -202,6 +202,26 @@ const SCREENS = [
   { name: "S2 log in, errors showing", path: "/login", api: anonymous, ready: "Welcome back", steps: [{ click: "Log in" }] },
   { name: "S2 sign up", path: "/register", api: anonymous, ready: "Password" },
   { name: "S14 session expired", path: "/login?expired=1", api: anonymous, ready: "Welcome back" },
+  { name: "S2 forgot password", path: "/forgot-password", api: anonymous, ready: "Reset your password" },
+  { name: "S2 reset password", path: "/reset-password?token=k2p9Xw4fYt1qL0aZr8sNvB3mC6dE5hJ7uG", api: anonymous, ready: "Choose a new password" },
+  {
+    name: "S11 profile",
+    path: "/profile",
+    api: {
+      ...signedIn,
+      "GET /users/me/preferences": savedPreferences,
+      "GET /trips": ok({ items: [trip({ id: "t9", group: "past", status: "approved" })], next_cursor: null }),
+    },
+    ready: "Where do you like to stay?",
+    steps: [{ wait: "Jaipur" }],
+  },
+  {
+    name: "S11 delete account dialog",
+    path: "/profile",
+    api: { ...signedIn, "GET /users/me/preferences": savedPreferences, "GET /trips": ok({ items: [], next_cursor: null }) },
+    ready: "Delete account",
+    steps: [{ click: "Delete account…" }, { wait: "Delete your account?" }, { click: "Delete my account" }, { wait: "Enter your password." }],
+  },
   {
     name: "S4 dashboard",
     path: "/dashboard",

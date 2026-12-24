@@ -18,6 +18,8 @@ PUBLIC: frozenset[Operation] = frozenset(
         ("POST", f"{API}/auth/demo"),
         ("POST", f"{API}/auth/refresh"),
         ("POST", f"{API}/auth/logout"),
+        ("POST", f"{API}/auth/password/reset-request"),  # same answer for any email
+        ("POST", f"{API}/auth/password/reset"),  # the link's single-use token instead
     }
 )
 
@@ -32,6 +34,10 @@ SIGNED_IN: frozenset[Operation] = frozenset(
         ("POST", f"{API}/trips"),  # creates a trip owned by the caller
         ("GET", f"{API}/users/me/preferences"),
         ("PUT", f"{API}/users/me/preferences"),
+        ("POST", f"{API}/auth/password/change"),
+        ("GET", f"{API}/users/me/profile"),
+        ("PUT", f"{API}/users/me/profile"),
+        ("DELETE", f"{API}/users/me"),
     }
 )
 
@@ -76,4 +82,11 @@ DEMO_REFUSED: dict[Operation, str] = {
     ("PUT", f"{API}/users/me/preferences"): (
         "tests.unit.test_preferences:test_the_demo_cannot_save_preferences"
     ),
+    ("POST", f"{API}/auth/password/change"): (
+        "tests.unit.test_account:test_the_demo_cannot_change_its_password"
+    ),
+    ("PUT", f"{API}/users/me/profile"): (
+        "tests.unit.test_account:test_the_demo_cannot_rename_itself"
+    ),
+    ("DELETE", f"{API}/users/me"): "tests.unit.test_account:test_the_demo_cannot_be_deleted",
 }

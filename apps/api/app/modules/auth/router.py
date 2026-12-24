@@ -10,12 +10,23 @@ from typing import Annotated
 from fastapi import APIRouter, Cookie, Depends, Header, Request, Response, status
 from fastapi.responses import JSONResponse
 
+from app.core.clock import ClockDep
 from app.core.config import Settings, SettingsDep
 from app.core.errors import AppError, error_response
-from app.modules.auth import service, sessions
+from app.core.rate_limit import RateLimiterDep
+from app.modules.auth import account, service, sessions
 from app.modules.auth.dependencies import CurrentUserDep
 from app.modules.auth.repository import UserRepoDep
-from app.modules.auth.schemas import LoginRequest, RegisterRequest, SessionResponse, UserPublic
+from app.modules.auth.resets_repository import ResetRepoDep
+from app.modules.auth.schemas import (
+    ChangePasswordRequest,
+    LoginRequest,
+    RegisterRequest,
+    ResetPasswordRequest,
+    ResetRequest,
+    SessionResponse,
+    UserPublic,
+)
 from app.modules.auth.sessions_repository import RefreshTokenRepoDep
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -56,7 +67,7 @@ def _set_refresh_cookie(response: Response, token: str, settings: Settings) -> N
     )
 
 
-def _clear_refresh_cookie(response: Response, settings: Settings) -> None:
+def clear_refresh_cookie(response: Response, settings: Settings) -> None:
     response.delete_cookie(
         REFRESH_COOKIE,
         path=REFRESH_COOKIE_PATH,
@@ -131,7 +142,7 @@ async def refresh(
         session = await sessions.refresh(users, tokens, settings, refresh_token=refresh_token)
     except AppError as exc:
         failed = error_response(exc.status_code, exc.code, exc.message, exc.details)
-        _clear_refresh_cookie(failed, settings)
+        clear_refresh_cookie(failed, settings)
         return failed
     ok = JSONResponse(_session_body(session).model_dump(mode="json"))
     _set_refresh_cookie(ok, session.refresh_token, settings)
@@ -147,5 +158,77 @@ async def logout(
     """Revoke this sign-in everywhere (AUTH-03) and clear the cookie. Always 204."""
     await sessions.logout(tokens, refresh_token=refresh_token)
     done = Response(status_code=status.HTTP_204_NO_CONTENT)
-    _clear_refresh_cookie(done, settings)
+    clear_refresh_cookie(done, settings)
     return done
+
+
+@router.post("/password/change", status_code=status.HTTP_204_NO_CONTENT)
+async def change_password(
+    body: ChangePasswordRequest,
+    user: CurrentUserDep,
+    users: UserRepoDep,
+    tokens: RefreshTokenRepoDep,
+    limiter: RateLimiterDep,
+    clock: ClockDep,
+    refresh_token: RefreshCookie = None,
+) -> Response:
+    """Change the password (AUTH-05). Needs the current one: 400 `wrong_password`.
+
+    Every other sign-in ends; this browser's stays (its refresh cookie, which this
+    route can see, names it). 429 `rate_limited` past 5 password checks in 15 minutes.
+    403 `demo_read_only` for the demo account.
+    """
+    await account.change_password(
+        users,
+        tokens,
+        limiter,
+        user_id=user.id,
+        role=user.role,
+        current=body.current_password.get_secret_value(),
+        new=body.new_password.get_secret_value(),
+        refresh_token=refresh_token,
+        now=clock(),
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/password/reset-request", status_code=status.HTTP_202_ACCEPTED)
+async def request_password_reset(
+    body: ResetRequest,
+    users: UserRepoDep,
+    resets: ResetRepoDep,
+    limiter: RateLimiterDep,
+    settings: SettingsDep,
+    clock: ClockDep,
+) -> Response:
+    """Ask for a reset link (AUTH-06): single-use, valid for 30 minutes.
+
+    Always 202, whether or not the email has an account. In development the link is
+    written to the server log; production has no mailer yet: 503 `reset_unavailable`.
+    429 `rate_limited` past 3 requests an hour for one email.
+    """
+    await account.request_reset(users, resets, limiter, settings, email=body.email, now=clock())
+    return Response(status_code=status.HTTP_202_ACCEPTED)
+
+
+@router.post("/password/reset", status_code=status.HTTP_204_NO_CONTENT)
+async def reset_password(
+    body: ResetPasswordRequest,
+    users: UserRepoDep,
+    resets: ResetRepoDep,
+    tokens: RefreshTokenRepoDep,
+    clock: ClockDep,
+) -> Response:
+    """Set a new password with the link's token (AUTH-06), then every sign-in ends.
+
+    400 `reset_invalid` when the link is unknown, used or expired.
+    """
+    await account.reset_password(
+        users,
+        resets,
+        tokens,
+        token=body.token,
+        new=body.new_password.get_secret_value(),
+        now=clock(),
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

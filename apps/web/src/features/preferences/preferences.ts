@@ -62,9 +62,13 @@ export function useSavePreferences() {
   });
 }
 
-/** Every field present, as the API returns them and the editor holds them. */
+/**
+ * Every field present, as the editor holds them and `PUT` takes them: only the
+ * preference fields, so a read's `saved_at` is never sent back (the API refuses it).
+ */
 export function complete(saved: Preferences | undefined): Required<Preferences> {
-  return { ...NO_PREFERENCES, ...(saved ?? {}) } as Required<Preferences>;
+  const fields = Object.keys(NO_PREFERENCES) as (keyof Preferences)[];
+  return Object.fromEntries(fields.map((f) => [f, saved?.[f] ?? NO_PREFERENCES[f]])) as Required<Preferences>;
 }
 
 /**

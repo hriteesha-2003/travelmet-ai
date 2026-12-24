@@ -149,6 +149,44 @@ describe("P0 screens have no axe violations (T-406, NFR-007)", () => {
     await expectNoViolations();
   });
 
+  it("S2 forgot password, with the email's error showing", async () => {
+    fakeApi({ "POST /auth/refresh": SIGNED_OUT });
+    renderApp("/forgot-password");
+    await screen.findByRole("heading", { name: "Reset your password" });
+    fireEvent.click(screen.getByRole("button", { name: "Send the link" }));
+    await screen.findByText("Enter your email address.");
+    await expectNoViolations();
+  });
+
+  it("S2 reset password from a link", async () => {
+    fakeApi({ "POST /auth/refresh": SIGNED_OUT });
+    renderApp("/reset-password?token=k2p9Xw4fYt1qL0aZr8sNvB3mC6dE5hJ7uG");
+    await screen.findByRole("heading", { name: "Choose a new password" });
+    await expectNoViolations();
+  });
+
+  it("S11 profile", async () => {
+    fakeApi({
+      ...signedIn,
+      "GET /users/me/preferences": ok({ ...NO_PREFERENCES, pace: "relaxed", saved_at: AT }),
+      "GET /trips": trips([jaipurTrip({ id: "t9", group: "past", status: "approved" })]),
+    });
+    renderApp("/profile");
+    await screen.findByRole("region", { name: "Preferences" });
+    await screen.findByRole("link", { name: /Jaipur/ });
+    await expectNoViolations();
+  });
+
+  it("S11 delete account, the dialog open with an error", async () => {
+    fakeApi({ ...signedIn, "GET /users/me/preferences": ok({ ...NO_PREFERENCES, saved_at: null }), "GET /trips": trips([]) });
+    renderApp("/profile");
+    fireEvent.click(await screen.findByRole("button", { name: "Delete account…" }));
+    await screen.findByRole("dialog", { name: "Delete your account?" });
+    fireEvent.click(screen.getByRole("button", { name: "Delete my account" }));
+    await screen.findByText("Enter your password.");
+    await expectNoViolations();
+  });
+
   it("S3 onboarding, a question", async () => {
     fakeApi(signedIn);
     renderApp("/onboarding");

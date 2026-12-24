@@ -27,6 +27,7 @@ export function LoginPage() {
   const [params] = useSearchParams();
   const next = safeNext(params.get("next"));
   const expired = params.get("expired") === "1";
+  const wasReset = params.get("reset") === "1"; // after a password reset (AUTH-06, T-309)
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -70,6 +71,11 @@ export function LoginPage() {
           Your session ended. Please log in again.
         </p>
       )}
+      {wasReset && !problem.form && (
+        <p role="status" className="mb-6 rounded-input bg-teal-50 px-4 py-3 text-small text-ink-900">
+          Your password was changed. Log in with the new one.
+        </p>
+      )}
       {problem.form && (
         <p role="alert" className="mb-6 rounded-input bg-coral-500/10 px-4 py-3 text-small text-coral-700">
           {problem.form}
@@ -95,6 +101,9 @@ export function LoginPage() {
           onChange={(e) => setPassword(e.target.value)}
           error={problem.fields.password}
         />
+        <Link to="/forgot-password" className="-mt-2 self-start text-small font-medium text-teal-600 hover:underline">
+          Forgot your password?
+        </Link>
         <Button type="submit" size="lg" loading={submitting} className="mt-2 w-full">
           Log in
         </Button>

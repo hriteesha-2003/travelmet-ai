@@ -51,7 +51,7 @@ for `style-src` only.
 - `security-headers.test.ts` pins the policy to the app, the map's tile host (read
   from `MapPanel.tsx`) and nothing else. It also checks that every nginx location
   serving files includes the headers.
-- `npm run check:layout` serves the build with the same headers, opens all 24 screens
+- `npm run check:layout` serves the build with the same headers, opens all 28 screens
   and states in headless Chrome, and fails on anything the CSP blocks.
 - CI's `web-image` job builds the real image, runs it, and checks every header on a
   page, a deep link, a built asset and a missing file
@@ -138,3 +138,12 @@ These can't be set from the code:
   Advanced Security** and turn on **Secret Protection** and **Push protection**.
 - **Required checks.** Make CI's jobs required for merging: see the README's "Tests
   and checks".
+
+## Accounts (T-309, ADR 0042)
+
+| Check | Test |
+| --- | --- |
+| Changing the password needs the current one and ends the other sign-ins | `apps/api/tests/unit/test_account.py` |
+| Reset links are single-use, expire after 30 minutes, never name the user, and get the same answer for any email; production logs none | same |
+| Password checks and reset requests are rate-limited | same |
+| Deleting an account removes its data from every collection, and leaves other users' data | `apps/api/tests/unit/test_account_deletion.py`, `apps/api/tests/integration/test_account_deletion_mongodb.py` |

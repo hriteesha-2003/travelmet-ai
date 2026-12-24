@@ -1,7 +1,7 @@
 # Accessibility checks (NFR-007, T-406)
 
 Target: WCAG 2.2 AA on the P0 screens. Those are S1, S2, S4–S9 and S14 (blueprint §14),
-and S3 onboarding (T-106).
+S3 onboarding (T-106) and S11 profile (T-309).
 
 Each release needs both halves:
 
@@ -59,6 +59,13 @@ Then, per screen:
       reader reads it.
 - [ ] On the review, each Change button names its question ("Change pace").
 - [ ] "Skip for now" is the first stop after the skip link.
+
+**S11 Profile**
+- [ ] Each section is a landmark named by its heading. Preferences use the same
+      controls as onboarding.
+- [ ] "Delete account…" opens a dialog: focus moves into it, Escape and "Keep my
+      account" close it, and focus returns to the button.
+- [ ] A wrong password is announced beside the field.
 
 **S4 Dashboard**
 - [ ] On the Upcoming / Drafts / Past tabs, Arrow Left and Right switch tabs. Tab then
