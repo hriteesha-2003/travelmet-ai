@@ -13,7 +13,7 @@ function InfoPage({ title, intro, children }: { title: string; intro: string; ch
   return (
     <div className="flex min-h-screen flex-col">
       <SiteHeader />
-      <main className="mx-auto w-full max-w-2xl flex-1 px-6 py-12 sm:px-10">
+      <main id="main" className="outline-none mx-auto w-full max-w-2xl flex-1 px-6 py-12 sm:px-10">
         <h1 className="font-display text-h1 text-ink-900">{title}</h1>
         <p className="mt-4 text-ink-600">{intro}</p>
         <div className="mt-10 flex flex-col gap-10">{children}</div>
@@ -121,6 +121,25 @@ export function TermsPage() {
           page lists every source.
         </p>
       </Part>
+    </InfoPage>
+  );
+}
+
+/** S14's 404: any address the app doesn't have, with a way back (T-406). */
+export function NotFoundPage() {
+  return (
+    <InfoPage
+      title="Page not found"
+      intro="There's nothing at this address. The link may be mistyped, or the page may have moved."
+    >
+      <p className="flex flex-wrap gap-x-6 gap-y-2">
+        <Link to="/" className="font-medium text-teal-600 hover:underline">
+          Go to the home page
+        </Link>
+        <Link to="/dashboard" className="font-medium text-teal-600 hover:underline">
+          Go to your trips
+        </Link>
+      </p>
     </InfoPage>
   );
 }

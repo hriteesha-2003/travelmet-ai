@@ -159,7 +159,7 @@ export function PlanningPage() {
           Your trips
         </Link>
       </header>
-      <main className="mx-auto max-w-3xl px-6 py-10">
+      <main id="main" className="outline-none mx-auto max-w-3xl px-6 py-10">
         {/* Keyed by job: "Try again" starts a new job, and its progress starts fresh. */}
         <PlanningView key={jobId} jobId={jobId} tripId={tripId} trip={trip.data} />
       </main>

@@ -131,6 +131,13 @@
   body {
     @apply bg-background font-sans text-body text-foreground antialiased;
   }
+  /* NFR-007, T-406: a visible focus outline wherever a component has no focus style of
+     its own (links, <summary>, plain buttons). Solid teal-600 is 5:1 on paper and on
+     cards; WCAG 1.4.11 asks 3:1. Components that draw a ring use outline-none. */
+  :focus-visible {
+    outline: 2px solid var(--color-teal-600);
+    outline-offset: 2px;
+  }
   /* Numbers line up in columns: prices, times, distances. */
   .tabular {
     font-variant-numeric: tabular-nums;

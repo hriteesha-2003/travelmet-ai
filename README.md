@@ -152,6 +152,13 @@ coverage banner and the issue callout. `/styleguide` shows every state of each
 Demo (T-131): "Try the demo" on the login and home pages opens the demo account. A
 banner says it is read-only, and the controls it can't use are hidden (ADR 0023).
 
+Accessibility (T-406, NFR-007): `npm test` also runs the automated checks.
+- axe-core on every P0 screen, in `src/a11y/`.
+- Text and focus contrast from the tokens, in `src/design-system/tokens.test.ts`.
+
+The manual keyboard checklist and its results are in `docs/accessibility.md`
+(ADR 0030).
+
 Checks: `npm run lint`, `npm test`, `npm run typecheck`, `npm run build`.
 
 ### Everything with Docker

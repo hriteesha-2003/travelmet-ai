@@ -5,7 +5,7 @@ import { LoginPage } from "@/features/auth/LoginPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
 import { ReadOnlyInDemo } from "@/features/demo/ReadOnlyInDemo";
 import { TripPage } from "@/features/itinerary/TripPage";
-import { AboutPage, PrivacyPage, TermsPage } from "@/features/landing/InfoPages";
+import { AboutPage, NotFoundPage, PrivacyPage, TermsPage } from "@/features/landing/InfoPages";
 import { LandingPage } from "@/features/landing/LandingPage";
 import { PlanningPage } from "@/features/planning/PlanningPage";
 import { TripReviewPage } from "@/features/review/TripReviewPage";
@@ -61,4 +61,6 @@ export const routes: RouteObject[] = [
     },
     HydrateFallback: PageLoading,
   },
+  // S14: anything else (T-406).
+  { path: "*", element: <NotFoundPage /> },
 ];

@@ -17,7 +17,7 @@ const SUGGESTIONS = ["Kolkata", "Jaipur", "Singapore"];
 
 function Loading() {
   return (
-    <div aria-busy="true" aria-label="Loading trips" className="flex flex-col gap-4">
+    <div role="status" aria-label="Loading trips" className="flex flex-col gap-4">
       {[0, 1].map((i) => (
         <div key={i} className="flex flex-col gap-3 rounded-card border border-line bg-surface p-5">
           <Skeleton className="h-6 w-40" />

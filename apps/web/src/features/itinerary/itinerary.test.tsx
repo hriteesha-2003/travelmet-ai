@@ -53,11 +53,11 @@ describe.each(GOLDEN)("the workspace renders the golden fixture %s (T-127)", (na
       const section = within(document.getElementById(`day-${day.day}`)!);
       expect(section.getByText(day.title.value!)).toBeInTheDocument();
       for (const slot of ["Morning", "Afternoon", "Evening"]) {
-        expect(section.getByRole("region", { name: slot })).toBeInTheDocument();
+        expect(section.getByRole("group", { name: slot })).toBeInTheDocument();
       }
       for (const a of day.slots) {
         const slot = { morning: "Morning", afternoon: "Afternoon", evening: "Evening" }[a.slot];
-        expect(within(section.getByRole("region", { name: slot })).getByRole("article", { name: a.place.name.value! }))
+        expect(within(section.getByRole("group", { name: slot })).getByRole("article", { name: a.place.name.value! }))
           .toBeInTheDocument();
       }
     }

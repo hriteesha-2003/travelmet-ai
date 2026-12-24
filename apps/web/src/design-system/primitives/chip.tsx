@@ -32,7 +32,7 @@ function ToggleChip({
       data-slot="toggle-chip"
       className={cn(
         chipBase,
-        "group border-line bg-surface text-ink-900 outline-none hover:bg-paper focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        "group border-line bg-surface text-ink-900 outline-none hover:bg-paper focus-visible:ring-[3px] focus-visible:ring-ring",
         "data-[state=on]:border-teal-600 data-[state=on]:bg-teal-50",
         className
       )}

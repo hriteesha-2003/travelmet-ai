@@ -51,7 +51,7 @@ export function TripReviewPage() {
           Your trips
         </Link>
       </header>
-      <main className="mx-auto max-w-3xl px-6 xl:max-w-7xl pt-10">{body}</main>
+      <main id="main" className="outline-none mx-auto max-w-3xl px-6 xl:max-w-7xl pt-10">{body}</main>
     </div>
   );
 }

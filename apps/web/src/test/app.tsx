@@ -5,15 +5,22 @@ import { vi } from "vitest";
 
 import { Providers } from "@/app/providers";
 import { routes } from "@/app/routes";
-import type { UserPublic } from "@/lib/api/generated";
+import type { JobEvent, UserPublic } from "@/lib/api/generated";
 
-export type Reply = { status: number; body?: unknown };
+/** A JSON reply, or with `stream` a server-sent event stream (text/event-stream). */
+export type Reply = { status: number; body?: unknown; stream?: string };
 
 export const ok = (body: unknown): Reply => ({ status: 200, body });
 
 export const apiError = (status: number, code: string, message: string): Reply => ({
   status,
   body: { error: { code, message, details: {}, request_id: "r1" } },
+});
+
+/** A job's events as one finished stream, as `GET /jobs/{id}/events` sends them. */
+export const events = (list: JobEvent[]): Reply => ({
+  status: 200,
+  stream: list.map((e) => `id: ${e.seq}\nevent: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join(""),
 });
 
 export const SIGNED_OUT = apiError(401, "auth_required", "Please sign in again.");
@@ -52,6 +59,9 @@ export function fakeApi(replies: Record<string, Reply>): string[] {
         key === "GET /health"
           ? ok({ status: "ok", database: "ok" })
           : (replies[key] ?? replies[key.split("?")[0]!] ?? apiError(404, "not_found", "Not found."));
+      if (reply.stream !== undefined) {
+        return new Response(reply.stream, { status: reply.status, headers: { "Content-Type": "text/event-stream" } });
+      }
       return new Response(reply.body === undefined ? null : JSON.stringify(reply.body), {
         status: reply.status,
         headers: { "Content-Type": "application/json" },

@@ -1,6 +1,6 @@
 import { Command as CommandPrimitive } from "cmdk";
 import { Loader2, MapPin, SearchIcon } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 
 import { CoverageBadge } from "@/design-system/honest-data/CoverageBadge";
 import { CoverageBanner } from "@/design-system/honest-data/CoverageBanner";
@@ -60,6 +60,19 @@ export function DestinationCombobox({
   const typedEnough = normaliseQuery(text).length >= MIN_QUERY_LENGTH;
   const waiting = search.settling || search.isFetching;
   const showList = open && !value && typedEnough;
+
+  // cmdk 1.1 always marks its input expanded and pointing at its list, after our own
+  // props, but the list here exists only while shown. Keep the input truthful for
+  // screen readers (WCAG 4.1.2; axe aria-valid-attr-value, T-406).
+  const listId = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    listId.current ??= input.getAttribute("aria-controls");
+    input.setAttribute("aria-expanded", String(showList));
+    if (showList && listId.current) input.setAttribute("aria-controls", listId.current);
+    else input.removeAttribute("aria-controls");
+  });
 
   function pick(place: DestinationSuggestion) {
     onChange(place);

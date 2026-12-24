@@ -36,7 +36,7 @@ export function LandingPage() {
   return (
     <div className="flex min-h-screen flex-col">
       <SiteHeader />
-      <main className="flex-1">
+      <main id="main" className="outline-none flex-1">
         <section aria-labelledby="headline" className="relative overflow-hidden bg-teal-600 px-6 py-16 sm:px-10 lg:py-24">
           <div aria-hidden="true" className="absolute -top-24 -right-24 size-96 rounded-full bg-teal-50/10" />
           <div aria-hidden="true" className="absolute bottom-0 -left-16 size-64 rounded-full bg-sand-200/10" />
@@ -45,13 +45,13 @@ export function LandingPage() {
               <h1 id="headline" className="font-display text-display-sm text-white md:text-display">
                 Your next journey, intelligently planned.
               </h1>
-              <p className="mt-4 text-teal-50">
+              <p className="mt-4 text-white">
                 Day-by-day plans you can check: every opening time, price and route shows where it came from.
               </p>
             </div>
             <TripSearch />
             {state.status === "anonymous" && (
-              <div className="flex flex-wrap items-center gap-3 text-teal-50">
+              <div className="flex flex-wrap items-center gap-3 text-white">
                 <span>Just looking?</span>
                 <TryDemoButton />
                 <span className="text-small">No sign-up: open trips the planner already made.</span>

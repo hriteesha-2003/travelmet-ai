@@ -140,6 +140,22 @@ describe("DestinationCombobox (T-108)", () => {
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
 
+  it("says whether its list is open, and points to it only while it is (T-406)", async () => {
+    fakeApi(ok([JAIPUR]));
+    const input = renderBox();
+    expect(input).toHaveAttribute("aria-expanded", "false");
+    expect(input).not.toHaveAttribute("aria-controls");
+
+    type(input, "jaipur");
+    await screen.findByText("Rajasthan, India");
+    expect(input).toHaveAttribute("aria-expanded", "true");
+    expect(document.getElementById(input.getAttribute("aria-controls")!)).toHaveAttribute("role", "listbox");
+
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(input).toHaveAttribute("aria-expanded", "false");
+    expect(input).not.toHaveAttribute("aria-controls");
+  });
+
   it("can be used from the keyboard", async () => {
     fakeApi(ok([JAIPUR, JAIPA]));
     const input = renderBox();

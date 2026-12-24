@@ -264,7 +264,7 @@ export function CreateTripPage() {
         <span className="font-display text-h3 text-ink-900">Travelmet AI</span>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <main id="main" className="outline-none mx-auto max-w-6xl px-4 py-8 sm:px-6">
         <h1 className="font-display text-h1 text-ink-900">Plan a trip</h1>
         <p className="mt-2 text-ink-600">
           Tell us the basics. You'll review the plan before anything is final.
@@ -561,42 +561,42 @@ export function CreateTripPage() {
             </div>
           </aside>
         </div>
-      </main>
 
-      {/* Phones and tablets: a bar at the bottom opens the summary as a sheet. */}
-      <div className="fixed inset-x-0 bottom-0 z-10 flex items-center gap-3 border-t border-line bg-surface px-4 py-3 lg:hidden">
-        <p className="min-w-0 flex-1 truncate text-small text-ink-900">
-          {form.destination
-            ? placeLabel(form.destination)
-            : "No destination yet"}
-          {days ? ` · ${days} ${days === 1 ? "day" : "days"}` : ""}
-        </p>
-        <Drawer>
-          <DrawerTrigger asChild>
-            <Button variant="secondary">Review</Button>
-          </DrawerTrigger>
-          <DrawerContent>
-            <DrawerHeader>
-              <DrawerTitle>Your trip</DrawerTitle>
-              <DrawerDescription>
-                Check the details before saving.
-              </DrawerDescription>
-            </DrawerHeader>
-            <div className="max-h-[60vh] overflow-y-auto px-4">
-              <TripSummary form={shown} checkingCoverage={coverage.checking} />
-            </div>
-            <DrawerFooter>{submitButton}</DrawerFooter>
-          </DrawerContent>
-        </Drawer>
-        <Button
-          type="submit"
-          form="create-trip"
-          loading={save.isPending}
-          className="shrink-0"
-        >
-          Save
-        </Button>
-      </div>
+        {/* Phones and tablets: a bar at the bottom opens the summary as a sheet. */}
+        <div className="fixed inset-x-0 bottom-0 z-10 flex items-center gap-3 border-t border-line bg-surface px-4 py-3 lg:hidden">
+          <p className="min-w-0 flex-1 truncate text-small text-ink-900">
+            {form.destination
+              ? placeLabel(form.destination)
+              : "No destination yet"}
+            {days ? ` · ${days} ${days === 1 ? "day" : "days"}` : ""}
+          </p>
+          <Drawer>
+            <DrawerTrigger asChild>
+              <Button variant="secondary">Review</Button>
+            </DrawerTrigger>
+            <DrawerContent>
+              <DrawerHeader>
+                <DrawerTitle>Your trip</DrawerTitle>
+                <DrawerDescription>
+                  Check the details before saving.
+                </DrawerDescription>
+              </DrawerHeader>
+              <div className="max-h-[60vh] overflow-y-auto px-4">
+                <TripSummary form={shown} checkingCoverage={coverage.checking} />
+              </div>
+              <DrawerFooter>{submitButton}</DrawerFooter>
+            </DrawerContent>
+          </Drawer>
+          <Button
+            type="submit"
+            form="create-trip"
+            loading={save.isPending}
+            className="shrink-0"
+          >
+            Save
+          </Button>
+        </div>
+      </main>
     </div>
   );
 }

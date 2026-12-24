@@ -1,0 +1,305 @@
+// T-406, NFR-007: axe on every P0 screen (§14: S1, S2, S4–S9, S14), in the states a
+// person meets them in. The bar is no serious or critical violation; these screens
+// currently have none of any impact, and the test keeps it that way.
+// Colour contrast is checked from the tokens instead (src/design-system/tokens.test.ts),
+// and the keyboard pass is manual (docs/accessibility.md).
+import { fireEvent, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { setAccessToken } from "@/lib/api/client";
+import type { DestinationSuggestion, Job, JobEvent, JobLlmCalls, Trip } from "@/lib/api/generated";
+import { axeFindings } from "@/test/axe";
+import { ASHA, SIGNED_OUT, apiError, events, fakeApi, ok, renderApp, session } from "@/test/app";
+import { goldenVersion, jaipurTrip } from "@/test/fixtures";
+
+const AT = "2027-01-03T10:00:00Z";
+
+function ev(seq: number, type: JobEvent["type"], message: string, node: string | null = null, data = {}): JobEvent {
+  return { job_id: "j1", seq, type, message, node, data, at: AT };
+}
+
+function job(status: Job["status"], error: Job["error"] = null): Job {
+  return {
+    id: "j1",
+    trip_id: "t1",
+    type: "generate",
+    status,
+    attempts: 1,
+    error,
+    result: null,
+    events: [],
+    created_at: AT,
+    started_at: null,
+    finished_at: null,
+    updated_at: AT,
+  };
+}
+
+const trips = (items: Trip[]) => ok({ items, next_cursor: null });
+const planning = jaipurTrip({ status: "planning", current_version_id: null, approved_version_id: null, active_job_id: "j1" });
+const draft = jaipurTrip({ id: "t2", status: "draft", current_version_id: null, approved_version_id: null });
+const signedIn = { "POST /auth/refresh": session(ASHA) };
+
+const JAIPUR: DestinationSuggestion = {
+  name: "Jaipur",
+  region: "Rajasthan",
+  country: "India",
+  country_code: "IN",
+  lat: 26.9155,
+  lon: 75.819,
+  kind: "city",
+  osm_id: "R1",
+  time_zone: { value: "Asia/Kolkata", source: { type: "derived", name: "timezonefinder", status: "verified" } },
+  source: { type: "api_live", name: "Photon", status: "verified" },
+  coverage: { tier: "curated", curated_slug: "jaipur", counts: null },
+} as DestinationSuggestion;
+
+const CALLS: JobLlmCalls = {
+  job_id: "j1",
+  calls: [
+    {
+      node: "planner",
+      kind: "generate",
+      attempt: 1,
+      provider: "ollama",
+      model: "qwen2.5:7b-instruct",
+      input_tokens: 1800,
+      output_tokens: 600,
+      latency_ms: 21_000,
+      outcome: "ok",
+      at: AT,
+    },
+  ],
+  summary: {
+    calls: 1,
+    answered: 1,
+    outcomes: { ok: 1 },
+    input_tokens: 1800,
+    output_tokens: 600,
+    calls_without_tokens: 0,
+    latency_ms: 21_000,
+    latency_p50_ms: 21_000,
+    latency_p95_ms: 21_000,
+  },
+};
+
+/** The page as rendered, checked by axe; the findings are listed by rule and element. */
+async function expectNoViolations() {
+  const found = await axeFindings();
+  expect(found.map((f) => `${f.impact} ${f.id}: ${f.help} → ${f.targets.join(", ")}`)).toEqual([]);
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  setAccessToken(null);
+});
+
+describe("P0 screens have no axe violations (T-406, NFR-007)", () => {
+  it("S1 landing", async () => {
+    fakeApi({ "POST /auth/refresh": SIGNED_OUT });
+    renderApp("/");
+    await screen.findByRole("heading", { level: 1, name: "Your next journey, intelligently planned." });
+    await expectNoViolations();
+  });
+
+  it("S2 log in, with the form's errors showing", async () => {
+    fakeApi({ "POST /auth/refresh": SIGNED_OUT });
+    renderApp("/login");
+    await screen.findByRole("heading", { name: "Welcome back" });
+    fireEvent.click(screen.getByRole("button", { name: "Log in" }));
+    await expectNoViolations();
+  });
+
+  it("S2 log in after a refused sign-in", async () => {
+    fakeApi({
+      "POST /auth/refresh": SIGNED_OUT,
+      "POST /auth/login": apiError(401, "invalid_credentials", "Email or password is incorrect."),
+    });
+    renderApp("/login");
+    fireEvent.change(await screen.findByLabelText("Email"), { target: { value: "asha@example.com" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "not-her-password" } });
+    fireEvent.click(screen.getByRole("button", { name: "Log in" }));
+    await screen.findByText("Email or password is incorrect.");
+    await expectNoViolations();
+  });
+
+  it("S2 sign up", async () => {
+    fakeApi({ "POST /auth/refresh": SIGNED_OUT });
+    renderApp("/register");
+    await screen.findByLabelText("Email");
+    await expectNoViolations();
+  });
+
+  it("S4 dashboard with trips", async () => {
+    fakeApi({ ...signedIn, "GET /trips": trips([jaipurTrip(), draft]) });
+    renderApp("/dashboard");
+    await screen.findByRole("heading", { name: "Hello, Asha" });
+    await screen.findAllByText("Jaipur");
+    await expectNoViolations();
+  });
+
+  it("S4 dashboard while the trips load, then with none yet", async () => {
+    fakeApi({ ...signedIn, "GET /trips": trips([]) });
+    renderApp("/dashboard");
+    await screen.findByRole("status", { name: "Loading trips" });
+    await expectNoViolations();
+    await vi.waitFor(() => expect(screen.queryByRole("status", { name: "Loading trips" })).toBeNull());
+    await expectNoViolations();
+  });
+
+  it("S5 create trip", async () => {
+    fakeApi({ ...signedIn, "GET /destinations/supported": ok([]) });
+    renderApp("/trips/new");
+    await screen.findByRole("heading", { level: 1, name: "Plan a trip" });
+    await expectNoViolations();
+  });
+
+  it("S5 create trip with the destination list open", async () => {
+    fakeApi({ ...signedIn, "GET /destinations/supported": ok([]), "GET /destinations/search": ok({ items: [JAIPUR] }) });
+    renderApp("/trips/new");
+    const input = await screen.findByLabelText("Destination");
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "jaipur" } });
+    await screen.findByRole("option", { name: /Jaipur/ });
+    await expectNoViolations();
+  });
+
+  it("S6 planning in progress", async () => {
+    fakeApi({
+      ...signedIn,
+      "GET /trips/t1": ok(planning),
+      "GET /jobs/j1/events": events([
+        ev(1, "job.started", "Planning started"),
+        ev(2, "node.started", "Reading your trip", "load_context"),
+        ev(3, "node.completed", "Planning 3 days in Jaipur", "load_context"),
+        ev(4, "node.started", "Finding places that match your interests", "research_places"),
+      ]),
+      "GET /jobs/j1": ok(job("running")),
+    });
+    renderApp("/trips/t1/planning/j1");
+    await screen.findByText("Finding places that match your interests");
+    await expectNoViolations();
+  });
+
+  it("S6 plan ready, with the model calls open", async () => {
+    fakeApi({
+      ...signedIn,
+      "GET /trips/t1": ok(planning),
+      "GET /jobs/j1/events": events([ev(1, "job.awaiting_review", "Your plan is ready to review", null, { version_id: "v1" })]),
+      "GET /jobs/j1": ok(job("succeeded")),
+      "GET /jobs/j1/llm-calls": ok(CALLS),
+    });
+    renderApp("/trips/t1/planning/j1");
+    fireEvent.click(await screen.findByText(/^Model calls:/));
+    await expectNoViolations();
+  });
+
+  it("S14 generation failed, with retry", async () => {
+    const error = { code: "places_unavailable", message: "Place data is unavailable right now. Try again in a few minutes." };
+    fakeApi({
+      ...signedIn,
+      "GET /trips/t1": ok(planning),
+      "GET /jobs/j1/events": events([
+        ev(1, "node.started", "Finding places that match your interests", "research_places"),
+        ev(2, "node.failed", error.message, "research_places", { code: error.code }),
+        ev(3, "job.failed", error.message, null, { code: error.code }),
+      ]),
+      "GET /jobs/j1": ok(job("failed", error)),
+    });
+    renderApp("/trips/t1/planning/j1");
+    await screen.findByRole("button", { name: "Try again" });
+    await expectNoViolations();
+  });
+
+  it.each(["jaipur_proposed", "jaipur_needs_review"] as const)("S7 review: %s", async (name) => {
+    fakeApi({
+      ...signedIn,
+      "GET /trips/t1": ok(jaipurTrip({ status: "in_review", approved_version_id: null })),
+      "GET /versions/v1": ok(goldenVersion(name)),
+    });
+    renderApp("/trips/t1/review");
+    await screen.findByRole("button", { name: "Reject" });
+    await expectNoViolations();
+  });
+
+  async function openTrip() {
+    fakeApi({
+      ...signedIn,
+      "GET /trips/t1": ok(jaipurTrip()),
+      "GET /versions/v1": ok(goldenVersion("jaipur_proposed", { status: "approved" })),
+    });
+    renderApp("/trips/t1");
+    await screen.findByText("City Palace");
+  }
+
+  it("S8 itinerary", async () => {
+    await openTrip();
+    await expectNoViolations();
+  });
+
+  it("S8 map", async () => {
+    await openTrip();
+    fireEvent.click(screen.getByRole("button", { name: "Map" }));
+    await expectNoViolations();
+  });
+
+  it("S9 budget", async () => {
+    await openTrip();
+    fireEvent.click(screen.getByRole("button", { name: "Budget" }));
+    await screen.findByRole("region", { name: "Budget" });
+    await expectNoViolations();
+  });
+
+  it("S14 rate limited: a plan refused past the hourly limit", async () => {
+    fakeApi({
+      ...signedIn,
+      "GET /trips/t2": ok(draft),
+      "POST /trips/t2/generate": {
+        status: 429,
+        body: {
+          error: { code: "rate_limited", message: "You can plan again in 12 minutes.", details: {}, request_id: "r1" },
+        },
+      },
+    });
+    renderApp("/trips/t2");
+    fireEvent.click(await screen.findByRole("button", { name: "Plan the trip to Jaipur" }));
+    await screen.findByText("You can plan again in 12 minutes.");
+    await expectNoViolations();
+  });
+
+  it("S14 session expired", async () => {
+    fakeApi({ "POST /auth/refresh": SIGNED_OUT });
+    renderApp("/login?expired=1");
+    await screen.findByRole("heading", { name: "Welcome back" });
+    await expectNoViolations();
+  });
+
+  it("S14 page not found", async () => {
+    fakeApi({ "POST /auth/refresh": SIGNED_OUT });
+    renderApp("/nowhere");
+    expect(await screen.findByRole("heading", { level: 1, name: "Page not found" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to the home page" })).toHaveAttribute("href", "/");
+    await expectNoViolations();
+  });
+});
+
+describe("keyboard (T-406, NFR-007)", () => {
+  const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, summary, [tabindex]:not([tabindex="-1"])';
+
+  it.each([
+    ["/", { "POST /auth/refresh": SIGNED_OUT }],
+    ["/login", { "POST /auth/refresh": SIGNED_OUT }],
+    ["/dashboard", { ...signedIn, "GET /trips": trips([jaipurTrip()]) }],
+  ])("the first stop on %s skips to the page's main content", async (path, replies) => {
+    fakeApi(replies);
+    renderApp(path);
+    const main = await screen.findByRole("main");
+    const skip = document.querySelector<HTMLElement>(FOCUSABLE)!;
+    expect(skip).toHaveTextContent("Skip to main content");
+
+    fireEvent.click(skip);
+
+    expect(document.activeElement).toBe(main);
+    expect(main).toHaveAttribute("id", "main");
+  });
+});

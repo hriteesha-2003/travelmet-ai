@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils"
 // Blueprint §14: primary, secondary, ghost, danger; sm/md/lg; loading state.
 // md and lg meet the 44 px minimum touch target; icon buttons use the icon sizes.
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-input font-medium whitespace-nowrap transition-[color,background-color,box-shadow,opacity] duration-(--duration-micro) ease-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-input font-medium whitespace-nowrap transition-[color,background-color,box-shadow,opacity] duration-(--duration-micro) ease-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {

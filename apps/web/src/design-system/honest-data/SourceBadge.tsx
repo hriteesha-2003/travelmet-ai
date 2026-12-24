@@ -61,7 +61,7 @@ export function SourceBadge({ source }: { source: SourceRef }) {
         type="button"
         aria-label={`Source: ${label.text}`}
         data-source={label.kind}
-        className={cn(PILL, "outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", style.className)}
+        className={cn(PILL, "outline-none focus-visible:ring-[3px] focus-visible:ring-ring", style.className)}
       >
         <span aria-hidden="true">{style.icon}</span>
         {label.text}
@@ -100,7 +100,7 @@ export function UnavailableValue({ source, className }: { source?: SourceRef; cl
         aria-label={`Unavailable: ${reasonText(source.reason)}`}
         data-unavailable=""
         className={cn(
-          "rounded-sm text-ink-600 underline decoration-dotted underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+          "rounded-sm text-ink-600 underline decoration-dotted underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring",
           className,
         )}
       >

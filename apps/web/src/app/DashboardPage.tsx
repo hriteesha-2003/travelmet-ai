@@ -71,7 +71,7 @@ export function DashboardPage() {
           {demo ? "Leave the demo" : "Log out"}
         </Button>
       </header>
-      <main className="mx-auto max-w-3xl px-6 py-10">
+      <main id="main" className="outline-none mx-auto max-w-3xl px-6 py-10">
         <h1 className="font-display text-h1 text-ink-900">Hello, {name}</h1>
         {demo ? <DemoIntro /> : <PlanNew />}
         <section aria-labelledby="your-trips" className="mt-10 flex flex-col gap-4">

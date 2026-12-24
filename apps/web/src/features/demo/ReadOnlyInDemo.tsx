@@ -13,7 +13,7 @@ export function ReadOnlyInDemo({ children, title }: { children: ReactNode; title
   const demo = useIsDemo();
   if (!demo) return children;
   return (
-    <main className="mx-auto flex max-w-xl flex-col items-center gap-4 px-6 py-16 text-center">
+    <main id="main" className="outline-none mx-auto flex max-w-xl flex-col items-center gap-4 px-6 py-16 text-center">
       <span className="flex size-12 items-center justify-center rounded-full bg-sand-200 text-ink-900">
         <Eye aria-hidden="true" />
       </span>

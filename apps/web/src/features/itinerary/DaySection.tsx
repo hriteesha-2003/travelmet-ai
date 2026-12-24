@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, useId } from "react";
 
 import { SourceBadge } from "@/design-system/honest-data/SourceBadge";
 import { IssueCallout } from "@/design-system/honest-data/IssueCallout";
@@ -18,9 +18,14 @@ const SLOTS: { slot: Activity["slot"]; label: string }[] = [
 
 /** Morning, Afternoon or Evening (ITIN-01), with the leg into each stop above it. */
 function TimeSlotGroup({ label, stops }: { label: string; stops: Stop[] }) {
+  // A group, not a region: a landmark per slot per day would repeat "Morning" across
+  // the page's landmark list (axe landmark-unique, T-406).
+  const headingId = useId();
   return (
-    <section aria-label={label} className="flex flex-col">
-      <h3 className="mb-2 text-caption font-medium tracking-wide text-ink-600 uppercase">{label}</h3>
+    <div role="group" aria-labelledby={headingId} className="flex flex-col">
+      <h3 id={headingId} className="mb-2 text-caption font-medium tracking-wide text-ink-600 uppercase">
+        {label}
+      </h3>
       {stops.length === 0 ? (
         <p className="text-small text-ink-600">Nothing planned</p>
       ) : (
@@ -33,7 +38,7 @@ function TimeSlotGroup({ label, stops }: { label: string; stops: Stop[] }) {
           ))}
         </div>
       )}
-    </section>
+    </div>
   );
 }
 
