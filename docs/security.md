@@ -51,8 +51,8 @@ for `style-src` only.
 - `security-headers.test.ts` pins the policy to the app, the map's tile host (read
   from `MapPanel.tsx`) and nothing else. It also checks that every nginx location
   serving files includes the headers.
-- `npm run check:layout` serves the build with the same headers, opens all 21 P0
-  screens in headless Chrome, and fails on anything the CSP blocks.
+- `npm run check:layout` serves the build with the same headers, opens all 24 screens
+  and states in headless Chrome, and fails on anything the CSP blocks.
 - CI's `web-image` job builds the real image, runs it, and checks every header on a
   page, a deep link, a built asset and a missing file
   (`node scripts/check-headers.mjs <url>`).

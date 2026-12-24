@@ -29,6 +29,11 @@ Currency = Literal[
 CURRENCIES = frozenset(get_args(Currency))
 ZERO_DECIMAL = frozenset({"ISK", "JPY", "KRW"})
 
+# How much room the budget leaves, as in the evaluation set (§19.1): a multiple of the
+# cheapest plan at the chosen stay tier (app/planning/minimum_cost.py). Saved as a
+# preference (PREF-01); the trip form turns it into an amount where prices exist.
+BudgetBand = Literal["tight", "moderate", "generous"]
+
 MIN_DAYS, MAX_DAYS = 1, 7  # P0 (D-24); P1 raises it to 14 behind a flag (TRIP-10)
 MIN_TRAVELLERS, MAX_TRAVELLERS = 1, 10
 MAX_NOTES = 500

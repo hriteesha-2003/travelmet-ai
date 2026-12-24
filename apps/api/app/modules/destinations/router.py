@@ -13,10 +13,12 @@ from app.modules.auth.dependencies import CurrentUserDep
 from app.modules.destinations import coverage, service
 from app.modules.destinations.repository import DestinationRepoDep
 from app.modules.destinations.schemas import (
+    CheapestPlan,
     Coverage,
     DestinationSearchResponse,
     SupportedDestination,
 )
+from app.modules.trips.options import MAX_DAYS, MAX_TRAVELLERS, MIN_DAYS, MIN_TRAVELLERS, StayTier
 
 router = APIRouter(prefix="/destinations", tags=["destinations"])
 
@@ -81,3 +83,23 @@ async def destination_coverage(
     areas = await repo.curated_areas()
     code = country_code.upper() if country_code else None
     return await coverage.assess(lat, lon, code, areas, places, fetch=True)
+
+
+@router.get("/cheapest-plan")
+async def cheapest_plan(
+    _user: CurrentUserDep,
+    repo: DestinationRepoDep,
+    clock: ClockDep,
+    slug: Annotated[str, Query(min_length=1, max_length=64, pattern=r"^[a-z0-9-]+$")],
+    days: Annotated[int, Query(ge=MIN_DAYS, le=MAX_DAYS)],
+    travellers: Annotated[int, Query(ge=MIN_TRAVELLERS, le=MAX_TRAVELLERS)],
+    stay_tier: StayTier,
+) -> CheapestPlan:
+    """The cheapest plan a curated destination allows (§19.1, PREF-03, T-106).
+
+    The trip form multiplies it by the user's saved budget band to suggest a budget.
+    404 `destination_not_found` for a slug with no curated dataset.
+    """
+    return await service.cheapest_plan(
+        repo, slug=slug, days=days, travellers=travellers, tier=stay_tier, now=clock()
+    )

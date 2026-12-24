@@ -92,6 +92,7 @@ describe("the demo is read-only", () => {
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "a long enough passphrase" } });
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
 
+    fireEvent.click(await screen.findByRole("link", { name: "Skip for now" }));
     expect(await screen.findByRole("heading", { name: "Hello, Asha" })).toBeInTheDocument();
     expect(screen.queryByRole("complementary", { name: "Demo" })).not.toBeInTheDocument();
     expect(calls).toContain("POST /auth/login");

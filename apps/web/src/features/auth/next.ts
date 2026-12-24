@@ -11,3 +11,8 @@ export function safeNext(next: string | null): string | null {
   if (next.startsWith("/login") || next.startsWith("/register")) return null;
   return next;
 }
+
+/** Where a new account goes first: S3 onboarding, then on to `after` (T-106, PREF-01). */
+export function onboardingThen(after: string): string {
+  return `/onboarding?next=${encodeURIComponent(after)}`;
+}

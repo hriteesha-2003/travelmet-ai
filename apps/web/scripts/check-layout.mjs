@@ -5,7 +5,8 @@
 // Serves the built app (`npm run build` first) with `vite preview`, which sends the
 // web image's security headers (security-headers.conf). Opens each P0 screen in
 // headless Chrome at 360 × 780 (phone emulation), and fails if the page is wider than
-// the viewport, or if anything on it was blocked by the CSP. The API is faked inside
+// the viewport, if text is squeezed so narrow that words break (T-106), or if anything
+// on it was blocked by the CSP. The API is faked inside
 // the page, as in the unit tests, so nothing else needs to run. Map tiles are answered
 // inside Chrome with a blank image: no traffic to openstreetmap.org, and the CSP still
 // rules on each tile first (DevTools' own URL blocking would come before the CSP).
@@ -135,6 +136,33 @@ const suggestion = {
   coverage: { tier: "curated", curated_slug: "jaipur", counts: null },
 };
 
+// S3 and S5 with saved preferences (T-106): hand-made, like the rest.
+const START = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+const savedPreferences = ok({
+  styles: ["foodie"],
+  interests: ["food", "art"],
+  budget_band: "moderate",
+  stay_tier: "budget",
+  transport: "walking",
+  pace: "packed",
+  access_flags: [],
+  saved_at: AT,
+});
+const cheapestPlan = ok({
+  slug: "jaipur",
+  days: 3,
+  travellers: 2,
+  stay_tier: "budget",
+  currency: "INR",
+  amount_minor: { value: 1_000_000, source: { type: "derived", name: "Cheapest plan at this stay tier", status: "estimated" } },
+  by_band: Object.fromEntries(
+    [["tight", 1_050_000], ["moderate", 1_300_000], ["generous", 2_000_000]].map(([band, value]) => [
+      band,
+      { value, source: { type: "derived", name: "Budget band × cheapest plan", status: "estimated" } },
+    ]),
+  ),
+});
+
 const call = (kind, attempt, outcome, latency_ms) => ({
   node: "planner",
   kind,
@@ -181,7 +209,29 @@ const SCREENS = [
     ready: "Thiruvananthapuram",
   },
   { name: "S4 dashboard, no trips", path: "/dashboard", api: { ...signedIn, "GET /trips": ok({ items: [], next_cursor: null }) }, ready: "Hello, Asha" },
+  { name: "S3 onboarding", path: "/onboarding", api: signedIn, ready: "What kind of trips do you enjoy?" },
+  {
+    name: "S3 onboarding, review",
+    path: "/onboarding",
+    api: signedIn,
+    ready: "What kind of trips do you enjoy?",
+    steps: [{ click: "Cultural" }, ...Array.from({ length: 6 }, () => ({ click: "Next" })), { wait: "Your preferences" }],
+  },
   { name: "S5 create trip", path: "/trips/new", api: { ...signedIn, "GET /destinations/supported": ok([]) }, ready: "Plan a trip" },
+  {
+    name: "S5 create trip from saved preferences, budget suggested",
+    path: `/trips/new?start=${START}&days=3&travellers=2`,
+    api: {
+      ...signedIn,
+      "GET /destinations/supported": ok([]),
+      "GET /users/me/preferences": savedPreferences,
+      "GET /destinations/search": ok({ items: [suggestion] }),
+      "GET /destinations/coverage": ok(suggestion.coverage),
+      "GET /destinations/cheapest-plan": cheapestPlan,
+    },
+    ready: "Started from your saved preferences",
+    steps: [{ type: ["Destination", "jaipur"] }, { wait: "Rajasthan, India" }, { click: "Jaipur" }, { wait: "Use ₹13,000" }],
+  },
   {
     name: "S5 create trip, destination list open",
     path: "/trips/new",
@@ -408,7 +458,7 @@ async function waitForText(cdp, session, text, timeoutMs = 10_000) {
 
 // Clicks the first button, link or disclosure whose text or aria-label starts with `text`.
 const clickSource = (text) => `(() => {
-  const target = [...document.querySelectorAll("button, a, summary, [role=tab]")]
+  const target = [...document.querySelectorAll("button, a, summary, [role=tab], [role=option]")]
     .find((el) => [el.textContent, el.getAttribute("aria-label")].some((n) => n?.trim().startsWith(${JSON.stringify(text)})));
   if (!target) throw new Error("nothing to click: " + ${JSON.stringify(text)});
   target.click();
@@ -424,7 +474,7 @@ const focusSource = (label) => `(() => {
   field.focus();
 })()`;
 
-/** How much wider than the viewport the page is, and the widest elements that stick out. */
+/** How much wider than the viewport the page is, the widest elements that stick out, and crushed text. */
 const MEASURE = `(() => {
   const viewport = document.documentElement.clientWidth;
   const width = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth);
@@ -444,7 +494,24 @@ const MEASURE = `(() => {
     if (r.right > viewport + 0.5) out.push({ over: Math.round(r.right - viewport), what: describe(el) });
   }
   out.sort((a, b) => b.over - a.over);
-  return { viewport, width, offenders: out.slice(0, 8) };
+
+  // Text squeezed into a column narrower than a word: more lines than words means a word
+  // was broken mid-word. Such a page doesn't scroll sideways, so the width alone misses it.
+  const crushed = [];
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = node.textContent.trim();
+    const parent = node.parentElement;
+    if (text.length < 4 || !parent) continue;
+    const box = parent.getBoundingClientRect();
+    if (box.width <= 1 || box.height <= 1) continue; // visually hidden text for screen readers
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const lines = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size;
+    const words = text.split(/[\\s\\-–—/]+/).filter(Boolean).length;
+    if (lines > words) crushed.push(lines + " lines for " + JSON.stringify(text.slice(0, 30)) + " in " + describe(parent));
+  }
+  return { viewport, width, offenders: out.slice(0, 8), crushed: crushed.slice(0, 8) };
 })()`;
 
 // Collects every CSP violation on the page. DevTools scripts like this one and the fake
@@ -536,11 +603,13 @@ async function main() {
     console.log(`P0 screens at ${WIDTH} px (T-407, NFR-012), under the site's CSP (T-412)`);
     for (const screen of SCREENS) {
       try {
-        const { viewport, width, offenders, csp } = await check(cdp, screen);
-        if (width > viewport || csp.length) {
+        const { viewport, width, offenders, crushed, csp } = await check(cdp, screen);
+        if (width > viewport || crushed.length || csp.length) {
           failed++;
           if (width > viewport) console.log(`  FAIL ${screen.name}: ${width} px wide in a ${viewport} px viewport`);
           for (const o of width > viewport ? offenders : []) console.log(`         +${o.over} px  ${o.what}`);
+          if (crushed.length) console.log(`  FAIL ${screen.name}: text squeezed narrower than a word`);
+          for (const c of crushed) console.log(`         ${c}`);
           if (csp.length) console.log(`  FAIL ${screen.name}: blocked by the CSP`);
           for (const v of csp) console.log(`         ${v}`);
         } else {

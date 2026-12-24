@@ -9,11 +9,16 @@ from typing import Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.modules.trips.options import MAX_INTERESTS, Interest, Pace, StayTier, Style, Transport
+from app.modules.trips.options import (
+    MAX_INTERESTS,
+    BudgetBand,
+    Interest,
+    Pace,
+    StayTier,
+    Style,
+    Transport,
+)
 
-# How much room the budget leaves, as in the evaluation set (§19.1): a multiple of the
-# cheapest plan at the chosen stay tier. tight 1.05×, moderate 1.3×, generous 2×.
-BudgetBand = Literal["tight", "moderate", "generous"]
 # PREF-04: stored as flags, never as free text. The Planner may get them only as
 # constraints (§16.6).
 AccessFlag = Literal["step_free", "limited_walking"]

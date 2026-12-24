@@ -21,10 +21,10 @@ from app.evaluation.cases import (
     Uncurated,
     budget_minor,
     load_cases,
-    minimum_cost,
 )
 from app.evaluation.outcome import Outcome, check
 from app.modules.destinations.dataset import DATA_DIR, load_dataset
+from app.planning.minimum_cost import minimum_cost
 from tests.eval.robustness import run_case
 
 BLUEPRINT = CASES_FILE.parents[1] / "docs" / "blueprint-v1.2.md"

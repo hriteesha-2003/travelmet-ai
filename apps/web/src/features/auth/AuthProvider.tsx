@@ -24,8 +24,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // even if two sessions have the same lifetime.
   const [nextRefresh, setNextRefresh] = useState<{ delayMs: number } | null>(null);
 
-  const startSession = useCallback((result: session.SessionResponse) => {
-    setState({ status: "authenticated", user: result.user });
+  const startSession = useCallback((result: session.SessionResponse, newAccount = false) => {
+    setState({ status: "authenticated", user: result.user, newAccount });
     setNextRefresh({
       delayMs: Math.max((result.expires_in - REFRESH_MARGIN_S) * 1000, MIN_DELAY_MS),
     });
@@ -100,7 +100,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signUp: async (details) => {
         await session.register(details);
         const result = await session.login({ email: details.email, password: details.password });
-        startSession(result);
+        startSession(result, true);
         return result.user;
       },
       signOut: async () => {

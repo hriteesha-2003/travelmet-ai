@@ -1,11 +1,13 @@
-// T-406, NFR-007: axe on every P0 screen (§14: S1, S2, S4–S9, S14), in the states a
+// T-406, NFR-007: axe on every P0 screen (§14: S1, S2, S4–S9, S14) and S3 (T-106), in the states a
 // person meets them in. The bar is no serious or critical violation; these screens
 // currently have none of any impact, and the test keeps it that way.
 // Colour contrast is checked from the tokens instead (src/design-system/tokens.test.ts),
 // and the keyboard pass is manual (docs/accessibility.md).
 import { fireEvent, screen } from "@testing-library/react";
+import { addDays, format } from "date-fns";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { NO_PREFERENCES } from "@/features/preferences/preferences";
 import { setAccessToken } from "@/lib/api/client";
 import type { DestinationSuggestion, Job, JobEvent, JobLlmCalls, Trip } from "@/lib/api/generated";
 import { axeFindings } from "@/test/axe";
@@ -147,6 +149,23 @@ describe("P0 screens have no axe violations (T-406, NFR-007)", () => {
     await expectNoViolations();
   });
 
+  it("S3 onboarding, a question", async () => {
+    fakeApi(signedIn);
+    renderApp("/onboarding");
+    await screen.findByRole("heading", { level: 1, name: "What kind of trips do you enjoy?" });
+    fireEvent.click(screen.getByRole("button", { name: "Cultural" }));
+    await expectNoViolations();
+  });
+
+  it("S3 onboarding, the review", async () => {
+    fakeApi(signedIn);
+    renderApp("/onboarding");
+    await screen.findByRole("heading", { level: 1, name: "What kind of trips do you enjoy?" });
+    for (let i = 0; i < 6; i++) fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByRole("heading", { level: 1, name: "Your preferences" });
+    await expectNoViolations();
+  });
+
   it("S5 create trip", async () => {
     fakeApi({ ...signedIn, "GET /destinations/supported": ok([]) });
     renderApp("/trips/new");
@@ -161,6 +180,37 @@ describe("P0 screens have no axe violations (T-406, NFR-007)", () => {
     fireEvent.focus(input);
     fireEvent.change(input, { target: { value: "jaipur" } });
     await screen.findByRole("option", { name: /Jaipur/ });
+    await expectNoViolations();
+  });
+
+  it("S5 create trip from saved preferences, with the budget suggested", async () => {
+    fakeApi({
+      ...signedIn,
+      "GET /destinations/supported": ok([]),
+      "GET /users/me/preferences": ok({ ...NO_PREFERENCES, budget_band: "moderate", stay_tier: "budget", saved_at: AT }),
+      "GET /destinations/search": ok({ items: [JAIPUR] }),
+      "GET /destinations/coverage": ok(JAIPUR.coverage),
+      "GET /destinations/cheapest-plan": ok({
+        slug: "jaipur",
+        days: 3,
+        travellers: 2,
+        stay_tier: "budget",
+        currency: "INR",
+        amount_minor: { value: 1_000_000, source: { type: "derived", name: "Cheapest plan at this stay tier", status: "estimated" } },
+        by_band: Object.fromEntries(
+          (["tight", "moderate", "generous"] as const).map((b, i) => [
+            b,
+            { value: [1_050_000, 1_300_000, 2_000_000][i], source: { type: "derived", name: "Budget band × cheapest plan", status: "estimated" } },
+          ]),
+        ),
+      }),
+    });
+    renderApp(`/trips/new?start=${format(addDays(new Date(), 30), "yyyy-MM-dd")}&days=3&travellers=2`);
+    const input = await screen.findByLabelText("Destination");
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "jaipur" } });
+    fireEvent.click(await screen.findByText("Rajasthan, India"));
+    await screen.findByRole("button", { name: "Use ₹13,000" });
     await expectNoViolations();
   });
 

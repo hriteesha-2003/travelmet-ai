@@ -8,6 +8,7 @@ import { TripPage } from "@/features/itinerary/TripPage";
 import { AboutPage, NotFoundPage, PrivacyPage, TermsPage } from "@/features/landing/InfoPages";
 import { LandingPage } from "@/features/landing/LandingPage";
 import { PlanningPage } from "@/features/planning/PlanningPage";
+import { OnboardingPage } from "@/features/preferences/OnboardingPage";
 import { TripReviewPage } from "@/features/review/TripReviewPage";
 import { CreateTripPage } from "@/features/trips/CreateTripPage";
 
@@ -37,6 +38,15 @@ export const routes: RouteObject[] = [
         element: <SignedInLayout />,
         children: [
           { path: "/dashboard", element: <DashboardPage /> },
+          {
+            // S3, after sign-up (T-106). The demo has no preferences to save.
+            path: "/onboarding",
+            element: (
+              <ReadOnlyInDemo title="The demo has no preferences to set">
+                <OnboardingPage />
+              </ReadOnlyInDemo>
+            ),
+          },
           {
             path: "/trips/new",
             element: (

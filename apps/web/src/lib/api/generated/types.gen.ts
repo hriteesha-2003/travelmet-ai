@@ -36,6 +36,18 @@ export type Activity = {
 };
 
 /**
+ * BandAmounts
+ *
+ * Each budget band as an amount: the band × the cheapest plan, rounded up to a whole
+ * unit of the currency. Minor units.
+ */
+export type BandAmounts = {
+    generous: FactInt;
+    moderate: FactInt;
+    tight: FactInt;
+};
+
+/**
  * Budget
  */
 export type Budget = {
@@ -67,6 +79,44 @@ export type BudgetLine = {
      * Unknown Items
      */
     unknown_items: number;
+};
+
+/**
+ * CheapestPlan
+ *
+ * The cheapest plan a curated destination allows at a stay tier (§19.1, PREF-03):
+ * stay and food, with the 10% buffer, from its cost index, and each budget band as an
+ * amount. The trip form suggests the saved band's. A suggestion, never a price.
+ */
+export type CheapestPlan = {
+    /**
+     * In `currency`'s minor units; unavailable when the dataset has no price
+     */
+    amount_minor: FactInt;
+    /**
+     * Each band × `amount_minor`; unavailable when `amount_minor` is
+     */
+    by_band: BandAmounts;
+    /**
+     * Currency
+     */
+    currency: 'AUD' | 'BRL' | 'CAD' | 'CHF' | 'CNY' | 'CZK' | 'DKK' | 'EUR' | 'GBP' | 'HKD' | 'HUF' | 'IDR' | 'ILS' | 'INR' | 'ISK' | 'JPY' | 'KRW' | 'MXN' | 'MYR' | 'NOK' | 'NZD' | 'PHP' | 'PLN' | 'RON' | 'SEK' | 'SGD' | 'THB' | 'TRY' | 'USD' | 'ZAR';
+    /**
+     * Days
+     */
+    days: number;
+    /**
+     * Slug
+     */
+    slug: string;
+    /**
+     * Stay Tier
+     */
+    stay_tier: 'budget' | 'mid_range' | 'premium';
+    /**
+     * Travellers
+     */
+    travellers: number;
 };
 
 /**
@@ -1628,6 +1678,48 @@ export type RegisterApiV1AuthRegisterPostResponses = {
 };
 
 export type RegisterApiV1AuthRegisterPostResponse = RegisterApiV1AuthRegisterPostResponses[keyof RegisterApiV1AuthRegisterPostResponses];
+
+export type CheapestPlanApiV1DestinationsCheapestPlanGetData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Slug
+         */
+        slug: string;
+        /**
+         * Days
+         */
+        days: number;
+        /**
+         * Travellers
+         */
+        travellers: number;
+        /**
+         * Stay Tier
+         */
+        stay_tier: 'budget' | 'mid_range' | 'premium';
+    };
+    url: '/api/v1/destinations/cheapest-plan';
+};
+
+export type CheapestPlanApiV1DestinationsCheapestPlanGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type CheapestPlanApiV1DestinationsCheapestPlanGetError = CheapestPlanApiV1DestinationsCheapestPlanGetErrors[keyof CheapestPlanApiV1DestinationsCheapestPlanGetErrors];
+
+export type CheapestPlanApiV1DestinationsCheapestPlanGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: CheapestPlan;
+};
+
+export type CheapestPlanApiV1DestinationsCheapestPlanGetResponse = CheapestPlanApiV1DestinationsCheapestPlanGetResponses[keyof CheapestPlanApiV1DestinationsCheapestPlanGetResponses];
 
 export type DestinationCoverageApiV1DestinationsCoverageGetData = {
     body?: never;

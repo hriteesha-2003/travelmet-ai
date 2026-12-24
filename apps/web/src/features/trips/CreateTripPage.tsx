@@ -35,8 +35,11 @@ import { DestinationCombobox } from "@/features/destinations/DestinationCombobox
 import { placeLabel } from "@/features/destinations/place-label";
 import { useCoverageCheck } from "@/features/destinations/useCoverageCheck";
 import { apiFetch } from "@/lib/api/client";
-import type { Trip, TripCreate } from "@/lib/api/generated";
+import type { PreferencesRead, Trip, TripCreate } from "@/lib/api/generated";
+import { PageLoading } from "@/app/PageLoading";
+import { formFromPreferences, usePreferences } from "@/features/preferences/preferences";
 
+import { BudgetSuggestion } from "./BudgetSuggestion";
 import { ChoiceChips } from "./ChoiceChips";
 import { prefillFrom } from "./handoff";
 import {
@@ -145,12 +148,26 @@ function Field({
  * S5 Create trip (T-110, TRIP-01, TRIP-02). One page in three sections with a live
  * summary: a sticky card on wide screens, a bottom sheet on phones. The form checks the
  * same rules as the API before sending, and shows the API's field errors if it disagrees.
+ *
+ * It starts from the user's saved preferences (PREF-03, T-106), so it waits for them.
+ * If they can't be read, the form starts from its own defaults.
  */
 export function CreateTripPage() {
+  const preferences = usePreferences();
+  if (preferences.isPending) return <PageLoading />;
+  return <CreateTripForm preferences={preferences.data?.saved_at ? preferences.data : null} />;
+}
+
+function CreateTripForm({ preferences }: { preferences: PreferencesRead | null }) {
   const [params] = useSearchParams();
   // A search handed over from the landing page (S1, T-132), or ?destination= from a suggestion.
+  // It wins over saved preferences: it's what the user just asked for.
   const [handoff] = useState(() => prefillFrom(params));
-  const [form, setForm] = useState<TripForm>(() => ({ ...EMPTY_FORM, ...handoff.form }));
+  const [form, setForm] = useState<TripForm>(() => ({
+    ...EMPTY_FORM,
+    ...formFromPreferences(preferences ?? undefined),
+    ...handoff.form,
+  }));
   // TRIP-08: the picked place's Map-only / Insufficient tier, counted by the API (T-134).
   const coverage = useCoverageCheck(form.destination);
   const shown: TripForm = { ...form, destination: coverage.place };
@@ -269,6 +286,11 @@ export function CreateTripPage() {
         <p className="mt-2 text-ink-600">
           Tell us the basics. You'll review the plan before anything is final.
         </p>
+        {preferences && (
+          <p className="mt-2 text-small text-ink-600">
+            Started from your saved preferences. Changes here apply to this trip only.
+          </p>
+        )}
 
         {submitted && errorCount > 0 && (
           <p
@@ -407,6 +429,14 @@ export function CreateTripPage() {
                   </div>
                 )}
               </Field>
+              <BudgetSuggestion
+                band={preferences?.budget_band}
+                form={shown}
+                onUse={(budget, currency) => {
+                  update("currency", currency);
+                  update("budget", budget);
+                }}
+              />
             </Section>
 
             <Section step={3} title="Style & interests">

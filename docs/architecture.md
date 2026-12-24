@@ -54,7 +54,7 @@ ADR 0035).
 | --- | --- |
 | `modules/auth` | Register, log in, refresh, log out, the demo sign-in (ADR 0002, 0003, 0023) |
 | `modules/trips` | Trips: create, list in groups, read (ADR 0005) |
-| `modules/destinations` | Place search with coverage tier, curated datasets, coverage checks (ADR 0004, 0009, 0010) |
+| `modules/destinations` | Place search with coverage tier, curated datasets, coverage checks, the cheapest plan and each budget band's amount (ADR 0004, 0009, 0010, 0041) |
 | `modules/jobs` | Starting plans, job status, the event log and its stream, model-call metrics (ADR 0011, 0012, 0028) |
 | `modules/itinerary` | Versions: read, list, review (ADR 0016, 0017) |
 | `modules/users` | The signed-in user's own data: saved preferences (ADR 0040) |
@@ -266,8 +266,9 @@ React with TypeScript, Tailwind and shadcn/ui on Radix. Routes are in
 | --- | --- |
 | `/` | S1 Landing: search, how it works, "Try the demo" |
 | `/login`, `/register` | S2 |
+| `/onboarding` | S3 Onboarding after sign-up: six skippable questions, then a review (ADR 0041) |
 | `/dashboard` | S4: your trips in tabs |
-| `/trips/new` | S5 Create trip: a live summary beside the form, or a bottom sheet on phones |
+| `/trips/new` | S5 Create trip: starts from saved preferences, with a live summary beside the form, or a bottom sheet on phones |
 | `/trips/:id/planning/:jobId` | S6 Planning: stages as they happen, failure and retry, model calls |
 | `/trips/:id/review` | S7 Review: the workspace with the review bar |
 | `/trips/:id` | S8 Itinerary workspace: days, map (S8) and budget (S9) |

@@ -135,7 +135,7 @@ add the three jobs: `api (ruff, mypy, pytest)`, `web (eslint, tsc, vitest)` and
 | `apps/api` | `.venv/bin/pytest tests/eval` | The robustness evaluation, E19–E30 |
 | `apps/web` | `npm run lint && npm run typecheck && npm test` | Lint, types, unit tests, and axe on every main screen |
 | `apps/web` | `npm audit --omit=dev && npm audit --audit-level=high` | Known advisories in npm packages |
-| `apps/web` | `npm run build && npm run check:layout` | No main screen scrolls sideways at 360 px, or has anything blocked by the CSP (needs Chrome) |
+| `apps/web` | `npm run build && npm run check:layout` | No main screen scrolls sideways at 360 px, squeezes text narrower than a word, or has anything blocked by the CSP (needs Chrome) |
 | CI only | build the web image, then `npm run check:headers -- <url>` | nginx sends every security header |
 
 **API types are generated, never written by hand.** After changing a route or a

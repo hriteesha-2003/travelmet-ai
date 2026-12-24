@@ -28,6 +28,7 @@ SIGNED_IN: frozenset[Operation] = frozenset(
         ("GET", f"{API}/destinations/search"),
         ("GET", f"{API}/destinations/supported"),
         ("GET", f"{API}/destinations/coverage"),
+        ("GET", f"{API}/destinations/cheapest-plan"),
         ("POST", f"{API}/trips"),  # creates a trip owned by the caller
         ("GET", f"{API}/users/me/preferences"),
         ("PUT", f"{API}/users/me/preferences"),

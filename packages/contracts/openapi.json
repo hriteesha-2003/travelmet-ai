@@ -71,6 +71,27 @@
         "title": "Activity",
         "type": "object"
       },
+      "BandAmounts": {
+        "description": "Each budget band as an amount: the band × the cheapest plan, rounded up to a whole\nunit of the currency. Minor units.",
+        "properties": {
+          "generous": {
+            "$ref": "#/components/schemas/Fact_int_"
+          },
+          "moderate": {
+            "$ref": "#/components/schemas/Fact_int_"
+          },
+          "tight": {
+            "$ref": "#/components/schemas/Fact_int_"
+          }
+        },
+        "required": [
+          "tight",
+          "moderate",
+          "generous"
+        ],
+        "title": "BandAmounts",
+        "type": "object"
+      },
       "Budget": {
         "additionalProperties": false,
         "properties": {
@@ -155,6 +176,87 @@
           "unknown_items"
         ],
         "title": "BudgetLine",
+        "type": "object"
+      },
+      "CheapestPlan": {
+        "description": "The cheapest plan a curated destination allows at a stay tier (§19.1, PREF-03):\nstay and food, with the 10% buffer, from its cost index, and each budget band as an\namount. The trip form suggests the saved band's. A suggestion, never a price.",
+        "properties": {
+          "amount_minor": {
+            "$ref": "#/components/schemas/Fact_int_",
+            "description": "In `currency`'s minor units; unavailable when the dataset has no price"
+          },
+          "by_band": {
+            "$ref": "#/components/schemas/BandAmounts",
+            "description": "Each band × `amount_minor`; unavailable when `amount_minor` is"
+          },
+          "currency": {
+            "enum": [
+              "AUD",
+              "BRL",
+              "CAD",
+              "CHF",
+              "CNY",
+              "CZK",
+              "DKK",
+              "EUR",
+              "GBP",
+              "HKD",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "ISK",
+              "JPY",
+              "KRW",
+              "MXN",
+              "MYR",
+              "NOK",
+              "NZD",
+              "PHP",
+              "PLN",
+              "RON",
+              "SEK",
+              "SGD",
+              "THB",
+              "TRY",
+              "USD",
+              "ZAR"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "stay_tier": {
+            "enum": [
+              "budget",
+              "mid_range",
+              "premium"
+            ],
+            "title": "Stay Tier",
+            "type": "string"
+          },
+          "travellers": {
+            "title": "Travellers",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slug",
+          "days",
+          "travellers",
+          "stay_tier",
+          "currency",
+          "amount_minor",
+          "by_band"
+        ],
+        "title": "CheapestPlan",
         "type": "object"
       },
       "Coverage": {
@@ -3323,6 +3425,93 @@
         "summary": "Register",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/destinations/cheapest-plan": {
+      "get": {
+        "description": "The cheapest plan a curated destination allows (§19.1, PREF-03, T-106).\n\nThe trip form multiplies it by the user's saved budget band to suggest a budget.\n404 `destination_not_found` for a slug with no curated dataset.",
+        "operationId": "cheapest_plan_api_v1_destinations_cheapest_plan_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[a-z0-9-]+$",
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": true,
+            "schema": {
+              "maximum": 7,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "travellers",
+            "required": true,
+            "schema": {
+              "maximum": 10,
+              "minimum": 1,
+              "title": "Travellers",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "stay_tier",
+            "required": true,
+            "schema": {
+              "enum": [
+                "budget",
+                "mid_range",
+                "premium"
+              ],
+              "title": "Stay Tier",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheapestPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cheapest Plan",
+        "tags": [
+          "destinations"
         ]
       }
     },

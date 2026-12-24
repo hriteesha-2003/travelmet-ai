@@ -4,7 +4,8 @@ import type { LoginRequestWritable, RegisterRequestWritable, UserPublic } from "
 
 export type AuthState =
   | { status: "loading" } // checking the refresh cookie on page load
-  | { status: "authenticated"; user: UserPublic }
+  // newAccount: signed in by signing up just now, so S3 onboarding comes next (T-106)
+  | { status: "authenticated"; user: UserPublic; newAccount?: boolean }
   | { status: "anonymous"; expired: boolean }; // expired: a session ended by itself
 
 export interface AuthContextValue {

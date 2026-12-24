@@ -1,6 +1,7 @@
 # Accessibility checks (NFR-007, T-406)
 
-Target: WCAG 2.2 AA on the P0 screens. Those are S1, S2, S4–S9 and S14 (blueprint §14).
+Target: WCAG 2.2 AA on the P0 screens. Those are S1, S2, S4–S9 and S14 (blueprint §14),
+and S3 onboarding (T-106).
 
 Each release needs both halves:
 
@@ -50,6 +51,14 @@ Then, per screen:
 - [ ] Submit the empty form. Each error is announced and sits next to its field.
       Focus is not lost.
 - [ ] After a refused log-in, the message is read out (role alert).
+
+**S3 Onboarding**
+- [ ] Each question's choices: Tab to them, Space or Enter to pick a chip, and Arrow
+      keys within a radio group.
+- [ ] After Next, Back or Skip, focus is on the new question's heading and a screen
+      reader reads it.
+- [ ] On the review, each Change button names its question ("Change pace").
+- [ ] "Skip for now" is the first stop after the skip link.
 
 **S4 Dashboard**
 - [ ] On the Upcoming / Drafts / Past tabs, Arrow Left and Right switch tabs. Tab then

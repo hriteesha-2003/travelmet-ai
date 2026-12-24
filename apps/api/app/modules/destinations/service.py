@@ -11,15 +11,21 @@ import math
 from datetime import datetime
 
 from app.core.errors import AppError, DependencyDown
+from app.core.provenance import Fact, SourceRef, unavailable
 from app.core.rate_limit import RateLimiter, rate_limited
 from app.integrations.base import Unavailable
 from app.integrations.geocoding import PhotonGeocoder, Place
+from app.modules.destinations.dataset import curated_source
 from app.modules.destinations.repository import CuratedArea, DestinationRepository
 from app.modules.destinations.schemas import (
+    BandAmounts,
+    CheapestPlan,
     Coverage,
     DestinationSearchResponse,
     DestinationSuggestion,
 )
+from app.modules.trips.options import StayTier
+from app.planning.minimum_cost import BAND_MULTIPLE, band_amount, minimum_cost
 
 EARTH_RADIUS_KM = 6371.0088
 
@@ -125,4 +131,53 @@ async def search(
             DestinationSuggestion(**place.model_dump(), coverage=coverage_for(place, areas))
             for place in places
         ]
+    )
+
+
+CHEAPEST = "Cheapest plan at this stay tier"
+BAND = "Budget band × cheapest plan"
+
+
+async def cheapest_plan(
+    repo: DestinationRepository,
+    *,
+    slug: str,
+    days: int,
+    travellers: int,
+    tier: StayTier,
+    now: datetime,
+) -> CheapestPlan:
+    """PREF-03, T-106: what a budget band is a multiple of (app/planning/minimum_cost.py).
+    404 `destination_not_found` when the slug has no curated dataset."""
+    dataset = await repo.dataset(slug)
+    if dataset is None:
+        raise AppError(404, "destination_not_found", "There is no curated data for this place.")
+    minimum = minimum_cost(dataset, days=days, travellers=travellers, tier=tier)
+    prices = curated_source(
+        type="cost_index",
+        name=f"{dataset.name} cost index",
+        reviewed_at=dataset.reviewed_at,
+        now=now,
+    )
+    if minimum is None:
+        missing: Fact[int] = Fact(value=None, source=unavailable(CHEAPEST, "no_stay_or_meal_price"))
+        amount, by_band = missing, BandAmounts(tight=missing, moderate=missing, generous=missing)
+    else:
+        cheapest = SourceRef(type="derived", name=CHEAPEST, status="estimated", inputs=[prices])
+        amount = Fact(value=minimum, source=cheapest)
+        band = SourceRef(type="derived", name=BAND, status="estimated", inputs=[cheapest])
+        by_band = BandAmounts(
+            **{
+                b: Fact(value=band_amount(minimum, b, dataset.currency), source=band)
+                for b in BAND_MULTIPLE
+            }
+        )
+    return CheapestPlan(
+        slug=slug,
+        days=days,
+        travellers=travellers,
+        stay_tier=tier,
+        currency=dataset.currency,  # type: ignore[arg-type]  # checked when the dataset loads
+        amount_minor=amount,
+        by_band=by_band,
     )

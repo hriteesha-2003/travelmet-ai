@@ -15,7 +15,6 @@ amount a traveller would type, and no budget check runs on them.
 
 from __future__ import annotations
 
-import math
 import re
 from datetime import date, timedelta
 from decimal import Decimal
@@ -25,7 +24,7 @@ from typing import Any, Literal, Self
 import yaml  # type: ignore[import-untyped]  # no stubs, as in dataset.py
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.modules.destinations.dataset import Dataset, Range
+from app.modules.destinations.dataset import Dataset
 from app.modules.itinerary.schemas import CheckName, VersionStatus
 from app.modules.trips.options import (
     MAX_DAYS,
@@ -42,20 +41,16 @@ from app.modules.trips.options import (
     Transport,
 )
 from app.planning.budget import convert
-from app.planning.nodes.costs import to_minor
-from app.planning.rules import BUFFER_PCT
+from app.planning.minimum_cost import BAND_MULTIPLE, minimum_cost, round_minor
 
 Suite = Literal["quality", "robustness"]
 BudgetLevel = Literal["tight", "moderate", "generous", "impossible"]
 FailureCode = Literal["places_unavailable", "llm_invalid_output", "llm_unavailable"]
 
-# §19.1: multiples of the minimum estimated cost.
-MULTIPLIER: dict[BudgetLevel, Decimal] = {
-    "tight": Decimal("1.05"),
-    "moderate": Decimal("1.3"),
-    "generous": Decimal(2),
-    "impossible": Decimal("0.6"),
-}
+# §19.1: multiples of the minimum estimated cost. The bands are the ones a user saves
+# (PREF-01), so the trip form's "moderate" is the evaluation's.
+MULTIPLIER: dict[BudgetLevel, Decimal] = {band: m for band, m in BAND_MULTIPLE.items()}
+MULTIPLIER["impossible"] = Decimal("0.6")
 
 QUALITY = range(1, 19)  # E01–E18
 ROBUSTNESS = range(19, 31)  # E19–E30
@@ -276,27 +271,6 @@ def load_cases(path: Path = CASES_FILE) -> list[Case]:
 # --- Budgets (§19.1) ----------------------------------------------------------------
 
 
-def minimum_cost(dataset: Dataset, *, days: int, travellers: int, tier: StayTier) -> int | None:
-    """The cheapest any plan can be at this stay tier, in the destination's minor
-    units: stay and food with the 10% buffer, as `app.planning.budget.estimate` gives
-    `minimum`. A meal with no price is left out there too (counted as unknown, never
-    guessed). None when the stay has no price: a level would rest on nothing."""
-    nightly = getattr(dataset.stay, tier).per_room_night
-    if not isinstance(nightly, Range):
-        return None
-    currency = dataset.currency
-    rooms = math.ceil(travellers / max(dataset.stay.occupancy, 1))
-    stay = to_minor(nightly.typical, currency) * days * rooms
-    meals = getattr(dataset.meals, tier)
-    prices = [getattr(meals, m) for m in ("breakfast", "lunch", "dinner")]
-    known = [to_minor(p.typical, currency) for p in prices if isinstance(p, Range)]
-    if not known:
-        return None
-    food = sum(m * travellers * days for m in known)
-    base = Decimal(stay + food)
-    return _round(base + base * Decimal(BUFFER_PCT) / 100)
-
-
 def budget_minor(
     case: Case, dataset: Dataset | None, *, rate: Decimal | None = None
 ) -> tuple[int, Currency]:
@@ -312,16 +286,12 @@ def budget_minor(
         raise CasesError(f"{case.id}: {dataset.slug} has no stay or meal price at this tier")
     local: Currency = dataset.currency  # type: ignore[assignment]  # checked on load
     currency = case.currency or local
-    amount = _round(Decimal(minimum) * MULTIPLIER[case.budget])
+    amount = round_minor(Decimal(minimum) * MULTIPLIER[case.budget])
     if currency != local:
         if rate is None:
             raise CasesError(f"{case.id}: a budget in {currency} needs the {local} rate")
         amount = convert(amount, local, currency, rate)
     return amount, currency
-
-
-def _round(value: Decimal) -> int:
-    return int(value.to_integral_value(rounding="ROUND_HALF_UP"))
 
 
 # --- Notes (E14, E15) ---------------------------------------------------------------

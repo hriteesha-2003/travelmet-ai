@@ -24,7 +24,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from app.core.db import Document
 from app.core.errors import AppError
-from app.evaluation.cases import Amount, Case, Curated, budget_minor, minimum_cost
+from app.evaluation.cases import Amount, Case, Curated, budget_minor
 from app.evaluation.fixtures import (
     ApiCalls,
     Fixture,
@@ -50,6 +50,7 @@ from app.planning.checkpointer import state_serializer
 from app.planning.critic import check as critic_check
 from app.planning.deps import Places, Rates, Routing, Services, WeatherSource
 from app.planning.graph import GraphWorkflow, build_graph
+from app.planning.minimum_cost import minimum_cost
 from app.planning.nodes.validate import facts_of
 from app.planning.state import PlanState
 from app.planning.workflow import JobContext, NodeEvent, PlanningFailed, llm_failure_code

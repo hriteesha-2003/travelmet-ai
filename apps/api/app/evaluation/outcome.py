@@ -16,10 +16,11 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from app.evaluation.cases import EMAIL, PHONE, Case, Expect, minimum_cost
+from app.evaluation.cases import EMAIL, PHONE, Case, Expect
 from app.modules.destinations.dataset import Dataset, Range
 from app.modules.itinerary.schemas import Activity, ItineraryVersion
 from app.planning.budget import convert, format_money
+from app.planning.minimum_cost import minimum_cost
 from app.planning.nodes.costs import to_minor
 from app.planning.state import Fix
 
