@@ -122,17 +122,21 @@ On Windows, replace `.venv/bin/` with `.venv\Scripts\` throughout.
 CI runs all of these on every push ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
 To make a failing check block merging: on GitHub, open **Settings → Rules → Rulesets →
 New branch ruleset**, target `main`, turn on **Require status checks to pass**, and
-add `api` and `web`.
+add the three jobs: `api (ruff, mypy, pytest)`, `web (eslint, tsc, vitest)` and
+`web image (security headers)`.
 
 | Where | Command | What |
 | --- | --- | --- |
 | `apps/api` | `.venv/bin/ruff check . && .venv/bin/ruff format --check .` | Lint and format |
 | `apps/api` | `.venv/bin/mypy` | Types (strict) |
+| `apps/api` | `.venv/bin/pip-audit --skip-editable` | Known advisories in Python packages |
 | `apps/api` | `.venv/bin/pytest -m "not integration" --ignore=tests/eval` | Unit tests. No database needed. |
 | `apps/api` | `.venv/bin/pytest -m integration` | Against real MongoDB and Redis (`docker compose up -d mongodb redis`) |
 | `apps/api` | `.venv/bin/pytest tests/eval` | The robustness evaluation, E19–E30 |
 | `apps/web` | `npm run lint && npm run typecheck && npm test` | Lint, types, unit tests, and axe on every main screen |
-| `apps/web` | `npm run build && npm run check:layout` | No main screen scrolls sideways at 360 px (needs Chrome) |
+| `apps/web` | `npm audit --omit=dev && npm audit --audit-level=high` | Known advisories in npm packages |
+| `apps/web` | `npm run build && npm run check:layout` | No main screen scrolls sideways at 360 px, or has anything blocked by the CSP (needs Chrome) |
+| CI only | build the web image, then `npm run check:headers -- <url>` | nginx sends every security header |
 
 **API types are generated, never written by hand.** After changing a route or a
 Pydantic model, regenerate both files, and commit them:
@@ -152,6 +156,7 @@ CI fails if either is out of date.
 | [docs/adr/](docs/adr/README.md) | Why: one record per decision, and where each of the blueprint's final decisions (§25) is recorded |
 | [docs/blueprint-v1.2.md](docs/blueprint-v1.2.md) | The specification: requirements, screens, tasks and acceptance criteria |
 | [docs/accessibility.md](docs/accessibility.md) | The accessibility checks and the manual keyboard checklist |
+| [docs/security.md](docs/security.md) | What protects the app, where each part is tested, and what to do when an audit fails |
 | [docs/deploy.md](docs/deploy.md) | Deploying the public demo, and checking a deployment |
 | [docs/walkthrough.md](docs/walkthrough.md) | The script for the 2-minute walkthrough video |
 | [eval/](eval/) and [docs/architecture.md#evaluation](docs/architecture.md#evaluation) | The evaluation cases, and how to run a baseline |

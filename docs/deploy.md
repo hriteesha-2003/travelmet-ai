@@ -33,8 +33,8 @@ host can't proxy at all, use the web image.
 | `JWT_SECRET` | 48+ random bytes: `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Keep it secret, and the same for every API instance. |
 | `MONGODB_URL`, `MONGODB_DB` | From Atlas. Allow the API host's outbound addresses in Atlas's access list. |
 | `REDIS_URL` | From Upstash (`rediss://…`). |
-| `WEB_ORIGINS` | The public web origin as JSON, e.g. `["https://travelmet.example.com"]`. It is used for CORS and the CSRF check on refresh and logout. |
-| `COOKIE_SECURE` | `true`. |
+| `WEB_ORIGINS` | The public web origin as JSON, e.g. `["https://travelmet.example.com"]`. It is used for CORS and the CSRF check on refresh and logout. In production, startup refuses any origin that isn't https. |
+| `COOKIE_SECURE` | `true`. Startup refuses `false` in production. |
 | `CONTACT_EMAIL` | The **operator's** contact address, sent in the User-Agent to Photon, Overpass, OSRM and the other public services (DATA-12). Choose it yourself. |
 | `LLM_DAILY_GENERATION_CAP` | `0`: planning off (§20.1). Set a number only with a hosted LLM that has a hard spend cap. Then also set `LLM_PROVIDER`, `LLM_MODEL`, `LLM_BASE_URL` and `LLM_API_KEY`, and run the worker. |
 | `DEMO_LIVE_GENERATION` | `false` (the default). The demo account stays read-only. |
@@ -79,7 +79,14 @@ user per minute.
    - every value has a source, OpenStreetMap data carries its attribution, and every
      stop has coordinates.
 
-   It never starts a plan.
+   It never starts a plan. Then check the security headers. From `apps/web`:
+
+   ```bash
+   npm run check:headers -- https://travelmet.example.com
+   ```
+
+   A host that adds headers of its own can make this fail. If it does, see
+   [security.md](security.md#security-headers).
 6. **Look at it**, on a phone and on a desktop:
    - Try the demo and open each seeded trip.
    - Map tiles load, and the © OpenStreetMap attribution shows on the map.
@@ -98,5 +105,4 @@ schema, so the old version reads the same data.
   - run `scripts/record_demo.py` with Ollama, then commit the files;
   - until then, `seed_demo.py` creates an empty demo account, and step 5's "demo trips
     listed" fails.
-- **Not done yet:** a CSP and other security headers (T-412).
 - Public Overpass, OSRM and Photon are fine for a low-traffic demo only (§20.1).

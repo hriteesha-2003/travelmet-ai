@@ -15,7 +15,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "gen:api": "openapi-ts",
-    "check:layout": "node scripts/check-layout.mjs"
+    "check:layout": "node scripts/check-layout.mjs",
+    "check:headers": "node scripts/check-headers.mjs"
   },
   "overrides": {
     "cross-spawn": "^7.1.2",

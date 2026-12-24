@@ -1,10 +1,14 @@
 #!/usr/bin/env node
 // T-407, NFR-012: no P0 screen scrolls sideways at 360 px.
+// T-412, §16.7: and none breaks the web image's Content Security Policy.
 //
-// Serves the built app (`npm run build` first) with `vite preview`, opens each P0
-// screen in headless Chrome at 360 × 780 (phone emulation), and fails if the page is
-// wider than the viewport. The API is faked inside the page, as in the unit tests, so
-// nothing else needs to run. Map tiles are blocked: no traffic to openstreetmap.org.
+// Serves the built app (`npm run build` first) with `vite preview`, which sends the
+// web image's security headers (security-headers.conf). Opens each P0 screen in
+// headless Chrome at 360 × 780 (phone emulation), and fails if the page is wider than
+// the viewport, or if anything on it was blocked by the CSP. The API is faked inside
+// the page, as in the unit tests, so nothing else needs to run. Map tiles are answered
+// inside Chrome with a blank image: no traffic to openstreetmap.org, and the CSP still
+// rules on each tile first (DevTools' own URL blocking would come before the CSP).
 //
 // Needs Google Chrome or Chromium (CHROME_PATH to choose one) and Node 22+ (its
 // built-in WebSocket speaks Chrome's DevTools protocol; no packages are added).
@@ -17,6 +21,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { securityHeaders } from "./security-headers.mjs";
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "..");
 const FIXTURES = join(WEB, "../../packages/contracts/fixtures/itinerary");
@@ -349,8 +355,13 @@ class Cdp {
     this.ws = new WebSocket(url);
     this.id = 0;
     this.pending = new Map();
+    this.handlers = new Map();
     this.ws.addEventListener("message", (event) => {
       const message = JSON.parse(event.data);
+      if (message.method) {
+        this.handlers.get(message.method)?.(message.params, message.sessionId);
+        return;
+      }
       const waiter = this.pending.get(message.id);
       if (!waiter) return;
       this.pending.delete(message.id);
@@ -361,6 +372,10 @@ class Cdp {
       this.ws.addEventListener("open", resolve, { once: true });
       this.ws.addEventListener("error", reject, { once: true });
     });
+  }
+
+  on(method, handler) {
+    this.handlers.set(method, handler);
   }
 
   send(method, params = {}, sessionId) {
@@ -432,14 +447,24 @@ const MEASURE = `(() => {
   return { viewport, width, offenders: out.slice(0, 8) };
 })()`;
 
+// Collects every CSP violation on the page. DevTools scripts like this one and the fake
+// API are exempt from the page's CSP; everything the app itself loads or runs is not.
+// A 1 × 1 transparent PNG, for every map tile.
+const BLANK_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+
+const CSP_WATCH = `window.__csp = [];
+document.addEventListener("securitypolicyviolation", (e) => window.__csp.push(
+  e.effectiveDirective + " blocked " + (e.blockedURI || "inline") +
+  (e.sourceFile ? " (" + e.sourceFile.split("/").pop() + ":" + e.lineNumber + ")" : "")));`;
+
 async function check(cdp, screen) {
   const { targetId } = await cdp.send("Target.createTarget", { url: "about:blank" });
   const { sessionId } = await cdp.send("Target.attachToTarget", { targetId, flatten: true });
   try {
     await cdp.send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: 780, deviceScaleFactor: 2, mobile: true }, sessionId);
-    await cdp.send("Network.enable", {}, sessionId);
-    await cdp.send("Network.setBlockedURLs", { urls: ["*tile.openstreetmap.org*", "*openstreetmap.org/*"] }, sessionId);
+    await cdp.send("Fetch.enable", { patterns: [{ urlPattern: "*openstreetmap.org*" }] }, sessionId);
     await cdp.send("Page.enable", {}, sessionId);
+    await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: CSP_WATCH }, sessionId);
     await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: fakeApiSource(screen.api) }, sessionId);
     await cdp.send("Page.navigate", { url: BASE + screen.path }, sessionId);
     await waitForText(cdp, sessionId, screen.ready);
@@ -454,6 +479,7 @@ async function check(cdp, screen) {
     }
     await sleep(400); // fonts, transitions and the map settle
     const measured = await evaluate(cdp, sessionId, MEASURE);
+    measured.csp = [...new Set(await evaluate(cdp, sessionId, "window.__csp"))];
     if (SHOTS) {
       const { data } = await cdp.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true }, sessionId);
       writeFileSync(join(SHOTS, `${screen.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.png`), Buffer.from(data, "base64"));
@@ -479,6 +505,14 @@ async function waitForServer(url, timeoutMs = 20_000) {
   throw new Error(`${url} did not start`);
 }
 
+/** The layout check means nothing for the CSP unless the server really sends it. */
+async function expectSecurityHeaders(url) {
+  const response = await fetch(url);
+  for (const [name, value] of Object.entries(securityHeaders())) {
+    if (response.headers.get(name) !== value) throw new Error(`${url} did not send ${name} from security-headers.conf`);
+  }
+}
+
 async function main() {
   if (!existsSync(join(WEB, "dist/index.html"))) throw new Error("No build: run `npm run build` first.");
   if (SHOTS) mkdirSync(SHOTS, { recursive: true });
@@ -491,16 +525,24 @@ async function main() {
   let failed = 0;
   try {
     await waitForServer(BASE);
+    await expectSecurityHeaders(`${BASE}/dashboard`);
     const cdp = new Cdp(await endpoint);
     await cdp.open;
-    console.log(`P0 screens at ${WIDTH} px (T-407, NFR-012)`);
+    cdp.on("Fetch.requestPaused", ({ requestId }, sessionId) =>
+      cdp
+        .send("Fetch.fulfillRequest", { requestId, responseCode: 200, responseHeaders: [{ name: "Content-Type", value: "image/png" }], body: BLANK_PNG }, sessionId)
+        .catch(() => {}), // the tab may already be closed
+    );
+    console.log(`P0 screens at ${WIDTH} px (T-407, NFR-012), under the site's CSP (T-412)`);
     for (const screen of SCREENS) {
       try {
-        const { viewport, width, offenders } = await check(cdp, screen);
-        if (width > viewport) {
+        const { viewport, width, offenders, csp } = await check(cdp, screen);
+        if (width > viewport || csp.length) {
           failed++;
-          console.log(`  FAIL ${screen.name}: ${width} px wide in a ${viewport} px viewport`);
-          for (const o of offenders) console.log(`         +${o.over} px  ${o.what}`);
+          if (width > viewport) console.log(`  FAIL ${screen.name}: ${width} px wide in a ${viewport} px viewport`);
+          for (const o of width > viewport ? offenders : []) console.log(`         +${o.over} px  ${o.what}`);
+          if (csp.length) console.log(`  FAIL ${screen.name}: blocked by the CSP`);
+          for (const v of csp) console.log(`         ${v}`);
         } else {
           console.log(`  ok   ${screen.name}`);
         }
@@ -516,7 +558,7 @@ async function main() {
     await sleep(200);
     rmSync(profile, { recursive: true, force: true });
   }
-  console.log(failed ? `${failed} of ${SCREENS.length} screens failed.` : `All ${SCREENS.length} screens fit.`);
+  console.log(failed ? `${failed} of ${SCREENS.length} screens failed.` : `All ${SCREENS.length} screens fit, with nothing blocked.`);
   process.exit(failed ? 1 : 0);
 }
 

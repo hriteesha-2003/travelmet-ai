@@ -146,6 +146,19 @@ class Settings(BaseSettings):
             raise ValueError("JWT_SECRET must be at least 32 bytes")
         return self
 
+    @model_validator(mode="after")
+    def _production_is_https(self) -> "Settings":
+        # §16.1, §16.7, T-412: a deployment's web app is served over https, so its
+        # origins are https and the refresh cookie is Secure. The local defaults
+        # (http://localhost) would let the CSRF check and CORS accept the wrong origin.
+        if self.app_env == "production":
+            plain = [origin for origin in self.web_origins if not origin.startswith("https://")]
+            if plain:
+                raise ValueError(f"WEB_ORIGINS must be https in production, not {plain}")
+            if not self.cookie_secure:
+                raise ValueError("COOKIE_SECURE must be true in production")
+        return self
+
     @property
     def jwt_key(self) -> str:
         assert self.jwt_secret is not None  # set by the validator above

@@ -19,6 +19,8 @@ FROM nginxinc/nginx-unprivileged:1.29-alpine
 # substituting environment variables (T-409): API_UPSTREAM says where the API is.
 ENV API_UPSTREAM=http://api:8000
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
+# Security headers, included by the app's locations (T-412).
+COPY security-headers.conf /etc/nginx/security-headers.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 
 EXPOSE 8080

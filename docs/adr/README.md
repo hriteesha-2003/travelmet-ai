@@ -48,6 +48,7 @@ To add one, copy the shape of the latest, number it next, and list it here:
 | [0036](0036-descriptions-and-images.md) | Place descriptions and images from Wikidata, Wikipedia and Commons |
 | [0037](0037-memory-and-personalisation.md) | Memory: explicit preferences first, learned signals later and reviewable |
 | [0038](0038-trip-assistant.md) | The trip assistant: a separate graph that proposes, never writes |
+| [0039](0039-security-hardening.md) | Security hardening: headers, log scrubbing, audits, demo writes |
 
 ## The final decisions of §25
 

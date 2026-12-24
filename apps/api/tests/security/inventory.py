@@ -56,3 +56,18 @@ BODIES: dict[Operation, dict[str, object]] = {
 }
 
 ALL: frozenset[Operation] = PUBLIC | SIGNED_IN | OWNER_LISTS | OWNED
+
+# Every write a signed-in caller can make, and the test that proves the demo account
+# can't make it: 403 `demo_read_only`, and nothing stored or queued (§16.2, T-412).
+# tests/unit/test_route_inventory.py fails when a write is added without one.
+DEMO_REFUSED: dict[Operation, str] = {
+    ("POST", f"{API}/trips"): (
+        "tests.unit.test_trips:test_the_demo_reads_its_trips_but_cannot_create_one"
+    ),
+    ("POST", f"{API}/trips/{{trip_id}}/generate"): (
+        "tests.unit.test_generation_api:test_the_demo_cannot_start_a_generation"
+    ),
+    ("POST", f"{API}/versions/{{version_id}}/review"): (
+        "tests.unit.test_review_api:test_the_demo_cannot_review"
+    ),
+}

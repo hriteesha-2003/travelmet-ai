@@ -2,10 +2,20 @@
 
 One JSON object per line. Every record gets the current `request_id`.
 Never log passwords, tokens, cookies, email addresses or note text.
+
+The code must not pass them in the first place: the tests read every record the
+auth, trip and LLM paths write. The formatter is the second line (T-412). It masks
+what slips through, in the message, in every extra field and in stack traces:
+- fields named like a secret, whatever they hold;
+- email addresses;
+- JWTs and bearer tokens;
+- the input Pydantic echoes in a validation error, which may be a note or a
+  password.
 """
 
 import json
 import logging
+import re
 import sys
 from datetime import UTC, datetime
 from typing import Any
@@ -18,6 +28,52 @@ _STANDARD_ATTRS = set(logging.makeLogRecord({}).__dict__) | {"message", "asctime
 _SKIP_ATTRS = _STANDARD_ATTRS | {"color_message"}
 
 _factory_installed = False
+
+# Extra fields that are never written, whatever they hold.
+SECRET_KEYS = frozenset(
+    {
+        "password",
+        "token",
+        "access_token",
+        "refresh_token",
+        "cookie",
+        "cookies",
+        "authorization",
+        "email",
+        "notes",
+        "prompt",
+        "messages",
+        "api_key",
+        "jwt_secret",
+    }
+)
+REDACTED = "[redacted]"
+_PYDANTIC_INPUT = re.compile(r"input_value=.*?(?=, input_type=)")
+_JWT = re.compile(r"\beyJ[\w-]+\.[\w-]+\.[\w-]+")  # header.payload.signature
+_BEARER = re.compile(r"(?i)\bbearer\s+[\w.~+/-]+=*")
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+
+
+def scrub_text(text: str) -> str:
+    text = _PYDANTIC_INPUT.sub(f"input_value={REDACTED}", text)
+    text = _JWT.sub("[token]", text)
+    text = _BEARER.sub("Bearer [token]", text)
+    return _EMAIL.sub("[email]", text)
+
+
+def scrub(value: Any) -> Any:
+    """`value` as it may be written: secret-named fields dropped, text masked."""
+    if isinstance(value, str):
+        return scrub_text(value)
+    if isinstance(value, dict):
+        return {
+            k: REDACTED if str(k).lower() in SECRET_KEYS else scrub(v) for k, v in value.items()
+        }
+    if isinstance(value, list | tuple | set | frozenset):
+        return [scrub(v) for v in value]
+    if value is None or isinstance(value, bool | int | float):
+        return value
+    return scrub_text(str(value))
 
 
 def _install_record_factory() -> None:
@@ -50,7 +106,7 @@ class JsonFormatter(logging.Formatter):
                 payload[key] = value
         if record.exc_info:
             payload["exc_info"] = self.formatException(record.exc_info)  # server-side only
-        return json.dumps(payload, default=str)
+        return json.dumps(scrub(payload), default=str)
 
 
 def configure_logging(level: str = "INFO") -> None:

@@ -18,6 +18,7 @@ from app.core.db import ensure_indexes, make_client
 from app.core.errors import ErrorEnvelope, register_error_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
+from app.core.security_headers import SecurityHeadersMiddleware
 from app.integrations import cache
 from app.integrations.base import Throttle, make_http_client
 from app.llm import calls as llm_calls
@@ -121,6 +122,8 @@ def create_app(
         expose_headers=["X-Request-ID"],
         max_age=600,
     )
+    # §16.7, T-412: outermost, so preflights, errors and the 500 envelope carry them too.
+    app.add_middleware(SecurityHeadersMiddleware, api_prefix=API_PREFIX)
     api = APIRouter(prefix=API_PREFIX)
     api.include_router(health.router)
     api.include_router(auth.router)

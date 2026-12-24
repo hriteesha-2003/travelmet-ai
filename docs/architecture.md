@@ -238,12 +238,22 @@ and sends a User-Agent with `CONTACT_EMAIL` (DATA-12).
   Past a limit the API answers `429 rate_limited` with `Retry-After`.
 - **The demo account** is read-only in the service layer: `403 demo_read_only`
   (ADR 0023).
-- **CORS** allows only `WEB_ORIGINS`.
+- **CORS** allows only `WEB_ORIGINS`. In production these must be https, and the
+  cookie Secure.
+- **Headers** (ADR 0039):
+  - the web image sends a Content Security Policy (scripts only from the app;
+    images also from the tile server), `nosniff` and a strict referrer policy;
+  - the API sends its own, with `no-store` on every `/api/` answer.
+- **Logs** hold ids, routes and codes. The JSON formatter also masks secret fields,
+  emails and tokens, and Pydantic's echoed input.
+- **Dependency audits:** `pip-audit` and `npm audit` run in CI.
 - **Tests** (ADR 0025):
   - `tests/security/inventory.py` lists every API route. A new route fails the tests
     until it's classified.
   - The security tests cover cross-user access, token reuse, CORS, the LLM payload
-    allowlist and injection through OSM names.
+    allowlist and injection through OSM names. Every write route also names the test
+    proving the demo can't make it.
+  - [security.md](security.md) maps every check to its tests.
 
 ## Web app (`apps/web`)
 

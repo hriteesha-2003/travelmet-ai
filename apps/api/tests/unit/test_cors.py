@@ -101,3 +101,28 @@ def test_the_default_origins_are_the_local_web_app() -> None:
         "http://localhost:5173",
         "http://localhost:8080",
     ]
+
+
+PRODUCTION = {"app_env": "production", "jwt_secret": "p" * 48}
+
+
+@pytest.mark.parametrize(
+    "origins",
+    [["http://localhost:8080"], ["https://travelmet.example", "http://travelmet.example"]],
+)
+def test_production_refuses_plain_http_web_origins(origins: list[str]) -> None:
+    """T-412: the local defaults must not reach a deployment's CORS and CSRF checks."""
+    with pytest.raises(ValidationError, match="WEB_ORIGINS must be https in production"):
+        Settings.model_validate({**PRODUCTION, "web_origins": origins})
+
+
+def test_production_refuses_an_insecure_cookie() -> None:
+    with pytest.raises(ValidationError, match="COOKIE_SECURE must be true"):
+        Settings.model_validate(
+            {**PRODUCTION, "web_origins": ["https://travelmet.example"], "cookie_secure": False}
+        )
+
+
+def test_production_starts_with_https_origins() -> None:
+    settings = Settings.model_validate({**PRODUCTION, "web_origins": ["https://travelmet.example"]})
+    assert settings.web_origins == ["https://travelmet.example"] and settings.cookie_secure

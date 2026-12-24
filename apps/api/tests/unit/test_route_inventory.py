@@ -6,6 +6,7 @@ list changing too, and checks the rules the list implies: every operation that n
 a resource is OWNED, and everything not PUBLIC needs a bearer token.
 """
 
+import importlib
 import re
 
 import pytest
@@ -59,3 +60,12 @@ def test_everything_but_public_is_401_without_a_token(op: Operation) -> None:
     response = TestClient(app).request(method, path, json=inventory.BODIES.get(op))
     assert response.status_code == 401, response.text
     assert response.json()["error"]["code"] == "auth_required"
+
+
+def test_every_write_has_a_test_that_the_demo_cannot_make_it() -> None:
+    """§16.2, T-412: the demo is read-only. Sign-in and sign-out are not writes."""
+    writes = {op for op in OPERATIONS if op[0] != "GET"} - inventory.PUBLIC
+    assert set(inventory.DEMO_REFUSED) == writes
+    for ref in inventory.DEMO_REFUSED.values():
+        module, name = ref.split(":")
+        assert callable(getattr(importlib.import_module(module), name, None)), f"missing: {ref}"
