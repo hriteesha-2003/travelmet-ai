@@ -6,12 +6,13 @@ version or trip is a 404 (AUTH-04).
 
 from typing import Annotated
 
-from fastapi import APIRouter, Body, status
+from fastapi import APIRouter, Body, Query, status
 
 from app.core.clock import ClockDep
 from app.modules.auth.dependencies import CurrentUserDep
 from app.modules.destinations.repository import DestinationRepoDep
-from app.modules.itinerary import service
+from app.modules.itinerary import alternatives, service
+from app.modules.itinerary.alternatives import CandidateList
 from app.modules.itinerary.edits import ActivityEdit
 from app.modules.itinerary.repository import VersionRepoDep
 from app.modules.itinerary.schemas import ReviewRequest, VersionList, VersionRead
@@ -30,6 +31,23 @@ async def list_versions(
 ) -> VersionList:
     """The trip's itinerary versions, newest first. 404 `trip_not_found`."""
     return await service.list_versions(versions, trips, user_id=user.id, trip_id=trip_id)
+
+
+@router.get("/trips/{trip_id}/candidates")
+async def list_candidates(
+    trip_id: str,
+    near: Annotated[str, Query(min_length=1, max_length=40)],
+    user: CurrentUserDep,
+    versions: VersionRepoDep,
+    trips: TripRepoDep,
+) -> CandidateList:
+    """Up to 3 places near stop `near` of the trip's current version, of the same kind
+    and not already in the plan (ITIN-05). They are the planner's own candidates. An
+    empty list says why in `reason`. 404 `trip_not_found`, `version_not_found` or
+    `activity_not_found`."""
+    return await alternatives.list_nearby(
+        versions, trips, user_id=user.id, trip_id=trip_id, activity_id=near
+    )
 
 
 @router.get("/versions/{version_id}")
@@ -86,7 +104,8 @@ async def edit_activity(
     destinations: DestinationRepoDep,
     clock: ClockDep,
 ) -> VersionRead:
-    """Change one stop: its time, note or pin, or remove it (ITIN-04).
+    """Change one stop: its time, note or pin, remove it, move it (T-203) or replace it
+    with one of its 3 nearby candidates (T-204, 422 `not_a_candidate`) (ITIN-04, ITIN-05).
 
     The budget and the legs are worked out again with no LLM call (BUD-04). A version
     under review changes in place; an approved one becomes a new version (§11.3). Send

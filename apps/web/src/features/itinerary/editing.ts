@@ -3,14 +3,16 @@ import { createContext, useContext } from "react";
 import { useNavigate } from "react-router";
 
 import { apiFetch } from "@/lib/api/client";
-import type { MoveActivity, RemoveActivity, Trip, UpdateActivity, VersionRead } from "@/lib/api/generated";
+import type { MoveActivity, RemoveActivity, ReplaceActivity, Trip, UpdateActivity, VersionRead } from "@/lib/api/generated";
 
 export type ActivityChange =
   | Omit<UpdateActivity, "revision">
   | Omit<RemoveActivity, "revision">
-  | Omit<MoveActivity, "revision">;
+  | Omit<MoveActivity, "revision">
+  | Omit<ReplaceActivity, "revision">;
 
 export interface Editing {
+  tripId: string;
   /** Sends one change; resolves to the version it made or changed. */
   edit: (activityId: string, change: ActivityChange) => Promise<VersionRead>;
   pending: boolean;
@@ -61,6 +63,7 @@ export function useActivityEditing(trip: Trip, version: VersionRead, editable: b
   const navigate = useNavigate();
   if (!editable) return null;
   return {
+    tripId: trip.id,
     edit: async (activityId, change) => {
       const result = await mutation.mutateAsync({ activityId, change });
       if (result.id !== version.id) void navigate(`/trips/${trip.id}/review`);

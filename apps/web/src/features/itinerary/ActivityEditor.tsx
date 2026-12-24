@@ -10,6 +10,7 @@ import { ApiError } from "@/lib/api/client";
 import type { Activity } from "@/lib/api/generated";
 
 import type { ActivityChange, Editing } from "./editing";
+import { ReplacePicker } from "./ReplacePicker";
 import { placeOf, placesInDay } from "./reorder";
 import { useReorder } from "./reorder-context";
 
@@ -38,6 +39,7 @@ export function ActivityEditor({
   const [note, setNote] = useState(activity.note ?? "");
   const [pinned, setPinned] = useState(Boolean(activity.pinned));
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [replacing, setReplacing] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [startError, setStartError] = useState<string | undefined>();
   const name = activity.place.name.value ?? "this stop";
@@ -159,6 +161,13 @@ export function ActivityEditor({
         <Checkbox id={`${noteId}-pin`} checked={pinned} onCheckedChange={(v) => setPinned(v === true)} />
         <Label htmlFor={`${noteId}-pin`}>Pin this stop, so a new plan keeps it</Label>
       </div>
+      {replacing ? (
+        <ReplacePicker activity={activity} editing={editing} onDone={onDone} />
+      ) : (
+        <Button type="button" size="sm" variant="secondary" className="self-start" onClick={() => setReplacing(true)}>
+          Replace with a nearby place
+        </Button>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" size="sm" loading={editing.pending}>
           Save

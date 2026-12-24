@@ -47,6 +47,7 @@ INDEXES: dict[str, list[IndexModel]] = {
     destinations_repository.COLLECTION: destinations_repository.INDEXES,
     trips_repository.COLLECTION: trips_repository.INDEXES,
     versions_repository.COLLECTION: versions_repository.INDEXES,  # the worker writes (T-125)
+    versions_repository.CANDIDATES: versions_repository.CANDIDATE_INDEXES,  # T-204
     llm_calls.COLLECTION: llm_calls.INDEXES,
     jobs_repository.COLLECTION: jobs_repository.INDEXES,
     job_events.COLLECTION: job_events.INDEXES,

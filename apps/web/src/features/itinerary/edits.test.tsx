@@ -199,3 +199,48 @@ describe("Reordering stops from the keyboard (T-203)", () => {
     await waitFor(() => expect(status()).toMatch("That day has no room for this stop."));
   });
 });
+
+describe("Replacing a stop (T-204)", () => {
+  const OSM = { type: "osm", name: "OpenStreetMap", status: "verified" } as const;
+  const DERIVED = { type: "derived", name: "Calculated: straight-line distance from the stop", status: "estimated" } as const;
+  const candidate = (id: string, name: string, metres: number) => ({
+    place: { id, name: { value: name, source: OSM }, lat: 26.99, lon: 75.85 },
+    category: "attraction",
+    duration_min: { value: 60, source: OSM },
+    fee: { value: { low_minor: 20000, typical_minor: 20000, high_minor: 20000, currency: "INR" }, source: OSM },
+    why: { value: "Fits your interest in history", tag: "history", source: { type: "derived", name: "Travelmet template", status: "estimated" } },
+    links: [],
+    distance_m: { value: metres, source: DERIVED },
+  });
+  const NEAR = "GET /trips/t1/candidates?near=act_01";
+
+  it("offers the 3 nearby places and replaces the stop with the one chosen", async () => {
+    const after = edited((v) => {
+      v.days[0]!.slots[0]!.place.name.value = "Nahargarh Fort";
+    });
+    open({
+      [NEAR]: ok({
+        near: "act_01",
+        items: [candidate("osm:way/2003", "Panna Meena ka Kund", 550), candidate("osm:way/2001", "Jaigarh Fort", 1100), candidate("osm:way/2002", "Nahargarh Fort", 3300)],
+        reason: null,
+      }),
+      [PATCH]: ok(after),
+    });
+    const form = await editAmber();
+    fireEvent.click(form.getByRole("button", { name: "Replace with a nearby place" }));
+    const list = within(await screen.findByRole("region", { name: "Places to go instead of Amber Fort" }));
+    expect(await list.findAllByRole("listitem")).toHaveLength(3);
+    expect(list.getByText("3.3 km away")).toBeInTheDocument();
+
+    fireEvent.click(list.getByRole("button", { name: "Go to Nahargarh Fort instead" }));
+    await waitFor(() => expect(sent()).toEqual({ action: "replace", place_id: "osm:way/2002", revision: 0 }));
+    expect(await screen.findByRole("article", { name: "Nahargarh Fort" })).toBeInTheDocument();
+  });
+
+  it("says why there is nothing to offer", async () => {
+    open({ [NEAR]: ok({ near: "act_01", items: [], reason: "no_candidates_kept" }) });
+    const form = await editAmber();
+    fireEvent.click(form.getByRole("button", { name: "Replace with a nearby place" }));
+    expect(await screen.findByText(/made before other places were kept/)).toBeInTheDocument();
+  });
+});

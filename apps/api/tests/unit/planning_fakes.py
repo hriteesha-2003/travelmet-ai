@@ -224,10 +224,14 @@ class FakeVersions:
 
     def __init__(self) -> None:
         self.docs: list[Document] = []
+        self.pools: dict[str, Document] = {}
         self.calls = 0
         self.hold: asyncio.Event | None = None
         self.inserted = asyncio.Event()
         self.fail_decide = False  # the next decide raises, as when MongoDB is down
+
+    async def save_candidates(self, *, user_id: str, trip_id: str, pool: Document) -> None:
+        self.pools[trip_id] = pool
 
     async def save_generated(
         self, *, user_id: str, trip_id: str, job_id: str, build: Callable[[int], Document]

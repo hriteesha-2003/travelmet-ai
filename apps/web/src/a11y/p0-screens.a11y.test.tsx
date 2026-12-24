@@ -342,6 +342,14 @@ describe("P0 screens have no axe violations (T-406, NFR-007)", () => {
     await expectNoViolations();
   });
 
+  it("S8 replacing a stop, nothing left to offer", async () => {
+    await openTrip();
+    fireEvent.click(screen.getAllByRole("button", { name: /^Edit / })[0]!);
+    fireEvent.click(await screen.findByRole("button", { name: "Replace with a nearby place" }));
+    await screen.findByText(/No nearby places|We couldn't load nearby places/);
+    await expectNoViolations();
+  });
+
   it("S8 map", async () => {
     await openTrip();
     fireEvent.click(screen.getByRole("button", { name: "Map" }));

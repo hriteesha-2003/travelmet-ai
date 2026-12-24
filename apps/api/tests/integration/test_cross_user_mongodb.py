@@ -82,13 +82,20 @@ class World:
             "trip_id": str(trip["_id"]),
             "version_id": str(version["_id"]),
             "job_id": str(job["_id"]),
+            "activity_id": version["days"][0]["slots"][0]["id"],
         }
 
     def call(self, op: Operation, who: str, ids: dict[str, str]) -> Any:
         method, template = op
-        path = re.sub(r"\{(\w+)\}", lambda m: ids[m.group(1)], template)
+
+        def fill(text: str) -> str:
+            return re.sub(r"\{(\w+)\}", lambda m: ids[m.group(1)], text)
+
         body = inventory.BODIES.get(op)
-        return self.client.request(method, path, headers=self.headers[who], json=body)
+        params = {k: fill(v) for k, v in inventory.QUERIES.get(op, {}).items()}
+        return self.client.request(
+            method, fill(template), headers=self.headers[who], json=body, params=params
+        )
 
     def trips_listed(self, who: str, group: str) -> list[str]:
         page = self.client.get(LIST[1], params={"group": group}, headers=self.headers[who])

@@ -26,9 +26,10 @@ from app.modules.auth.permissions import ensure_can_write
 from app.modules.auth.tokens import Role
 from app.modules.destinations.repository import DestinationRepository
 from app.modules.itinerary.changes import apply_change
-from app.modules.itinerary.edits import Edit, edit_content
+from app.modules.itinerary.edits import Edit, ReplaceActivity, edit_content
 from app.modules.itinerary.repository import REVIEWABLE, VersionRepository
 from app.modules.itinerary.schemas import (
+    CandidatePool,
     IssueCounts,
     ReviewRequest,
     VersionList,
@@ -188,6 +189,11 @@ async def edit_activity(
         raise not_found("version")
     slug = (trip.get("destination") or {}).get("slug")
     dataset = await destinations.dataset(slug) if slug else None
+    pool = None
+    if isinstance(edit, ReplaceActivity):
+        saved = await versions.candidates(user_id=user_id, trip_id=doc["trip_id"])
+        if saved is not None:
+            pool = CandidatePool.model_validate({k: v for k, v in saved.items() if k != "_id"})
     return await apply_change(
         versions,
         trips,
@@ -195,7 +201,7 @@ async def edit_activity(
         role=role,
         version_id=version_id,
         change="edit",
-        content=edit_content(edit, activity_id, trip, dataset, now),
+        content=edit_content(edit, activity_id, trip, dataset, now, pool),
         now=now,
         revision=edit.revision,
     )

@@ -86,6 +86,43 @@ export type BudgetLine = {
 };
 
 /**
+ * CandidateList
+ */
+export type CandidateList = {
+    /**
+     * Items
+     */
+    items: Array<CandidateRead>;
+    /**
+     * Near
+     */
+    near: string;
+    /**
+     * Reason
+     */
+    reason?: string | null;
+};
+
+/**
+ * CandidateRead
+ */
+export type CandidateRead = {
+    /**
+     * Category
+     */
+    category: 'attraction' | 'food';
+    distance_m: FactInt;
+    duration_min: FactInt;
+    fee?: FactMoney | null;
+    /**
+     * Links
+     */
+    links?: Array<Link>;
+    place: Place;
+    why: Why;
+};
+
+/**
  * ChangePasswordRequest
  *
  * AUTH-05: the current password, then the new one.
@@ -1065,6 +1102,26 @@ export type RemoveActivity = {
      * Action
      */
     action: 'remove';
+    /**
+     * Revision
+     */
+    revision: number;
+};
+
+/**
+ * ReplaceActivity
+ *
+ * T-204: put one of the stop's 3 nearby candidates in its place (ITIN-05).
+ */
+export type ReplaceActivity = {
+    /**
+     * Action
+     */
+    action: 'replace';
+    /**
+     * Place Id
+     */
+    place_id: string;
     /**
      * Revision
      */
@@ -2286,6 +2343,41 @@ export type GetTripApiV1TripsTripIdGetResponses = {
 
 export type GetTripApiV1TripsTripIdGetResponse = GetTripApiV1TripsTripIdGetResponses[keyof GetTripApiV1TripsTripIdGetResponses];
 
+export type ListCandidatesApiV1TripsTripIdCandidatesGetData = {
+    body?: never;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+    };
+    query: {
+        /**
+         * Near
+         */
+        near: string;
+    };
+    url: '/api/v1/trips/{trip_id}/candidates';
+};
+
+export type ListCandidatesApiV1TripsTripIdCandidatesGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListCandidatesApiV1TripsTripIdCandidatesGetError = ListCandidatesApiV1TripsTripIdCandidatesGetErrors[keyof ListCandidatesApiV1TripsTripIdCandidatesGetErrors];
+
+export type ListCandidatesApiV1TripsTripIdCandidatesGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: CandidateList;
+};
+
+export type ListCandidatesApiV1TripsTripIdCandidatesGetResponse = ListCandidatesApiV1TripsTripIdCandidatesGetResponses[keyof ListCandidatesApiV1TripsTripIdCandidatesGetResponses];
+
 export type GenerateApiV1TripsTripIdGeneratePostData = {
     body?: never;
     path: {
@@ -2511,7 +2603,9 @@ export type EditActivityApiV1VersionsVersionIdActivitiesActivityIdPatchData = {
         action: 'remove';
     } & RemoveActivity) | ({
         action: 'move';
-    } & MoveActivity);
+    } & MoveActivity) | ({
+        action: 'replace';
+    } & ReplaceActivity);
     path: {
         /**
          * Version Id

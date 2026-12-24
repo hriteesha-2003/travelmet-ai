@@ -18,7 +18,7 @@ from app.core.provenance import Fact, SourceRef, unavailable
 from app.integrations.base import Unavailable
 from app.integrations.routing import Leg, Sourced
 from app.integrations.weather import DayWeather, Weather
-from app.modules.itinerary.schemas import ItineraryVersion
+from app.modules.itinerary.schemas import CandidatePool, ItineraryVersion
 from app.planning.checkpointer import state_serializer
 from app.planning.graph import GraphWorkflow, build_graph
 from app.planning.nodes.save import NODE
@@ -381,3 +381,20 @@ def test_day_notes_for_typical_weather_and_a_quiet_day() -> None:
     assert quiet == []
     unknown = DayWeather(date=date(2027, 1, 14), value=None, source=unavailable("Open-Meteo", "x"))
     assert day_notes(["09:30"], [], approximate=False, weather=unknown) == []
+
+
+def test_the_candidates_are_kept_for_the_trip_as_replacements() -> None:
+    """T-204: alternatives come from the planner's candidates only (ITIN-05)."""
+    world = World()
+    run(world)
+    trip_id = str(world.trip["_id"])
+    pool = CandidatePool.model_validate(world.versions.pools[trip_id])
+    state = finished(world)
+    found = state["candidates"]
+    assert [a.place.id for a in pool.places] == [c.id for c in [*found.attractions, *found.food]]
+    assert (pool.user_id, pool.job_id) == (world.trip["user_id"], world.job_id)
+    assert set(pool.meals) == {"breakfast", "lunch", "dinner"}
+    for alt in pool.places:
+        assert alt.why.source.type == "derived" and alt.why.tag in world.trip["interests"]
+        assert (alt.fee is None) == (alt.category == "food")
+        assert alt.place.name.source.type == "osm"

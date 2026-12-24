@@ -56,7 +56,7 @@ ADR 0035).
 | `modules/trips` | Trips: create, list in groups, read (ADR 0005) |
 | `modules/destinations` | Place search with coverage tier, curated datasets, coverage checks, the cheapest plan and each budget band's amount (ADR 0004, 0009, 0010, 0041) |
 | `modules/jobs` | Starting plans, job status, the event log and its stream, model-call metrics (ADR 0011, 0012, 0028) |
-| `modules/itinerary` | Versions: read, list, review, and the rules for changes: in place or a new version (ADR 0016, 0017, 0043); editing a stop, with the budget worked out again in code (ADR 0044); reordering (ADR 0045) |
+| `modules/itinerary` | Versions: read, list, review, and the rules for changes: in place or a new version (ADR 0016, 0017, 0043); editing a stop, with the budget worked out again in code (ADR 0044); reordering (ADR 0045); replacing a stop from the trip's kept candidates, `trip_candidates` (ADR 0046) |
 | `modules/users` | The signed-in user's own data: saved preferences, profile, deleting the account and everything it owns (ADR 0040, 0042) |
 | `modules/demo` | The read-only demo account and its recorded trips (ADR 0023) |
 | `planning/` | The planning graph, the critic, budget, travel times, the Planner prompt (ADR 0013–0015) |
@@ -214,7 +214,8 @@ and sends a User-Agent with `CONTACT_EMAIL` (DATA-12).
 | --- | --- |
 | `users`, `refresh_tokens` | Accounts (argon2id hashes); one row per refresh token, rotated on use, with reuse detection |
 | `trips` | What the traveller asked for, and the trip's status |
-| `itinerary_versions` | Each plan: days, slots, budget, issues and how it was made. Immutable once saved |
+| `itinerary_versions` | Each plan: days, slots, budget, issues and how it was made. Edited in place only while under review; otherwise a change is a new version (ADR 0043) |
+| `trip_candidates` | The latest generation's candidates for a trip, ready to replace a stop (ADR 0046). Kept until the trip or account is deleted |
 | `jobs`, `job_events` | Background jobs and their numbered progress events |
 | `checkpoints` | The planning graph's state after each node, per job |
 | `llm_calls` | One record per model call: model, tokens, latency, outcome. No prompt or answer text. Kept 90 days |

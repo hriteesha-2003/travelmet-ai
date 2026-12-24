@@ -109,6 +109,33 @@ class Activity(_Strict):
     note: str | None = Field(default=None, max_length=300)
 
 
+class Alternative(_Strict):
+    """A place the planner found but didn't use, ready to replace a stop (T-204, ITIN-05).
+
+    Built by the planner from its candidates (app/planning/version.py), with the same
+    sources a stop would have. A meal's price follows the slot it goes into, so food
+    has no fee here.
+    """
+
+    place: Place
+    category: Literal["attraction", "food"]
+    duration_min: Fact[int]
+    fee: Fact[Money] | None = None  # attractions: the entry fee per person
+    why: Why
+    links: list[Link] = Field(default_factory=list, max_length=5)
+
+
+class CandidatePool(_Strict):
+    """`trip_candidates`: the latest generation's unused places, and the meal prices."""
+
+    trip_id: str
+    user_id: str
+    job_id: str
+    places: list[Alternative]
+    meals: dict[str, Fact[Money]]
+    saved_at: datetime
+
+
 class DayRoute(_Strict):
     """The day's line through its stops in order, for the map (MAP-02, T-125)."""
 

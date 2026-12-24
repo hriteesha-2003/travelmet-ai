@@ -39,6 +39,13 @@ INDEXES = [
         name="one_version_per_job",
     ),
 ]
+# The latest generation's candidates per trip, for replacing a stop (T-204, ITIN-05).
+# Kept until the trip or account is deleted, unlike the checkpoints (30 days, §10.6).
+CANDIDATES = "trip_candidates"
+CANDIDATE_INDEXES = [
+    IndexModel([("trip_id", ASCENDING)], unique=True, name="one_pool_per_trip"),
+    IndexModel([("user_id", ASCENDING)], name="user_id"),
+]
 SAVE_TRIES = 5  # another writer taking the next number first is rare: one job per trip
 REVIEWABLE = ("proposed", "needs_review")
 
@@ -54,6 +61,19 @@ class SavedVersion:
 class VersionRepository:
     def __init__(self, db: Database) -> None:
         self._versions = db[COLLECTION]
+        self._candidates = db[CANDIDATES]
+
+    async def save_candidates(self, *, user_id: str, trip_id: str, pool: Document) -> None:
+        """The trip's pool, replaced by each generation. Saving the same job's pool
+        again changes nothing (a retried save step, §17)."""
+        if (pool["user_id"], pool["trip_id"]) != (user_id, trip_id):
+            raise ValueError("the pool must belong to this user and trip")
+        await self._candidates.replace_one(
+            {"user_id": user_id, "trip_id": trip_id}, pool, upsert=True
+        )
+
+    async def candidates(self, *, user_id: str, trip_id: str) -> Document | None:
+        return await self._candidates.find_one({"user_id": user_id, "trip_id": trip_id})
 
     async def save_generated(
         self,

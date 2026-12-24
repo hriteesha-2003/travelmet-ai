@@ -27,6 +27,7 @@ from app.integrations.routing import Route
 from app.integrations.weather import DayWeather
 from app.modules.itinerary.schemas import (
     Activity,
+    Alternative,
     BudgetCategory,
     BudgetLine,
     Day,
@@ -45,7 +46,9 @@ from app.modules.itinerary.schemas import (
     Weather,
     Why,
 )
+from app.modules.trips.options import Interest
 from app.planning.budget import Amount, Estimate, converted, estimate, fee_fact, total_in
+from app.planning.critic import MEAL_WHY, NEARBY_WHY
 from app.planning.notes import day_notes
 from app.planning.rules import MAX_LINKS
 from app.planning.state import Candidate, Meal, PlannedDay, PlannedStop, PlanState
@@ -130,6 +133,45 @@ def build_version(
 
 
 # --- Days and stops -------------------------------------------------------------------
+
+
+def alternatives(state: PlanState) -> list[Alternative]:
+    """Every candidate as a ready replacement (T-204, ITIN-05): name, visit length, fee
+    and links from the same sources as a stop, and the §10.4 template reason. Which are
+    unused is decided when they are asked for, against the version then."""
+    interests = state["context"].interests
+    costs = state["costs"]
+    fees = {f.place_id: f for f in costs.fees}
+    found = state["candidates"]
+    result = []
+    for place in [*found.attractions, *found.food]:
+        if place.category == "food":
+            tag: Interest = "food" if "food" in interests else interests[0]
+            text = f"Fits your interest in {tag}" if tag == "food" else MEAL_WHY
+            fee = None
+        else:
+            served = [t for t in place.interest_tags if t in interests]
+            tag = served[0] if served else interests[0]
+            text = f"Fits your interest in {tag}" if served else NEARBY_WHY
+            fee = fee_fact(fees.get(place.id)) or Fact[Money](
+                value=None, source=unavailable("Entry fee", "no_fee_data")
+            )
+        result.append(
+            Alternative(
+                place=Place(
+                    id=place.id,
+                    name=Fact[str](value=place.name, source=place.source),
+                    lat=place.lat,
+                    lon=place.lon,
+                ),
+                category=place.category,
+                duration_min=place.visit_min,
+                fee=fee,
+                why=Why(value=text, tag=tag, source=_template()),
+                links=_links(place),
+            )
+        )
+    return result
 
 
 def _day(

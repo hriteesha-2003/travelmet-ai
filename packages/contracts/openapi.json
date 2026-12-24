@@ -190,6 +190,90 @@
         "title": "BudgetLine",
         "type": "object"
       },
+      "CandidateList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "near": {
+            "title": "Near",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "near",
+          "items"
+        ],
+        "title": "CandidateList",
+        "type": "object"
+      },
+      "CandidateRead": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "enum": [
+              "attraction",
+              "food"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "distance_m": {
+            "$ref": "#/components/schemas/Fact_int_"
+          },
+          "duration_min": {
+            "$ref": "#/components/schemas/Fact_int_"
+          },
+          "fee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Fact_Money_"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/Link"
+            },
+            "maxItems": 5,
+            "title": "Links",
+            "type": "array"
+          },
+          "place": {
+            "$ref": "#/components/schemas/Place"
+          },
+          "why": {
+            "$ref": "#/components/schemas/Why"
+          }
+        },
+        "required": [
+          "place",
+          "category",
+          "duration_min",
+          "why",
+          "distance_m"
+        ],
+        "title": "CandidateRead",
+        "type": "object"
+      },
       "ChangePasswordRequest": {
         "additionalProperties": false,
         "description": "AUTH-05: the current password, then the new one.",
@@ -2198,6 +2282,35 @@
           "action"
         ],
         "title": "RemoveActivity",
+        "type": "object"
+      },
+      "ReplaceActivity": {
+        "additionalProperties": false,
+        "description": "T-204: put one of the stop's 3 nearby candidates in its place (ITIN-05).",
+        "properties": {
+          "action": {
+            "const": "replace",
+            "title": "Action",
+            "type": "string"
+          },
+          "place_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Place Id",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "action",
+          "place_id"
+        ],
+        "title": "ReplaceActivity",
         "type": "object"
       },
       "ResetPasswordRequest": {
@@ -4477,6 +4590,65 @@
         ]
       }
     },
+    "/api/v1/trips/{trip_id}/candidates": {
+      "get": {
+        "description": "Up to 3 places near stop `near` of the trip's current version, of the same kind\nand not already in the plan (ITIN-05). They are the planner's own candidates. An\nempty list says why in `reason`. 404 `trip_not_found`, `version_not_found` or\n`activity_not_found`.",
+        "operationId": "list_candidates_api_v1_trips__trip_id__candidates_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "near",
+            "required": true,
+            "schema": {
+              "maxLength": 40,
+              "minLength": 1,
+              "title": "Near",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Candidates",
+        "tags": [
+          "versions"
+        ]
+      }
+    },
     "/api/v1/trips/{trip_id}/generate": {
       "post": {
         "description": "Start planning the trip in the background (PLAN-01). Returns at once with the job id.\n\n409 `job_active` (details.job_id: the running job), 409 `trip_invalid`,\n409 `coverage_insufficient`, 429 `rate_limited` with `Retry-After` (PLAT-06, or the\nserver's daily cap), 503 `generation_off` when planning is switched off (§20.1),\n503 `service_unavailable` if the job queue is down.",
@@ -4827,7 +4999,7 @@
     },
     "/api/v1/versions/{version_id}/activities/{activity_id}": {
       "patch": {
-        "description": "Change one stop: its time, note or pin, or remove it (ITIN-04).\n\nThe budget and the legs are worked out again with no LLM call (BUD-04). A version\nunder review changes in place; an approved one becomes a new version (§11.3). Send\nthe version's `revision`: 409 `version_changed` if it moved on. 409\n`version_not_current` for an older version. 404 for someone else's version, or\n`activity_not_found`. 403 `demo_read_only` for the demo account.",
+        "description": "Change one stop: its time, note or pin, remove it, move it (T-203) or replace it\nwith one of its 3 nearby candidates (T-204, 422 `not_a_candidate`) (ITIN-04, ITIN-05).\n\nThe budget and the legs are worked out again with no LLM call (BUD-04). A version\nunder review changes in place; an approved one becomes a new version (§11.3). Send\nthe version's `revision`: 409 `version_changed` if it moved on. 409\n`version_not_current` for an older version. 404 for someone else's version, or\n`activity_not_found`. 403 `demo_read_only` for the demo account.",
         "operationId": "edit_activity_api_v1_versions__version_id__activities__activity_id__patch",
         "parameters": [
           {
@@ -4857,6 +5029,7 @@
                   "mapping": {
                     "move": "#/components/schemas/MoveActivity",
                     "remove": "#/components/schemas/RemoveActivity",
+                    "replace": "#/components/schemas/ReplaceActivity",
                     "update": "#/components/schemas/UpdateActivity"
                   },
                   "propertyName": "action"
@@ -4870,6 +5043,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/MoveActivity"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReplaceActivity"
                   }
                 ],
                 "title": "Edit"

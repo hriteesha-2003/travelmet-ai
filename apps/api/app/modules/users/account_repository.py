@@ -32,6 +32,7 @@ BY_USER_ID: tuple[str, ...] = (
     job_events.COLLECTION,
     jobs.COLLECTION,
     versions.COLLECTION,
+    versions.CANDIDATES,
     trips.COLLECTION,
     preferences.COLLECTION,
     resets.COLLECTION,

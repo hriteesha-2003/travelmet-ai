@@ -57,6 +57,7 @@ OWNED: frozenset[Operation] = frozenset(
         ("GET", f"{API}/versions/{{version_id}}"),
         ("POST", f"{API}/versions/{{version_id}}/review"),
         ("PATCH", f"{API}/versions/{{version_id}}/activities/{{activity_id}}"),
+        ("GET", f"{API}/trips/{{trip_id}}/candidates"),
     }
 )
 
@@ -67,6 +68,11 @@ BODIES: dict[Operation, dict[str, object]] = {
         "action": "remove",
         "revision": 0,
     },
+}
+
+# The query an OWNED operation needs, with the same {placeholders} as paths.
+QUERIES: dict[Operation, dict[str, str]] = {
+    ("GET", f"{API}/trips/{{trip_id}}/candidates"): {"near": "{activity_id}"},
 }
 
 ALL: frozenset[Operation] = PUBLIC | SIGNED_IN | OWNER_LISTS | OWNED

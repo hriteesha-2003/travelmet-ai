@@ -3,7 +3,8 @@
 Asks OSRM for each day's route line (the adapter falls back to straight segments,
 labelled approximate: MAP-06), builds the itinerary version from the state
 (app/planning/version.py), stores it and points the trip at it (§11.3). Status is
-`proposed`, or `needs_review` while a critical issue is open (PLAN-08).
+`proposed`, or `needs_review` while a critical issue is open (PLAN-08). The candidates
+are kept for the trip as ready replacements (T-204).
 
 Idempotent per job (§17): if the worker dies after the version is stored but before
 this step's checkpoint is, arq runs the job again, the graph repeats this step, and
@@ -18,10 +19,10 @@ from langgraph.runtime import Runtime
 
 from app.core.db import Document
 from app.integrations.routing import Point, Route
-from app.modules.itinerary.schemas import VersionStatus
+from app.modules.itinerary.schemas import CandidatePool, VersionStatus
 from app.planning.deps import PlanDeps, Routing, step
 from app.planning.state import PlanState, Saved
-from app.planning.version import build_version
+from app.planning.version import alternatives, build_version
 
 NODE = "save_version"
 
@@ -49,6 +50,19 @@ async def save_version(state: PlanState, runtime: Runtime[PlanDeps]) -> PlanStat
         )
         await services.trips.set_current_version(
             user_id=job.user_id, trip_id=job.trip_id, version_id=saved.version_id, now=now
+        )
+        pool = CandidatePool(
+            trip_id=job.trip_id,
+            user_id=job.user_id,
+            job_id=job.job_id,
+            places=alternatives(state),
+            meals={meal: price for meal, price in state["costs"].meals.items()},
+            saved_at=now,
+        )
+        await services.versions.save_candidates(
+            user_id=job.user_id,
+            trip_id=job.trip_id,
+            pool={**pool.model_dump(mode="json"), "saved_at": now},
         )
     severities = [f.severity for f in state["issues"].findings]
     await job.progress.node(

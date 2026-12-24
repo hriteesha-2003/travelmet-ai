@@ -52,6 +52,7 @@ class Versions(Protocol):
     async def supersede_approved(
         self, *, user_id: str, trip_id: str, keep: str, now: datetime
     ) -> int: ...
+    async def save_candidates(self, *, user_id: str, trip_id: str, pool: Document) -> None: ...
 
 
 class Datasets(Protocol):
