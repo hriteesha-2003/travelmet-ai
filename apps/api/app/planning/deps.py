@@ -30,7 +30,7 @@ from app.planning.workflow import LLM_FAILURES, JobContext, PlanningFailed, llm_
 class Trips(Protocol):
     async def get(self, *, user_id: str, trip_id: str) -> Document | None: ...
     async def set_current_version(
-        self, *, user_id: str, trip_id: str, version_id: str, now: datetime
+        self, *, user_id: str, trip_id: str, version_id: str, now: datetime, fresh: bool = False
     ) -> bool: ...
     async def set_review_outcome(
         self,

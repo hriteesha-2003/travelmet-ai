@@ -65,8 +65,16 @@ async def save_version(state: PlanState, runtime: Runtime[PlanDeps]) -> PlanStat
         saved = await services.versions.save_generated(
             user_id=job.user_id, trip_id=job.trip_id, job_id=job.job_id, build=document
         )
+        # T-210: a plan of every day is made from the trip as it is now, so it is no
+        # longer out of date. One day planned again leaves the others as they were.
+        regen = state.get("regeneration")
+        everything = regen is None or len(regen.targets) == len(regen.days)
         await services.trips.set_current_version(
-            user_id=job.user_id, trip_id=job.trip_id, version_id=saved.version_id, now=now
+            user_id=job.user_id,
+            trip_id=job.trip_id,
+            version_id=saved.version_id,
+            now=now,
+            fresh=everything,
         )
         pool = CandidatePool(
             trip_id=job.trip_id,

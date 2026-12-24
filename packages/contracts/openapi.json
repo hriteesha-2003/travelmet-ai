@@ -3247,6 +3247,190 @@
         "title": "TripPage",
         "type": "object"
       },
+      "TripUpdate": {
+        "additionalProperties": false,
+        "description": "`PATCH /trips/{id}`: only the fields sent change, with the same rules as when\nthe trip was made. `origin` and `notes` can be cleared with null.",
+        "properties": {
+          "budget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Budget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "days": {
+            "anyOf": [
+              {
+                "maximum": 7.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "destination": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DestinationInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "interests": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "history",
+                    "culture",
+                    "art",
+                    "food",
+                    "nature",
+                    "shopping",
+                    "photography",
+                    "nightlife"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 5,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interests"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Display only",
+            "title": "Origin"
+          },
+          "pace": {
+            "anyOf": [
+              {
+                "enum": [
+                  "relaxed",
+                  "balanced",
+                  "packed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pace"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "stay_tier": {
+            "anyOf": [
+              {
+                "enum": [
+                  "budget",
+                  "mid_range",
+                  "premium"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stay Tier"
+          },
+          "style": {
+            "anyOf": [
+              {
+                "enum": [
+                  "cultural",
+                  "foodie",
+                  "outdoors",
+                  "budget",
+                  "family"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Style"
+          },
+          "transport": {
+            "anyOf": [
+              {
+                "enum": [
+                  "walking",
+                  "public_transit",
+                  "taxi",
+                  "mixed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transport"
+          },
+          "travellers": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Travellers"
+          }
+        },
+        "title": "TripUpdate",
+        "type": "object"
+      },
       "UpdateActivity": {
         "additionalProperties": false,
         "properties": {
@@ -4819,6 +5003,45 @@
       }
     },
     "/api/v1/trips/{trip_id}": {
+      "delete": {
+        "description": "Delete the trip with its versions, jobs, events and model calls (TRIP-06).\n404 `trip_not_found`, 409 `job_running` while a plan is being made, 403\n`demo_read_only`.",
+        "operationId": "delete_trip_api_v1_trips__trip_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Trip",
+        "tags": [
+          "trips"
+        ]
+      },
       "get": {
         "description": "One trip. 404 `trip_not_found` if it doesn't exist or isn't yours.",
         "operationId": "get_trip_api_v1_trips__trip_id__get",
@@ -4861,6 +5084,62 @@
           }
         ],
         "summary": "Get Trip",
+        "tags": [
+          "trips"
+        ]
+      },
+      "patch": {
+        "description": "Change the trip's details (TRIP-05). Send only what changes. Changing the\ndestination, dates, travellers or budget of a planned trip sets `out_of_date`.\n404 `trip_not_found`, 409 `job_running`, 422 `validation_error`, 403\n`demo_read_only`.",
+        "operationId": "update_trip_api_v1_trips__trip_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TripUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trip"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Trip",
         "tags": [
           "trips"
         ]

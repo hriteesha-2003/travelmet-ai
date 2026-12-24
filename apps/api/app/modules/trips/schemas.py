@@ -6,9 +6,16 @@ checked in the service and reported in the same format.
 """
 
 from datetime import date, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from app.core.provenance import SourceRef
 from app.modules.destinations.schemas import CoverageTier
@@ -98,6 +105,50 @@ class TripCreate(BaseModel):
         if len(set(value)) != len(value):
             raise ValueError("Pick each interest once.")
         return value
+
+
+# T-210 (TRIP-05): changing one of these makes the current plan out of date.
+PLAN_INPUTS = ("destination", "start_date", "days", "travellers", "budget")
+
+
+class TripUpdate(BaseModel):
+    """`PATCH /trips/{id}`: only the fields sent change, with the same rules as when
+    the trip was made. `origin` and `notes` can be cleared with null."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    destination: DestinationInput | None = None
+    origin: str | None = Field(default=None, max_length=100, description="Display only")
+    start_date: date | None = None
+    days: int | None = Field(default=None, ge=MIN_DAYS, le=MAX_DAYS)
+    travellers: int | None = Field(default=None, ge=MIN_TRAVELLERS, le=MAX_TRAVELLERS)
+    budget: Budget | None = None
+    style: Style | None = None
+    interests: list[Interest] | None = Field(default=None, min_length=1, max_length=MAX_INTERESTS)
+    pace: Pace | None = None
+    stay_tier: StayTier | None = None
+    transport: Transport | None = None
+    notes: str | None = Field(default=None, max_length=MAX_NOTES)
+
+    @field_validator("origin", "notes")
+    @classmethod
+    def blank_is_none(cls, value: str | None) -> str | None:
+        return TripCreate.blank_is_none(value)
+
+    @field_validator("interests")
+    @classmethod
+    def no_repeats(cls, value: list[Interest] | None) -> list[Interest] | None:
+        return None if value is None else TripCreate.no_repeats(value)
+
+    @model_validator(mode="after")
+    def _something_and_no_null_required(self) -> Self:
+        if not self.model_fields_set:
+            raise ValueError("Change at least one field.")
+        nullable = {"origin", "notes"}
+        cleared = [f for f in self.model_fields_set - nullable if getattr(self, f) is None]
+        if cleared:
+            raise ValueError(f"{', '.join(sorted(cleared))} can't be empty.")
+        return self
 
 
 class TripDestination(BaseModel):

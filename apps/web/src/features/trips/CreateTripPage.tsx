@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { Button } from "@/design-system/primitives/button";
 import { DateRangePicker } from "@/design-system/primitives/date-range-picker";
@@ -34,7 +34,9 @@ import { ToggleChip } from "@/design-system/primitives/chip";
 import { DestinationCombobox } from "@/features/destinations/DestinationCombobox";
 import { placeLabel } from "@/features/destinations/place-label";
 import { useCoverageCheck } from "@/features/destinations/useCoverageCheck";
-import { apiFetch } from "@/lib/api/client";
+import { ApiError, apiFetch } from "@/lib/api/client";
+import { ErrorState } from "@/design-system/primitives/states";
+import { useTrip } from "./useTrips";
 import type { PreferencesRead, Trip, TripCreate } from "@/lib/api/generated";
 import { PageLoading } from "@/app/PageLoading";
 import { formFromPreferences, usePreferences } from "@/features/preferences/preferences";
@@ -65,6 +67,8 @@ import {
   STYLE_LABEL,
   TRANSPORT_LABEL,
   byControl,
+  editBody,
+  formFromTrip,
   localDate,
   serverFieldErrors,
   toRequest,
@@ -158,16 +162,40 @@ export function CreateTripPage() {
   return <CreateTripForm preferences={preferences.data?.saved_at ? preferences.data : null} />;
 }
 
-function CreateTripForm({ preferences }: { preferences: PreferencesRead | null }) {
+/**
+ * Edit a saved trip's details (TRIP-05, T-210): the same form and rules, starting from
+ * the trip. Changing what a plan was made from marks the plan out of date (the API
+ * decides, from what actually changed).
+ */
+export function EditTripPage() {
+  const { tripId = "" } = useParams();
+  const trip = useTrip(tripId);
+  if (trip.isPending) return <PageLoading />;
+  if (!trip.data) {
+    const notFound = trip.error instanceof ApiError && trip.error.status === 404;
+    return (
+      <main id="main" className="mx-auto max-w-3xl px-6 py-10 outline-none">
+        <ErrorState
+          title={notFound ? "We couldn't find this trip" : "We couldn't load this trip"}
+          description={notFound ? undefined : "Please try again in a moment."}
+          requestId={trip.error instanceof ApiError ? trip.error.requestId : null}
+        />
+      </main>
+    );
+  }
+  return <CreateTripForm preferences={null} editing={trip.data} />;
+}
+
+function CreateTripForm({ preferences, editing }: { preferences: PreferencesRead | null; editing?: Trip }) {
   const [params] = useSearchParams();
   // A search handed over from the landing page (S1, T-132), or ?destination= from a suggestion.
   // It wins over saved preferences: it's what the user just asked for.
   const [handoff] = useState(() => prefillFrom(params));
-  const [form, setForm] = useState<TripForm>(() => ({
-    ...EMPTY_FORM,
-    ...formFromPreferences(preferences ?? undefined),
-    ...handoff.form,
-  }));
+  const [form, setForm] = useState<TripForm>(() =>
+    editing
+      ? formFromTrip(editing)
+      : { ...EMPTY_FORM, ...formFromPreferences(preferences ?? undefined), ...handoff.form },
+  );
   // TRIP-08: the picked place's Map-only / Insufficient tier, counted by the API (T-134).
   const coverage = useCoverageCheck(form.destination);
   const shown: TripForm = { ...form, destination: coverage.place };
@@ -193,9 +221,21 @@ function CreateTripForm({ preferences }: { preferences: PreferencesRead | null }
 
   const save = useMutation({
     mutationFn: (body: TripCreate) =>
-      apiFetch<Trip>("/trips", { method: "POST", body: JSON.stringify(body) }),
+      editing
+        ? apiFetch<Trip>(`/trips/${editing.id}`, { method: "PATCH", body: JSON.stringify(editBody(body, editing)) })
+        : apiFetch<Trip>("/trips", { method: "POST", body: JSON.stringify(body) }),
     onSuccess: (trip) => {
       void queryClient.invalidateQueries({ queryKey: ["trips"] });
+      if (editing) {
+        queryClient.setQueryData(["trip", trip.id], trip);
+        toast.success(
+          trip.out_of_date && !editing.out_of_date
+            ? "Trip details saved. The plan was made before this change: plan again to match it."
+            : "Trip details saved.",
+        );
+        navigate(`/trips/${trip.id}`);
+        return;
+      }
       toast.success(`Trip to ${trip.destination.name} saved as a draft.`);
       navigate("/dashboard");
     },
@@ -265,7 +305,7 @@ function CreateTripForm({ preferences }: { preferences: PreferencesRead | null }
       className="w-full"
       loading={save.isPending}
     >
-      Save trip
+      {editing ? "Save changes" : "Save trip"}
     </Button>
   );
 
@@ -273,18 +313,20 @@ function CreateTripForm({ preferences }: { preferences: PreferencesRead | null }
     <div className="min-h-screen pb-28 lg:pb-0">
       <header className="flex items-center gap-4 border-b border-line bg-surface px-6 py-4">
         <Button variant="ghost" size="sm" asChild>
-          <Link to="/dashboard">
+          <Link to={editing ? `/trips/${editing.id}` : "/dashboard"}>
             <ArrowLeft aria-hidden="true" />
-            Dashboard
+            {editing ? "Back to the trip" : "Dashboard"}
           </Link>
         </Button>
         <span className="font-display text-h3 text-ink-900">Travelmet AI</span>
       </header>
 
       <main id="main" className="outline-none mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        <h1 className="font-display text-h1 text-ink-900">Plan a trip</h1>
+        <h1 className="font-display text-h1 text-ink-900">{editing ? "Edit your trip" : "Plan a trip"}</h1>
         <p className="mt-2 text-ink-600">
-          Tell us the basics. You'll review the plan before anything is final.
+          {editing
+            ? "Changing the destination, dates, travellers or budget marks the current plan out of date."
+            : "Tell us the basics. You'll review the plan before anything is final."}
         </p>
         {preferences && (
           <p className="mt-2 text-small text-ink-600">

@@ -193,12 +193,14 @@ class FakeTrips:
         return dict(doc) if doc and doc["user_id"] == user_id else None
 
     async def set_current_version(
-        self, *, user_id: str, trip_id: str, version_id: str, now: datetime
+        self, *, user_id: str, trip_id: str, version_id: str, now: datetime, fresh: bool = False
     ) -> bool:
         doc = self.docs.get(trip_id)
         if doc is None or doc["user_id"] != user_id:
             return False
         doc["current_version_id"] = version_id
+        if fresh:
+            doc["out_of_date"] = False
         return True
 
     async def set_review_outcome(

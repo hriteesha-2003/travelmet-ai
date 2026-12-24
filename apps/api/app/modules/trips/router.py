@@ -6,7 +6,7 @@ another user's trip is a 404, never a 403 (AUTH-04).
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Query, Response, status
 
 from app.core.clock import ClockDep
 from app.integrations.places import PlacesDep
@@ -15,8 +15,9 @@ from app.modules.auth.dependencies import CurrentUserDep
 from app.modules.destinations.repository import DestinationRepoDep
 from app.modules.jobs.repository import JobRepoDep
 from app.modules.trips import service
+from app.modules.trips.deletion import TripDeletionDep
 from app.modules.trips.repository import Group, TripRepoDep
-from app.modules.trips.schemas import Trip, TripCreate, TripPage
+from app.modules.trips.schemas import Trip, TripCreate, TripPage, TripUpdate
 
 router = APIRouter(prefix="/trips", tags=["trips"])
 
@@ -74,3 +75,44 @@ async def get_trip(
 ) -> Trip:
     """One trip. 404 `trip_not_found` if it doesn't exist or isn't yours."""
     return await service.get(repo, jobs, user_id=user.id, trip_id=trip_id, now=clock())
+
+
+@router.patch("/{trip_id}")
+async def update_trip(
+    trip_id: str,
+    body: TripUpdate,
+    user: CurrentUserDep,
+    repo: TripRepoDep,
+    jobs: JobRepoDep,
+    destinations: DestinationRepoDep,
+    time_zones: TimeZonesDep,
+    places: PlacesDep,
+    clock: ClockDep,
+) -> Trip:
+    """Change the trip's details (TRIP-05). Send only what changes. Changing the
+    destination, dates, travellers or budget of a planned trip sets `out_of_date`.
+    404 `trip_not_found`, 409 `job_running`, 422 `validation_error`, 403
+    `demo_read_only`."""
+    return await service.update(
+        repo,
+        jobs,
+        destinations,
+        time_zones,
+        places,
+        user_id=user.id,
+        role=user.role,
+        trip_id=trip_id,
+        body=body,
+        now=clock(),
+    )
+
+
+@router.delete("/{trip_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_trip(
+    trip_id: str, user: CurrentUserDep, repo: TripRepoDep, deletion: TripDeletionDep
+) -> Response:
+    """Delete the trip with its versions, jobs, events and model calls (TRIP-06).
+    404 `trip_not_found`, 409 `job_running` while a plan is being made, 403
+    `demo_read_only`."""
+    await service.delete(repo, deletion, user_id=user.id, role=user.role, trip_id=trip_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

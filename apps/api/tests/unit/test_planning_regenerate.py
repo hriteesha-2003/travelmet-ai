@@ -167,3 +167,32 @@ def test_pace_modifiers_move_the_pace_one_step(modifier: str, pace: str) -> None
     assert request["trip"]["pace"] == pace
     limit = {"relaxed": 3, "packed": 6}[pace]
     assert request["rules"]["max_activities"] == limit
+
+
+# --- T-210: out of date (TRIP-05) ---------------------------------------------------------
+
+
+def trip_of(world: World) -> dict[str, Any]:
+    doc: dict[str, Any] = world.trip_store.docs[str(world.trip["_id"])]
+    return doc
+
+
+def test_a_plan_of_every_day_is_no_longer_out_of_date() -> None:
+    world, v1 = planned_once()
+    trip_of(world)["out_of_date"] = True  # the trip's details changed since
+    regenerate_trip(world, v1, "more_relaxed")
+    assert trip_of(world)["out_of_date"] is False
+
+
+def test_one_day_planned_again_leaves_the_plan_out_of_date() -> None:
+    world, v1 = planned_once()
+    trip_of(world)["out_of_date"] = True
+    regenerate(world, v1, day=2)
+    assert trip_of(world)["out_of_date"] is True  # days 1 and 3 were planned from the old trip
+
+
+def test_a_first_plan_clears_it_too() -> None:
+    world = World()
+    trip_of(world)["out_of_date"] = True
+    run(world)
+    assert trip_of(world)["out_of_date"] is False

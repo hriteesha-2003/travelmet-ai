@@ -2,7 +2,7 @@ import { differenceInCalendarDays, format } from "date-fns";
 import type { DateRange } from "react-day-picker";
 
 import { ApiError } from "@/lib/api/client";
-import type { DestinationSuggestion, TripCreate } from "@/lib/api/generated";
+import type { DestinationSuggestion, Trip, TripCreate, TripUpdate } from "@/lib/api/generated";
 
 import {
   type Currency,
@@ -192,4 +192,50 @@ export function formatMoney(text: string, currency: Currency): string | null {
     currency,
     maximumFractionDigits: digits,
   }).format(amount.minor / 10 ** digits);
+}
+
+/** A saved trip's destination as the destination picker holds a search result (T-210). */
+export function placeOf(trip: Trip): DestinationSuggestion {
+  const d = trip.destination;
+  return {
+    name: d.name,
+    region: d.region,
+    country: d.country,
+    country_code: d.country_code,
+    lat: d.lat,
+    lon: d.lon,
+    osm_id: d.osm_id,
+    kind: null,
+    source: d.source,
+    time_zone: { value: d.tz, source: { type: "derived", name: "Saved with the trip", status: "verified" } },
+    coverage: { tier: d.tier, curated_slug: d.slug },
+  };
+}
+
+/** The form for editing a saved trip: its own values (TRIP-05, T-210). */
+export function formFromTrip(trip: Trip): TripForm {
+  const digits = minorDigits(trip.budget.currency);
+  return {
+    destination: placeOf(trip),
+    origin: trip.origin ?? "",
+    dates: { from: localDate(trip.start_date), to: localDate(trip.end_date) },
+    travellers: trip.travellers,
+    budget: String(trip.budget.amount_minor / 10 ** digits),
+    currency: trip.budget.currency as Currency,
+    style: trip.style,
+    interests: trip.interests,
+    pace: trip.pace,
+    stayTier: trip.stay_tier,
+    transport: trip.transport,
+    notes: trip.notes ?? "",
+  };
+}
+
+/** A PATCH body: the form's values, without the destination when it is the saved one,
+ * so its time zone and coverage stay as they were worked out. */
+export function editBody(body: TripCreate, trip: Trip): TripUpdate {
+  const d = trip.destination;
+  const same = body.destination.lat === d.lat && body.destination.lon === d.lon && body.destination.name === d.name;
+  const { destination, ...rest } = body;
+  return same ? rest : { ...rest, destination };
 }

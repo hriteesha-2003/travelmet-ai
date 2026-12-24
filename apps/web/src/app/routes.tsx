@@ -14,7 +14,7 @@ import { OnboardingPage } from "@/features/preferences/OnboardingPage";
 import { ProfilePage } from "@/features/profile/ProfilePage";
 import { VersionHistoryPage } from "@/features/history/VersionHistoryPage";
 import { TripReviewPage } from "@/features/review/TripReviewPage";
-import { CreateTripPage } from "@/features/trips/CreateTripPage";
+import { CreateTripPage, EditTripPage } from "@/features/trips/CreateTripPage";
 
 import { DashboardPage } from "./DashboardPage";
 import { PageLoading } from "./PageLoading";
@@ -68,6 +68,14 @@ export const routes: RouteObject[] = [
             element: (
               <ReadOnlyInDemo title="The demo can't plan new trips">
                 <CreateTripPage />
+              </ReadOnlyInDemo>
+            ),
+          },
+          {
+            path: "/trips/:tripId/edit", // TRIP-05 (T-210)
+            element: (
+              <ReadOnlyInDemo title="The demo's trips can't be changed">
+                <EditTripPage />
               </ReadOnlyInDemo>
             ),
           },

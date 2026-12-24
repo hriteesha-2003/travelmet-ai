@@ -113,6 +113,10 @@ Then, per screen:
 - [ ] A stop's photo has alt text; its Wikipedia and Commons credits are links that say
       they open another site (T-207).
 
+- [ ] "Edit trip" opens the trip form with its values; "Delete trip" opens a dialog
+      with focus inside, "Keep the trip" and Escape close it (T-210).
+- [ ] The stepper's − and + never submit the form they sit in (T-210 fix).
+
 **S12 Version history**
 - [ ] "Version history" in the trip header is reachable. Each version is a list item
       with its heading, origin and what changed read in order.

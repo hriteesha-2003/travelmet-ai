@@ -11,7 +11,7 @@ from typing import Annotated, Any, Literal
 
 from bson import ObjectId
 from fastapi import Depends
-from pymongo import ASCENDING, DESCENDING, IndexModel
+from pymongo import ASCENDING, DESCENDING, IndexModel, ReturnDocument
 
 from app.core.db import Database, DbDep, Document
 from app.core.ownership import owned_filter, owner_filter
@@ -78,16 +78,33 @@ class TripRepository:
         return result.modified_count == 1
 
     async def set_current_version(
-        self, *, user_id: str, trip_id: str, version_id: str, now: datetime
+        self, *, user_id: str, trip_id: str, version_id: str, now: datetime, fresh: bool = False
     ) -> bool:
-        """Point the trip at its newest version (§11.3). Saving it again is harmless."""
+        """Point the trip at its newest version (§11.3). Saving it again is harmless.
+        `fresh`: the version was planned from the trip as it is, so it is no longer
+        out of date (T-210)."""
         query = owned_filter(user_id=user_id, resource_id=trip_id)
         if query is None:
             return False
-        result = await self._trips.update_one(
-            query, {"$set": {"current_version_id": version_id, "updated_at": now}}
-        )
+        changes: Document = {"current_version_id": version_id, "updated_at": now}
+        if fresh:
+            changes["out_of_date"] = False
+        result = await self._trips.update_one(query, {"$set": changes})
         return result.matched_count == 1
+
+    async def update(
+        self, *, user_id: str, trip_id: str, changes: Document, now: datetime
+    ) -> Document | None:
+        """Change a trip's details (T-210) unless a plan is being made; the trip after,
+        or None if it is gone or being planned."""
+        query = owned_filter(user_id=user_id, resource_id=trip_id)
+        if query is None:
+            return None
+        return await self._trips.find_one_and_update(
+            {**query, "status": {"$ne": "planning"}},
+            {"$set": {**changes, "updated_at": now}},
+            return_document=ReturnDocument.AFTER,
+        )
 
     async def set_review_outcome(
         self,

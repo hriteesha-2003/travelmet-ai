@@ -328,6 +328,23 @@ const SCREENS = [
     steps: [{ click: "Edit stop" }, { wait: "Your note" }, { click: "Remove stop" }, { wait: "Keep it" }],
   },
   {
+    name: "S5 edit trip",
+    path: "/trips/t1/edit",
+    api: { ...signedIn, "GET /trips/t1": ok(trip({ status: "approved", current_version_id: "v1", approved_version_id: "v1" })), "GET /destinations/supported": ok([]) },
+    ready: "Edit your trip",
+  },
+  {
+    name: "S8 delete trip dialog, plan out of date",
+    path: "/trips/t1",
+    api: {
+      ...signedIn,
+      "GET /trips/t1": ok(trip({ status: "approved", current_version_id: "v1", approved_version_id: "v1", out_of_date: true })),
+      "GET /versions/v1": ok(version("jaipur_proposed", { status: "approved" })),
+    },
+    ready: "details changed after this plan was made",
+    steps: [{ click: "Delete trip" }, { wait: "Keep the trip" }],
+  },
+  {
     name: "S12 version history, restore asked",
     path: "/trips/t1/versions",
     api: {

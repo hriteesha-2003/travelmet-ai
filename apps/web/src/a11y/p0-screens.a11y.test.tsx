@@ -96,7 +96,8 @@ afterEach(() => {
   setAccessToken(null);
 });
 
-describe("P0 screens have no axe violations (T-406, NFR-007)", () => {
+// axe walks the whole page: a busy machine needs more than the 5 s default.
+describe("P0 screens have no axe violations (T-406, NFR-007)", { timeout: 20_000 }, () => {
   it("S1 landing", async () => {
     fakeApi({ "POST /auth/refresh": SIGNED_OUT });
     renderApp("/");
@@ -330,6 +331,30 @@ describe("P0 screens have no axe violations (T-406, NFR-007)", () => {
     fireEvent.click(screen.getAllByRole("button", { name: /^Edit / })[0]!);
     fireEvent.click(await screen.findByRole("button", { name: "Remove stop" }));
     await screen.findByRole("button", { name: "Keep it" });
+    await expectNoViolations();
+  });
+
+  it("S8 an out-of-date plan, the delete dialog open (T-210)", async () => {
+    fakeApi({
+      ...signedIn,
+      "GET /trips/t1": ok(jaipurTrip({ out_of_date: true })),
+      "GET /versions/v1": ok(goldenVersion("jaipur_proposed", { status: "approved" })),
+    });
+    renderApp("/trips/t1");
+    await screen.findByText(/details changed after this plan was made/);
+    fireEvent.click(screen.getByRole("button", { name: "Delete trip" }));
+    await screen.findByRole("button", { name: "Keep the trip" });
+    await expectNoViolations();
+  });
+
+  it("S5 editing a trip (T-210)", async () => {
+    fakeApi({
+      ...signedIn,
+      "GET /trips/t1": ok(jaipurTrip()),
+      "GET /destinations/supported": ok([]),
+    });
+    renderApp("/trips/t1/edit");
+    await screen.findByRole("heading", { name: "Edit your trip" });
     await expectNoViolations();
   });
 

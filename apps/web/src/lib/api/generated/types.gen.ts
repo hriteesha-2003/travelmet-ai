@@ -1579,6 +1579,59 @@ export type TripPage = {
 };
 
 /**
+ * TripUpdate
+ *
+ * `PATCH /trips/{id}`: only the fields sent change, with the same rules as when
+ * the trip was made. `origin` and `notes` can be cleared with null.
+ */
+export type TripUpdate = {
+    budget?: Budget | null;
+    /**
+     * Days
+     */
+    days?: number | null;
+    destination?: DestinationInput | null;
+    /**
+     * Interests
+     */
+    interests?: Array<'history' | 'culture' | 'art' | 'food' | 'nature' | 'shopping' | 'photography' | 'nightlife'> | null;
+    /**
+     * Notes
+     */
+    notes?: string | null;
+    /**
+     * Origin
+     *
+     * Display only
+     */
+    origin?: string | null;
+    /**
+     * Pace
+     */
+    pace?: 'relaxed' | 'balanced' | 'packed' | null;
+    /**
+     * Start Date
+     */
+    start_date?: string | null;
+    /**
+     * Stay Tier
+     */
+    stay_tier?: 'budget' | 'mid_range' | 'premium' | null;
+    /**
+     * Style
+     */
+    style?: 'cultural' | 'foodie' | 'outdoors' | 'budget' | 'family' | null;
+    /**
+     * Transport
+     */
+    transport?: 'walking' | 'public_transit' | 'taxi' | 'mixed' | null;
+    /**
+     * Travellers
+     */
+    travellers?: number | null;
+};
+
+/**
  * UpdateActivity
  */
 export type UpdateActivity = {
@@ -2453,6 +2506,36 @@ export type CreateTripApiV1TripsPostResponses = {
 
 export type CreateTripApiV1TripsPostResponse = CreateTripApiV1TripsPostResponses[keyof CreateTripApiV1TripsPostResponses];
 
+export type DeleteTripApiV1TripsTripIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+    };
+    query?: never;
+    url: '/api/v1/trips/{trip_id}';
+};
+
+export type DeleteTripApiV1TripsTripIdDeleteErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type DeleteTripApiV1TripsTripIdDeleteError = DeleteTripApiV1TripsTripIdDeleteErrors[keyof DeleteTripApiV1TripsTripIdDeleteErrors];
+
+export type DeleteTripApiV1TripsTripIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteTripApiV1TripsTripIdDeleteResponse = DeleteTripApiV1TripsTripIdDeleteResponses[keyof DeleteTripApiV1TripsTripIdDeleteResponses];
+
 export type GetTripApiV1TripsTripIdGetData = {
     body?: never;
     path: {
@@ -2482,6 +2565,36 @@ export type GetTripApiV1TripsTripIdGetResponses = {
 };
 
 export type GetTripApiV1TripsTripIdGetResponse = GetTripApiV1TripsTripIdGetResponses[keyof GetTripApiV1TripsTripIdGetResponses];
+
+export type UpdateTripApiV1TripsTripIdPatchData = {
+    body: TripUpdate;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+    };
+    query?: never;
+    url: '/api/v1/trips/{trip_id}';
+};
+
+export type UpdateTripApiV1TripsTripIdPatchErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdateTripApiV1TripsTripIdPatchError = UpdateTripApiV1TripsTripIdPatchErrors[keyof UpdateTripApiV1TripsTripIdPatchErrors];
+
+export type UpdateTripApiV1TripsTripIdPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: Trip;
+};
+
+export type UpdateTripApiV1TripsTripIdPatchResponse = UpdateTripApiV1TripsTripIdPatchResponses[keyof UpdateTripApiV1TripsTripIdPatchResponses];
 
 export type ListCandidatesApiV1TripsTripIdCandidatesGetData = {
     body?: never;

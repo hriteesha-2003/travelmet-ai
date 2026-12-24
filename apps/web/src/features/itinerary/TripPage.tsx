@@ -1,4 +1,4 @@
-import { ArrowLeft, History } from "lucide-react";
+import { ArrowLeft, History, Pencil } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router";
 
@@ -9,6 +9,7 @@ import { useIsDemo } from "@/features/auth/auth-context";
 import { useSupportedDestinations } from "@/features/destinations/useSupportedDestinations";
 import { PlanTripButton } from "@/features/planning/PlanTripButton";
 import { planningPath } from "@/features/planning/usePlanning";
+import { DeleteTrip } from "@/features/trips/DeleteTrip";
 import { useTrip } from "@/features/trips/useTrips";
 import { ApiError } from "@/lib/api/client";
 import type { Trip, VersionRead } from "@/lib/api/generated";
@@ -27,8 +28,16 @@ function Notice({ children, action }: { children: ReactNode; action: ReactNode }
   );
 }
 
-/** What is happening to the trip besides the plan shown: a newer plan, or one being made. */
-function TripNotice({ trip }: { trip: Trip }) {
+/** What is happening to the trip besides the plan shown: a newer plan, one being made,
+ * or details changed since the plan was made (TRIP-05, T-210). */
+function TripNotice({ trip, demo }: { trip: Trip; demo: boolean }) {
+  if (trip.out_of_date && trip.current_version_id && trip.status !== "planning") {
+    return (
+      <Notice action={demo ? null : <PlanTripButton tripId={trip.id} destination={trip.destination.name} />}>
+        The trip's details changed after this plan was made. Plan again to match them; pinned stops aren't kept.
+      </Notice>
+    );
+  }
   if (trip.status === "in_review" && trip.current_version_id) {
     return (
       <Notice
@@ -101,7 +110,7 @@ export function TripPage() {
     const plannable = !demo && trip.data.status === "draft" && trip.data.destination.tier !== "insufficient";
     body = (
       <>
-        <TripNotice trip={trip.data} />
+        <TripNotice trip={trip.data} demo={demo} />
         {/* §8.7: say why an Insufficient trip can't be planned, and where can. */}
         {insufficient && <CoverageBanner tier="insufficient" supported={supported.data} className="mb-6" />}
         <EmptyState
@@ -114,7 +123,7 @@ export function TripPage() {
   } else {
     body = (
       <>
-        <TripNotice trip={trip.data} />
+        <TripNotice trip={trip.data} demo={demo} />
         <EditableWorkspace trip={trip.data} version={version.data} demo={demo} />
       </>
     );
@@ -127,12 +136,21 @@ export function TripPage() {
           <ArrowLeft aria-hidden="true" />
           Your trips
         </Link>
-        {versionId && (
-          <Link to={`/trips/${tripId}/versions`} className={buttonVariants({ variant: "ghost", size: "sm" })}>
-            <History aria-hidden="true" />
-            Version history
-          </Link>
-        )}
+        <div className="flex flex-wrap items-center gap-1">
+          {versionId && (
+            <Link to={`/trips/${tripId}/versions`} className={buttonVariants({ variant: "ghost", size: "sm" })}>
+              <History aria-hidden="true" />
+              Version history
+            </Link>
+          )}
+          {trip.data && !demo && trip.data.status !== "planning" && (
+            <Link to={`/trips/${tripId}/edit`} className={buttonVariants({ variant: "ghost", size: "sm" })}>
+              <Pencil aria-hidden="true" />
+              Edit trip
+            </Link>
+          )}
+          {trip.data && !demo && <DeleteTrip trip={trip.data} />}
+        </div>
       </header>
       <main id="main" className="outline-none mx-auto max-w-3xl px-6 xl:max-w-7xl py-10">{body}</main>
     </div>

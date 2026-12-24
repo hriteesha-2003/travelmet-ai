@@ -35,11 +35,13 @@ class MemoryTrips:
         return dict(doc) if doc else None
 
     async def set_current_version(
-        self, *, user_id: str, trip_id: str, version_id: str, now: datetime
+        self, *, user_id: str, trip_id: str, version_id: str, now: datetime, fresh: bool = False
     ) -> bool:
         doc = self._mine(user_id, trip_id)
         if doc is not None:
             doc["current_version_id"] = version_id
+            if fresh:
+                doc["out_of_date"] = False
         return doc is not None
 
     async def set_review_outcome(
