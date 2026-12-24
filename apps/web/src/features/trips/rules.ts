@@ -12,7 +12,8 @@ import type { Budget, TripCreate } from "@/lib/api/generated";
 
 export const LIMITS = {
   minDays: 1,
-  maxDays: 7, // P0 (D-24)
+  maxDays: 7, // P0 (D-24); the server may allow 14 (TRIP-10): see useMaxDays
+  longestDays: 14, // the most any server allows (TRIP-10)
   minTravellers: 1,
   maxTravellers: 10,
   maxInterests: 5,
@@ -177,7 +178,7 @@ function checkText(value: unknown, max: number, what: string): string | undefine
  * Every rule the API applies to POST /trips, on the request body. Returns one message
  * per invalid field; an empty object means the API should accept it.
  */
-export function validateTrip(body: unknown, now: Date): FieldErrors {
+export function validateTrip(body: unknown, now: Date, maxDays: number = LIMITS.maxDays): FieldErrors {
   const b = record(body) ?? {};
   const errors: FieldErrors = {};
   const set = (field: TripField, message: string | undefined) => {
@@ -188,9 +189,9 @@ export function validateTrip(body: unknown, now: Date): FieldErrors {
   set("start_date", checkStartDate(b.start_date, b.destination, now));
   set(
     "days",
-    isInt(b.days) && b.days >= LIMITS.minDays && b.days <= LIMITS.maxDays
+    isInt(b.days) && b.days >= LIMITS.minDays && b.days <= maxDays
       ? undefined
-      : `Trips can be ${LIMITS.minDays} to ${LIMITS.maxDays} days.`,
+      : `Trips can be ${LIMITS.minDays} to ${maxDays} days.`,
   );
   set(
     "travellers",

@@ -101,7 +101,7 @@ def test_a_place_without_curated_data_is_404(client: TestClient) -> None:
 
 
 @pytest.mark.parametrize(
-    "bad", [{"days": 0}, {"days": 8}, {"travellers": 11}, {"stay_tier": "palace"}, {"slug": "A/B"}]
+    "bad", [{"days": 0}, {"days": 15}, {"travellers": 11}, {"stay_tier": "palace"}, {"slug": "A/B"}]
 )
 def test_out_of_range_questions_are_422(client: TestClient, bad: dict[str, str | int]) -> None:
     assert client.get(URL, params=query(**bad), headers=auth()).status_code == 422

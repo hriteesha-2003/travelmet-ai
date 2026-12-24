@@ -61,6 +61,7 @@ async def generate(
         now=clock(),
         daily_cap=settings.llm_daily_generation_cap,
         live_demo=settings.demo_live_generation,
+        max_days=settings.max_trip_days,
     )
     return JobAccepted(job_id=job_id)
 

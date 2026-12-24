@@ -1597,6 +1597,30 @@ export type TripDestination = {
 };
 
 /**
+ * TripLimits
+ *
+ * GET /trips/limits (T-215): what the trip form checks, as this server sets it.
+ */
+export type TripLimits = {
+    /**
+     * Max Days
+     */
+    max_days: number;
+    /**
+     * Max Travellers
+     */
+    max_travellers: number;
+    /**
+     * Min Days
+     */
+    min_days: number;
+    /**
+     * Min Travellers
+     */
+    min_travellers: number;
+};
+
+/**
  * TripPage
  */
 export type TripPage = {
@@ -2538,6 +2562,31 @@ export type CreateTripApiV1TripsPostResponses = {
 };
 
 export type CreateTripApiV1TripsPostResponse = CreateTripApiV1TripsPostResponses[keyof CreateTripApiV1TripsPostResponses];
+
+export type TripLimitsApiV1TripsLimitsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/trips/limits';
+};
+
+export type TripLimitsApiV1TripsLimitsGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type TripLimitsApiV1TripsLimitsGetError = TripLimitsApiV1TripsLimitsGetErrors[keyof TripLimitsApiV1TripsLimitsGetErrors];
+
+export type TripLimitsApiV1TripsLimitsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: TripLimits;
+};
+
+export type TripLimitsApiV1TripsLimitsGetResponse = TripLimitsApiV1TripsLimitsGetResponses[keyof TripLimitsApiV1TripsLimitsGetResponses];
 
 export type DeleteTripApiV1TripsTripIdDeleteData = {
     body?: never;

@@ -79,6 +79,7 @@ import {
   takesOwnCosts,
 } from "./trip-form";
 import { TripSummary } from "./TripSummary";
+import { useMaxDays } from "./useTripLimits";
 
 const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -263,6 +264,7 @@ function CreateTripForm({ preferences, editing }: { preferences: PreferencesRead
   );
   // TRIP-08: the picked place's Map-only / Insufficient tier, counted by the API (T-134).
   const coverage = useCoverageCheck(form.destination);
+  const maxDays = useMaxDays(); // 7, or 14 with long trips on (TRIP-10, T-215)
   const shown: TripForm = { ...form, destination: coverage.place };
   const [submitted, setSubmitted] = useState(false);
   const [serverErrors, setServerErrors] = useState<
@@ -316,7 +318,7 @@ function CreateTripForm({ preferences, editing }: { preferences: PreferencesRead
 
   // Errors appear after the first try to save, then follow every change.
   const clientErrors = submitted
-    ? byControl(toRequest(form, new Date(), takesOwnCosts(shown.destination)).errors)
+    ? byControl(toRequest(form, new Date(), takesOwnCosts(shown.destination), maxDays).errors)
     : {};
   const errors = { ...serverErrors, ...clientErrors };
   const errorCount = Object.keys(errors).length;
@@ -348,7 +350,7 @@ function CreateTripForm({ preferences, editing }: { preferences: PreferencesRead
     event.preventDefault();
     setSubmitted(true);
     setServerErrors({});
-    const { body, errors: found } = toRequest(form, new Date(), takesOwnCosts(shown.destination));
+    const { body, errors: found } = toRequest(form, new Date(), takesOwnCosts(shown.destination), maxDays);
     if (Object.keys(found).length) {
       focusFirst(byControl(found));
       return;
@@ -440,7 +442,7 @@ function CreateTripForm({ preferences, editing }: { preferences: PreferencesRead
                 control="dates"
                 label="Dates"
                 labelId={ids.dates}
-                hint={`${LIMITS.minDays} to ${LIMITS.maxDays} days. Dates follow the destination's calendar.`}
+                hint={`${LIMITS.minDays} to ${maxDays} days. Dates follow the destination's calendar.`}
                 error={errors.dates}
               >
                 {(describedBy) => (

@@ -8,6 +8,8 @@ Run from apps/api. The quality suite uses the model the worker is configured wit
     .venv/bin/python scripts/run_eval.py                     # both suites; quality
                                                              #   replayed, 3 runs a case
     .venv/bin/python scripts/run_eval.py --suite robustness  # E19–E30 only
+    .venv/bin/python scripts/run_eval.py --suite long        # E31–E33, 8–14 days
+                                                             #   (TRIP-10): never in "all"
     .venv/bin/python scripts/run_eval.py --cases E01,E13 --runs 1
     .venv/bin/python scripts/eval_report.py                  # then docs/eval-report.md
 
@@ -37,7 +39,14 @@ sys.path.insert(0, str(API_DIR))  # the robustness harness lives in tests/eval
 import httpx  # noqa: E402
 
 from app.core.config import Settings, get_settings  # noqa: E402
-from app.evaluation.cases import EVAL_DIR, QUALITY_RUNS, Case, Curated, load_cases  # noqa: E402
+from app.evaluation.cases import (  # noqa: E402
+    EVAL_DIR,
+    QUALITY_RUNS,
+    Case,
+    Curated,
+    load_cases,
+    load_long_cases,
+)
 from app.evaluation.fixtures import Fixture  # noqa: E402
 from app.evaluation.outcome import check  # noqa: E402
 from app.evaluation.runner import SEED, Environment, LiveAdapters, run_quality  # noqa: E402
@@ -60,7 +69,7 @@ FIXTURES = EVAL_DIR / "fixtures"
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--suite", choices=["all", "quality", "robustness"], default="all")
+    parser.add_argument("--suite", choices=["all", "quality", "robustness", "long"], default="all")
     parser.add_argument("--cases", help="comma-separated ids, e.g. E01,E13")
     parser.add_argument("--runs", type=int, help=f"runs per quality case ({QUALITY_RUNS})")
     parser.add_argument("--record", action="store_true", help="ask the live services")
@@ -71,7 +80,8 @@ def main() -> int:
     args = parser.parse_args()
 
     wanted = set(args.cases.split(",")) if args.cases else None
-    cases = [c for c in load_cases() if wanted is None or c.id in wanted]
+    every = [*load_cases(), *load_long_cases()]
+    cases = [c for c in every if wanted is None or c.id in wanted]
     if wanted and len(cases) != len(wanted):
         print(f"Unknown case ids: {sorted(wanted - {c.id for c in cases})}", file=sys.stderr)
         return 2
@@ -87,7 +97,9 @@ def main() -> int:
         "scenarios": {c.id: c.scenario for c in cases},
     }
     robust = [c for c in cases if c.suite == "robustness" and args.suite != "quality"]
-    quality = [c for c in cases if c.suite == "quality" and args.suite != "robustness"]
+    quality = [c for c in cases if c.suite == "quality" and args.suite in ("all", "quality")]
+    # TRIP-10: the long-trip cases run only when asked for, by suite or by id.
+    quality += [c for c in cases if c.suite == "long" and (args.suite == "long" or wanted)]
     results["robustness"] = [_robustness(c) for c in robust]
     fixtures: dict[str, Fixture] = {}
     results["quality"], api_calls = (

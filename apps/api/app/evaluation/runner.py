@@ -240,7 +240,7 @@ async def run_quality(case: Case, run: int, env: Environment) -> dict[str, Any]:
         live.routing if live else env.live_routes,
         recording=live is not None,
     )
-    record: dict[str, Any] = {"case": case.id, "suite": "quality", "run": run}
+    record: dict[str, Any] = {"case": case.id, "suite": case.suite, "run": run}
     datasets = DatasetFiles()
     dataset = await datasets.dataset(case.slug) if case.slug else None
     place = place_of(case, dataset)

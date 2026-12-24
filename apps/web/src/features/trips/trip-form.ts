@@ -13,6 +13,7 @@ import {
   type Style,
   type Transport,
   type TripField,
+  LIMITS,
   minorDigits,
   parseAmount,
   validateTrip,
@@ -101,6 +102,7 @@ export function toRequest(
   form: TripForm,
   now: Date,
   ownCostsShown = takesOwnCosts(form.destination), // the checked tier's, on the page
+  maxDays: number = LIMITS.maxDays, // the server's (T-215)
 ): { body: TripCreate; errors: FieldErrors } {
   const amount = parseAmount(form.budget, form.currency);
   const body = {
@@ -118,7 +120,7 @@ export function toRequest(
     notes: form.notes.trim() || null,
   };
   const own = ownCostsShown ? ownCosts(form.costs, form.currency) : { value: null };
-  const errors = validateTrip(body, now);
+  const errors = validateTrip(body, now, maxDays);
   if (amount.error) errors.budget = amount.error;
   if (own.error) errors.cost_assumptions = own.error;
   if (own.value) Object.assign(body, { cost_assumptions: own.value });

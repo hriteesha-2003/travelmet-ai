@@ -62,7 +62,7 @@ describe("prefillFrom", () => {
   it.each([
     ["a day that doesn't exist", "start=2027-02-30&days=3", "dates"],
     ["a start with no length", "start=2027-03-10", "dates"],
-    ["too many days", "start=2027-03-10&days=9", "dates"],
+    ["too many days", "start=2027-03-10&days=15", "dates"],
     ["no travellers", "travellers=0", "travellers"],
     ["too many travellers", "travellers=11", "travellers"],
     ["travellers in words", "travellers=two", "travellers"],

@@ -806,3 +806,14 @@ def test_the_demo_cannot_cancel_a_job(client: TestClient, jobs: FakeJobs, trips:
     assert response.status_code == 403
     assert error_code(response) == "demo_read_only"
     assert jobs.docs[job_id]["status"] == "queued"
+
+
+def test_a_long_trip_saved_while_on_is_not_planned_while_off(
+    client: TestClient, trips: FakeTrips
+) -> None:
+    """T-215 (TRIP-10): with long trips off, a 10-day trip saved earlier isn't planned."""
+    trip_id = trips.add(ALICE, days=10)
+    response = generate(client, trip_id)
+    assert response.status_code == 409
+    assert error_code(response) == "trip_invalid"
+    assert "longer than 7 days" in response.json()["error"]["message"]

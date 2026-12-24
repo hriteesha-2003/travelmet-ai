@@ -2,7 +2,10 @@
 
 Thirty cases: E01–E18 the quality suite (the configured model, recorded data, 3 runs
 each), E19–E30 the robustness suite (a fake model and fake services that fail on
-purpose, deterministic, run in CI). Each case is a trip as a traveller would enter it,
+purpose, deterministic, run in CI). Apart from §19.2's dataset, eval/long-trips.yaml
+holds E31–E33, the long-trip suite (TRIP-10, T-215): 8–14 days, run like the quality
+suite but only when asked for (`--suite long`); long trips can be switched on only
+after a documented run of it (long_trips.py). Each case is a trip as a traveller would enter it,
 what goes wrong (robustness only), and what the outcome must show
 (app/evaluation/outcome.py).
 
@@ -16,6 +19,7 @@ amount a traveller would type, and no budget check runs on them.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -33,6 +37,7 @@ from app.modules.trips.options import (
     MAX_TRAVELLERS,
     MIN_DAYS,
     MIN_TRAVELLERS,
+    P0_MAX_DAYS,
     Currency,
     Interest,
     Pace,
@@ -43,7 +48,7 @@ from app.modules.trips.options import (
 from app.planning.budget import convert
 from app.planning.minimum_cost import BAND_MULTIPLE, minimum_cost, round_minor
 
-Suite = Literal["quality", "robustness"]
+Suite = Literal["quality", "robustness", "long"]
 BudgetLevel = Literal["tight", "moderate", "generous", "impossible"]
 FailureCode = Literal["places_unavailable", "llm_invalid_output", "llm_unavailable"]
 
@@ -54,6 +59,7 @@ MULTIPLIER["impossible"] = Decimal("0.6")
 
 QUALITY = range(1, 19)  # E01–E18
 ROBUSTNESS = range(19, 31)  # E19–E30
+LONG = range(31, 34)  # E31–E33: 8–14 days (TRIP-10)
 QUALITY_RUNS = 3  # §19.1: each quality case 3 times, to see variance
 
 
@@ -67,6 +73,7 @@ def _repo_eval_dir() -> Path:
 
 EVAL_DIR = _repo_eval_dir()
 CASES_FILE = EVAL_DIR / "cases.yaml"
+LONG_CASES_FILE = EVAL_DIR / "long-trips.yaml"
 
 
 class CasesError(ValueError):
@@ -204,6 +211,8 @@ class Case(_Strict):
 
     @property
     def suite(self) -> Suite:
+        if self.number in LONG:
+            return "long"
         return "quality" if self.number in QUALITY else "robustness"
 
     @property
@@ -215,15 +224,20 @@ class Case(_Strict):
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
-        if self.number not in QUALITY and self.number not in ROBUSTNESS:
-            raise ValueError(f"{self.id} is outside E01–E30")
+        if not any(self.number in r for r in (QUALITY, ROBUSTNESS, LONG)):
+            raise ValueError(f"{self.id} is outside E01–E33")
+        long = self.suite == "long"
+        if not long and self.days > P0_MAX_DAYS:
+            raise ValueError(f"days: Input should be less than or equal to {P0_MAX_DAYS}")
+        if long and self.days <= P0_MAX_DAYS:
+            raise ValueError(f"{self.id} is a long-trip case: 8–14 days")
         if len(set(self.interests)) != len(self.interests):
             raise ValueError(f"{self.id} repeats an interest")
         robust = self.suite == "robustness"
         if robust and not (self.faults and self.faults.named()):
             raise ValueError(f"{self.id} is a robustness case: it must inject a fault")
         if not robust and self.faults is not None:
-            raise ValueError(f"{self.id} is a quality case: it runs against real services")
+            raise ValueError(f"{self.id} is a {self.suite} case: it runs against real services")
         curated = isinstance(self.destination, Curated)
         if curated == isinstance(self.budget, Amount):
             raise ValueError(
@@ -242,7 +256,12 @@ class Case(_Strict):
         return self
 
 
-def load_cases(path: Path = CASES_FILE) -> list[Case]:
+def load_long_cases(path: Path = LONG_CASES_FILE) -> list[Case]:
+    """The long-trip suite, E31–E33 (TRIP-10)."""
+    return load_cases(path, numbers=LONG)
+
+
+def load_cases(path: Path = CASES_FILE, numbers: Sequence[int] | None = None) -> list[Case]:
     """Every case, with the file's defaults applied, in id order (E01–E30)."""
     try:
         raw: Any = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -262,9 +281,10 @@ def load_cases(path: Path = CASES_FILE) -> list[Case]:
         except ValueError as error:
             raise CasesError(f"{path}: case {n} ({item.get('id')}): {error}") from error
     ids = [c.id for c in cases]
-    expected = [f"E{n:02d}" for n in [*QUALITY, *ROBUSTNESS]]
+    expected = [f"E{n:02d}" for n in (numbers or [*QUALITY, *ROBUSTNESS])]
     if ids != expected:
-        raise CasesError(f"{path}: ids must be E01–E30, once each, in order; got {ids}")
+        first, last = expected[0], expected[-1]
+        raise CasesError(f"{path}: ids must be {first}–{last}, once each, in order; got {ids}")
     return cases
 
 

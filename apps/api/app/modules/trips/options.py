@@ -34,7 +34,10 @@ ZERO_DECIMAL = frozenset({"ISK", "JPY", "KRW"})
 # preference (PREF-01); the trip form turns it into an amount where prices exist.
 BudgetBand = Literal["tight", "moderate", "generous"]
 
-MIN_DAYS, MAX_DAYS = 1, 7  # P0 (D-24); P1 raises it to 14 behind a flag (TRIP-10)
+# D-24, TRIP-10 (T-215): trips are 1–7 days; 8–14 only when LONG_TRIPS_ENABLED is on,
+# which needs a documented evaluation run (app/evaluation/long_trips.py). MAX_DAYS is
+# the hard cap every stored shape allows; the trip rules apply the server's limit.
+MIN_DAYS, P0_MAX_DAYS, MAX_DAYS = 1, 7, 14
 MIN_TRAVELLERS, MAX_TRAVELLERS = 1, 10
 MAX_NOTES = 500
 MAX_INTERESTS = 5

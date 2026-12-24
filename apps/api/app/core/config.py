@@ -13,7 +13,10 @@ from fastapi import Depends, Request
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.modules.trips.options import MAX_DAYS, P0_MAX_DAYS
+
 # An origin as browsers send it: scheme, host, optional port; no path, no trailing slash.
+_RESULTS_NAME = re.compile(r"\d{4}-\d{2}-\d{2}-[0-9a-f]{7,40}\.json")
 _ORIGIN = re.compile(r"https?://[A-Za-z0-9.-]+(:\d{1,5})?")
 
 
@@ -60,6 +63,11 @@ class Settings(BaseSettings):
     # The demo account may start generations only when this is on (§16.2, §20).
     # Off by default: the public demo shows seeded trips and calls no LLM (AC-13).
     demo_live_generation: bool = False
+    # TRIP-10 (T-215): 8–14 day trips. On only with LONG_TRIPS_EVALUATION, the results
+    # file (eval/results/<date>-<commit>.json) of the documented run that showed they
+    # plan well enough; CI checks the run and its report exist (ADR 0055).
+    long_trips_enabled: bool = False
+    long_trips_evaluation: str | None = None
     # Jobs one worker runs at once. Low because a local CPU model serves one plan at a time.
     worker_max_jobs: int = 2
     # Event stream (T-120): how often an open stream re-reads MongoDB when the Redis
@@ -158,6 +166,22 @@ class Settings(BaseSettings):
             if not self.cookie_secure:
                 raise ValueError("COOKIE_SECURE must be true in production")
         return self
+
+    @model_validator(mode="after")
+    def _long_trips_documented(self) -> "Settings":
+        if self.long_trips_enabled and not (
+            self.long_trips_evaluation and _RESULTS_NAME.fullmatch(self.long_trips_evaluation)
+        ):
+            raise ValueError(
+                "LONG_TRIPS_ENABLED needs LONG_TRIPS_EVALUATION: the documented evaluation "
+                "run's results file, e.g. 2027-01-05-abc1234.json (TRIP-10)"
+            )
+        return self
+
+    @property
+    def max_trip_days(self) -> int:
+        """The longest trip this server plans (D-24, TRIP-10)."""
+        return MAX_DAYS if self.long_trips_enabled else P0_MAX_DAYS
 
     @property
     def jwt_key(self) -> str:

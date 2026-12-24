@@ -9,6 +9,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Response, status
 
 from app.core.clock import ClockDep
+from app.core.config import SettingsDep
 from app.integrations.places import PlacesDep
 from app.integrations.timezones import TimeZonesDep
 from app.modules.auth.dependencies import CurrentUserDep
@@ -16,8 +17,9 @@ from app.modules.destinations.repository import DestinationRepoDep
 from app.modules.jobs.repository import JobRepoDep
 from app.modules.trips import service
 from app.modules.trips.deletion import TripDeletionDep
+from app.modules.trips.options import MAX_TRAVELLERS, MIN_DAYS, MIN_TRAVELLERS
 from app.modules.trips.repository import Group, TripRepoDep
-from app.modules.trips.schemas import Trip, TripCreate, TripPage, TripUpdate
+from app.modules.trips.schemas import Trip, TripCreate, TripLimits, TripPage, TripUpdate
 
 router = APIRouter(prefix="/trips", tags=["trips"])
 
@@ -30,6 +32,7 @@ async def create_trip(
     destinations: DestinationRepoDep,
     time_zones: TimeZonesDep,
     places: PlacesDep,
+    settings: SettingsDep,
     clock: ClockDep,
 ) -> Trip:
     """Create a draft trip (TRIP-01, TRIP-02, TRIP-03).
@@ -46,6 +49,19 @@ async def create_trip(
         role=user.role,
         body=body,
         now=clock(),
+        max_days=settings.max_trip_days,
+    )
+
+
+@router.get("/limits")
+async def trip_limits(settings: SettingsDep) -> TripLimits:
+    """The trip rules this server applies (D-24, TRIP-10): 1–7 days, or 1–14 when long
+    trips are on. Public, so the landing search checks the same rule."""
+    return TripLimits(
+        min_days=MIN_DAYS,
+        max_days=settings.max_trip_days,
+        min_travellers=MIN_TRAVELLERS,
+        max_travellers=MAX_TRAVELLERS,
     )
 
 
@@ -87,6 +103,7 @@ async def update_trip(
     destinations: DestinationRepoDep,
     time_zones: TimeZonesDep,
     places: PlacesDep,
+    settings: SettingsDep,
     clock: ClockDep,
 ) -> Trip:
     """Change the trip's details (TRIP-05). Send only what changes. Changing the
@@ -104,6 +121,7 @@ async def update_trip(
         trip_id=trip_id,
         body=body,
         now=clock(),
+        max_days=settings.max_trip_days,
     )
 
 

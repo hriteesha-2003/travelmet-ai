@@ -56,6 +56,7 @@ from app.modules.jobs.schemas import (
     JobState,
     LlmCallRead,
 )
+from app.modules.trips.options import P0_MAX_DAYS
 from app.modules.trips.repository import TripRepository
 from app.modules.trips.service import start_date_window
 
@@ -221,11 +222,20 @@ async def start_generation(
     live_demo: bool = False,
     daily_cap: int | None = None,
     regenerate: Document | None = None,
+    max_days: int = P0_MAX_DAYS,
 ) -> str:
     ensure_can_generate(role, live_demo=live_demo)  # §16.2
     trip = await trips.get(user_id=user_id, trip_id=trip_id)
     if trip is None:
         raise not_found("trip")
+    if regenerate is None and trip.get("days", 0) > max_days:
+        # TRIP-10: saved while long trips were on; a plan already made can still change.
+        raise AppError(
+            409,
+            "trip_invalid",
+            f"Trips longer than {max_days} days can't be planned right now. "
+            f"Shorten it to {max_days} days or fewer.",
+        )
     earliest, _ = start_date_window(now, trip["destination"]["tz"])
     if date.fromisoformat(trip["start_date"]) < earliest:
         raise AppError(

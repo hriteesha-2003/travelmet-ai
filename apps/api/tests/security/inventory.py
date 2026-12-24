@@ -20,6 +20,7 @@ PUBLIC: frozenset[Operation] = frozenset(
         ("POST", f"{API}/auth/logout"),
         ("POST", f"{API}/auth/password/reset-request"),  # same answer for any email
         ("POST", f"{API}/auth/password/reset"),  # the link's single-use token instead
+        ("GET", f"{API}/trips/limits"),  # T-215: the trip rules, the same for everyone
     }
 )
 

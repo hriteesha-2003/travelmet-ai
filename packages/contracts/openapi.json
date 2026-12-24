@@ -502,7 +502,7 @@
             "type": "string"
           },
           "day": {
-            "maximum": 7.0,
+            "maximum": 14.0,
             "minimum": 1.0,
             "title": "Day",
             "type": "integer"
@@ -1166,7 +1166,7 @@
           "day": {
             "anyOf": [
               {
-                "maximum": 7.0,
+                "maximum": 14.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -2610,7 +2610,7 @@
                 "items": {
                   "type": "integer"
                 },
-                "maxItems": 7,
+                "maxItems": 14,
                 "minItems": 1,
                 "type": "array"
               },
@@ -3096,7 +3096,7 @@
             ]
           },
           "days": {
-            "maximum": 7.0,
+            "maximum": 14.0,
             "minimum": 1.0,
             "title": "Days",
             "type": "integer"
@@ -3305,6 +3305,35 @@
         "title": "TripDestination",
         "type": "object"
       },
+      "TripLimits": {
+        "description": "GET /trips/limits (T-215): what the trip form checks, as this server sets it.",
+        "properties": {
+          "max_days": {
+            "title": "Max Days",
+            "type": "integer"
+          },
+          "max_travellers": {
+            "title": "Max Travellers",
+            "type": "integer"
+          },
+          "min_days": {
+            "title": "Min Days",
+            "type": "integer"
+          },
+          "min_travellers": {
+            "title": "Min Travellers",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "min_days",
+          "max_days",
+          "min_travellers",
+          "max_travellers"
+        ],
+        "title": "TripLimits",
+        "type": "object"
+      },
       "TripPage": {
         "properties": {
           "items": {
@@ -3360,7 +3389,7 @@
           "days": {
             "anyOf": [
               {
-                "maximum": 7.0,
+                "maximum": 14.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -3723,7 +3752,7 @@
             "items": {
               "$ref": "#/components/schemas/Day"
             },
-            "maxItems": 7,
+            "maxItems": 14,
             "minItems": 1,
             "title": "Days",
             "type": "array"
@@ -4471,7 +4500,7 @@
             "name": "days",
             "required": true,
             "schema": {
-              "maximum": 7,
+              "maximum": 14,
               "minimum": 1,
               "title": "Days",
               "type": "integer"
@@ -5093,6 +5122,38 @@
           }
         ],
         "summary": "Create Trip",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/v1/trips/limits": {
+      "get": {
+        "description": "The trip rules this server applies (D-24, TRIP-10): 1–7 days, or 1–14 when long\ntrips are on. Public, so the landing search checks the same rule.",
+        "operationId": "trip_limits_api_v1_trips_limits_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripLimits"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Trip Limits",
         "tags": [
           "trips"
         ]

@@ -29,7 +29,7 @@ from app.modules.destinations import coverage as coverage_tiers
 from app.modules.destinations.repository import DestinationRepository
 from app.modules.jobs.repository import JobRepository
 from app.modules.trips.deletion import TripDeletion
-from app.modules.trips.options import MAX_MONTHS_AHEAD
+from app.modules.trips.options import MAX_MONTHS_AHEAD, P0_MAX_DAYS
 from app.modules.trips.repository import Group, PageKey, TripRepository
 from app.modules.trips.schemas import (
     PLAN_INPUTS,
@@ -143,6 +143,14 @@ def _check_assumptions(given: bool, tier: str) -> None:
         )
 
 
+def _check_days(days: int | None, max_days: int) -> None:
+    """D-24, TRIP-10: the schema allows up to 14 days; this server plans `max_days`."""
+    if days is not None and days > max_days:
+        raise field_error(
+            ["body", "days"], f"Input should be less than or equal to {max_days}", "less_than_equal"
+        )
+
+
 def _check_start(start: date, now: datetime, tz: str) -> None:
     """TRIP-02: from today to +18 months, in the destination's time zone."""
     earliest, latest = start_date_window(now, tz)
@@ -166,8 +174,10 @@ async def create(
     role: Role,
     body: TripCreate,
     now: datetime,
+    max_days: int = P0_MAX_DAYS,
 ) -> Trip:
     ensure_can_write(role)  # the demo is read-only (§16.2)
+    _check_days(body.days, max_days)
     destination = await _resolve(destinations, time_zones, places, body.destination)
     _check_start(body.start_date, now, destination["tz"])
     _check_assumptions(body.cost_assumptions is not None, destination["tier"])
@@ -266,6 +276,7 @@ async def update(
     trip_id: str,
     body: TripUpdate,
     now: datetime,
+    max_days: int = P0_MAX_DAYS,
 ) -> Trip:
     """TRIP-05: change a trip's details, with the rules it was made with.
 
@@ -280,6 +291,7 @@ async def update(
         raise not_found("trip")
     if doc["status"] == "planning":
         raise job_running()
+    _check_days(body.days, max_days)
 
     sent = body.model_dump(mode="json", include=body.model_fields_set, exclude={"destination"})
     changes: Document = dict(sent)

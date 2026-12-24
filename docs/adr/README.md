@@ -64,6 +64,7 @@ To add one, copy the shape of the latest, number it next, and list it here:
 | [0052](0052-editing-and-deleting-a-trip.md) | Editing and deleting a trip |
 | [0053](0053-request-changes.md) | Request changes |
 | [0054](0054-own-cost-estimates.md) | The traveller's own cost estimates for Map-only places |
+| [0055](0055-long-trips-behind-an-evaluation-gate.md) | 8–14 day trips behind an evaluation gate |
 
 ## The final decisions of §25
 
@@ -95,7 +96,7 @@ task, so this table shows where each decision is recorded.
 | D-21 | External failures: typed `Unavailable` | [0004](0004-geocoding-photon-and-offline-time-zones.md) |
 | D-22 | Attribution where the data appears | [0004](0004-geocoding-photon-and-offline-time-zones.md), [0006](0006-places-overpass-batched-query.md), [0019](0019-itinerary-workspace.md), [0020](0020-map-panel.md) |
 | D-23 | Map routes: OSRM geometry, or a dashed "approximate" line | [0007](0007-routing-osrm-and-straight-line-fallback.md), [0020](0020-map-panel.md) |
-| D-24 | Trip length: 1–7 days | [0005](0005-trip-model-choices-and-dates.md) |
+| D-24 | Trip length: 1–7 days; 8–14 behind an evaluation gate | [0005](0005-trip-model-choices-and-dates.md), [0055](0055-long-trips-behind-an-evaluation-gate.md) |
 | D-25 | Demo: seeded read-only trips; planning off by default | [0023](0023-demo-mode.md), [0032](0032-deploying-the-demo.md) |
 | D-26 | Coverage: 3 launch destinations, more through the audit | [0009](0009-coverage-tiers-checked-on-selection.md), [0010](0010-curated-datasets-and-coverage-audit.md) |
 | D-27 | The assistant: a separate graph that proposes (P1) | [0038](0038-trip-assistant.md) |

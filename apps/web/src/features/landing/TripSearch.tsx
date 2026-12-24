@@ -11,13 +11,14 @@ import { Stepper } from "@/design-system/primitives/stepper";
 import { EMPTY_SEARCH, createTripPath, type TripSearch as Search } from "@/features/trips/handoff";
 import { CURRENCIES, type Currency, LIMITS, addMonthsIso, parseAmount, todayIn } from "@/features/trips/rules";
 import { localDate, tripDays } from "@/features/trips/trip-form";
+import { useMaxDays } from "@/features/trips/useTripLimits";
 
 type Problems = { dates?: string; budget?: string };
 
-function check(search: Search): Problems {
+function check(search: Search, maxDays: number): Problems {
   const problems: Problems = {};
   const days = tripDays(search.dates);
-  if (days !== undefined && days > LIMITS.maxDays) problems.dates = `Pick ${LIMITS.minDays} to ${LIMITS.maxDays} days.`;
+  if (days !== undefined && days > maxDays) problems.dates = `Pick ${LIMITS.minDays} to ${maxDays} days.`;
   if (search.budget.trim()) {
     const amount = parseAmount(search.budget, search.currency);
     if (amount.error) problems.budget = amount.error;
@@ -32,6 +33,7 @@ function check(search: Search): Problems {
  */
 export function TripSearch() {
   const navigate = useNavigate();
+  const maxDays = useMaxDays();
   const [search, setSearch] = useState<Search>(EMPTY_SEARCH);
   const [problems, setProblems] = useState<Problems>({});
   const ids = { where: useId(), when: useId(), budget: useId() };
@@ -45,7 +47,7 @@ export function TripSearch() {
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const found = check(search);
+    const found = check(search, maxDays);
     setProblems(found);
     if (Object.values(found).some(Boolean)) return;
     navigate(createTripPath(search));

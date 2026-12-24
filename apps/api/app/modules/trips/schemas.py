@@ -78,6 +78,15 @@ class Budget(BaseModel):
 Minor = Annotated[int, Field(ge=0, le=MAX_BUDGET_MINOR)]
 
 
+class TripLimits(BaseModel):
+    """GET /trips/limits (T-215): what the trip form checks, as this server sets it."""
+
+    min_days: int
+    max_days: int  # 7, or 14 with LONG_TRIPS_ENABLED (TRIP-10)
+    min_travellers: int
+    max_travellers: int
+
+
 class CostAssumptions(BaseModel):
     """TRIP-09 (T-214): the traveller's own estimates for a destination we have no
     prices for (Map-only), in minor units of the trip's budget currency. Stored and

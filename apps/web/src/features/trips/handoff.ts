@@ -66,7 +66,8 @@ export function prefillFrom(params: URLSearchParams): { query?: string; form: Pa
 
   // Both or neither: a start without a usable length would be a guess at the end day.
   const start = isoDay(params.get("start"));
-  const days = whole(params.get("days"), LIMITS.minDays, LIMITS.maxDays);
+  // Up to the longest any server allows: the form then checks this server's limit.
+  const days = whole(params.get("days"), LIMITS.minDays, LIMITS.longestDays);
   if (start && days !== null) form.dates = { from: start, to: addDays(start, days - 1) };
 
   const travellers = whole(params.get("travellers"), LIMITS.minTravellers, LIMITS.maxTravellers);
