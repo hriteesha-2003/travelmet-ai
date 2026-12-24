@@ -49,6 +49,7 @@ To add one, copy the shape of the latest, number it next, and list it here:
 | [0037](0037-memory-and-personalisation.md) | Memory: explicit preferences first, learned signals later and reviewable |
 | [0038](0038-trip-assistant.md) | The trip assistant: a separate graph that proposes, never writes |
 | [0039](0039-security-hardening.md) | Security hardening: headers, log scrubbing, audits, demo writes |
+| [0040](0040-saved-preferences.md) | Saved preferences |
 
 ## The final decisions of §25
 

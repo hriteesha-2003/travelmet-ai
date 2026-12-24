@@ -817,6 +817,83 @@ export type PlaceCounts = {
 };
 
 /**
+ * Preferences
+ *
+ * What the user chose in onboarding or on their profile. Every field is optional:
+ * skipping a question leaves it empty, and the trip form keeps its own default.
+ */
+export type Preferences = {
+    /**
+     * Access Flags
+     */
+    access_flags?: Array<'step_free' | 'limited_walking'>;
+    /**
+     * Budget Band
+     */
+    budget_band?: 'tight' | 'moderate' | 'generous' | null;
+    /**
+     * Interests
+     */
+    interests?: Array<'history' | 'culture' | 'art' | 'food' | 'nature' | 'shopping' | 'photography' | 'nightlife'>;
+    /**
+     * Pace
+     */
+    pace?: 'relaxed' | 'balanced' | 'packed' | null;
+    /**
+     * Stay Tier
+     */
+    stay_tier?: 'budget' | 'mid_range' | 'premium' | null;
+    /**
+     * Styles
+     */
+    styles?: Array<'cultural' | 'foodie' | 'outdoors' | 'budget' | 'family'>;
+    /**
+     * Transport
+     */
+    transport?: 'walking' | 'public_transit' | 'taxi' | 'mixed' | null;
+};
+
+/**
+ * PreferencesRead
+ */
+export type PreferencesRead = {
+    /**
+     * Access Flags
+     */
+    access_flags?: Array<'step_free' | 'limited_walking'>;
+    /**
+     * Budget Band
+     */
+    budget_band?: 'tight' | 'moderate' | 'generous' | null;
+    /**
+     * Interests
+     */
+    interests?: Array<'history' | 'culture' | 'art' | 'food' | 'nature' | 'shopping' | 'photography' | 'nightlife'>;
+    /**
+     * Pace
+     */
+    pace?: 'relaxed' | 'balanced' | 'packed' | null;
+    /**
+     * Saved At
+     *
+     * When they were last saved; null if never
+     */
+    saved_at?: string | null;
+    /**
+     * Stay Tier
+     */
+    stay_tier?: 'budget' | 'mid_range' | 'premium' | null;
+    /**
+     * Styles
+     */
+    styles?: Array<'cultural' | 'foodie' | 'outdoors' | 'budget' | 'family'>;
+    /**
+     * Transport
+     */
+    transport?: 'walking' | 'public_transit' | 'taxi' | 'mixed' | null;
+};
+
+/**
  * Prose
  *
  * Words written for the user: a day title or a "why" line.
@@ -1933,6 +2010,56 @@ export type ListVersionsApiV1TripsTripIdVersionsGetResponses = {
 };
 
 export type ListVersionsApiV1TripsTripIdVersionsGetResponse = ListVersionsApiV1TripsTripIdVersionsGetResponses[keyof ListVersionsApiV1TripsTripIdVersionsGetResponses];
+
+export type GetPreferencesApiV1UsersMePreferencesGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/users/me/preferences';
+};
+
+export type GetPreferencesApiV1UsersMePreferencesGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetPreferencesApiV1UsersMePreferencesGetError = GetPreferencesApiV1UsersMePreferencesGetErrors[keyof GetPreferencesApiV1UsersMePreferencesGetErrors];
+
+export type GetPreferencesApiV1UsersMePreferencesGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PreferencesRead;
+};
+
+export type GetPreferencesApiV1UsersMePreferencesGetResponse = GetPreferencesApiV1UsersMePreferencesGetResponses[keyof GetPreferencesApiV1UsersMePreferencesGetResponses];
+
+export type PutPreferencesApiV1UsersMePreferencesPutData = {
+    body: Preferences;
+    path?: never;
+    query?: never;
+    url: '/api/v1/users/me/preferences';
+};
+
+export type PutPreferencesApiV1UsersMePreferencesPutErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type PutPreferencesApiV1UsersMePreferencesPutError = PutPreferencesApiV1UsersMePreferencesPutErrors[keyof PutPreferencesApiV1UsersMePreferencesPutErrors];
+
+export type PutPreferencesApiV1UsersMePreferencesPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: PreferencesRead;
+};
+
+export type PutPreferencesApiV1UsersMePreferencesPutResponse = PutPreferencesApiV1UsersMePreferencesPutResponses[keyof PutPreferencesApiV1UsersMePreferencesPutResponses];
 
 export type GetVersionApiV1VersionsVersionIdGetData = {
     body?: never;

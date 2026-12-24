@@ -29,6 +29,8 @@ SIGNED_IN: frozenset[Operation] = frozenset(
         ("GET", f"{API}/destinations/supported"),
         ("GET", f"{API}/destinations/coverage"),
         ("POST", f"{API}/trips"),  # creates a trip owned by the caller
+        ("GET", f"{API}/users/me/preferences"),
+        ("PUT", f"{API}/users/me/preferences"),
     }
 )
 
@@ -69,5 +71,8 @@ DEMO_REFUSED: dict[Operation, str] = {
     ),
     ("POST", f"{API}/versions/{{version_id}}/review"): (
         "tests.unit.test_review_api:test_the_demo_cannot_review"
+    ),
+    ("PUT", f"{API}/users/me/preferences"): (
+        "tests.unit.test_preferences:test_the_demo_cannot_save_preferences"
     ),
 }

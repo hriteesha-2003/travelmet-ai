@@ -57,6 +57,7 @@ ADR 0035).
 | `modules/destinations` | Place search with coverage tier, curated datasets, coverage checks (ADR 0004, 0009, 0010) |
 | `modules/jobs` | Starting plans, job status, the event log and its stream, model-call metrics (ADR 0011, 0012, 0028) |
 | `modules/itinerary` | Versions: read, list, review (ADR 0016, 0017) |
+| `modules/users` | The signed-in user's own data: saved preferences (ADR 0040) |
 | `modules/demo` | The read-only demo account and its recorded trips (ADR 0023) |
 | `planning/` | The planning graph, the critic, budget, travel times, the Planner prompt (ADR 0013–0015) |
 | `llm/` | The provider interface, its Ollama and OpenAI-compatible adapters, structured output with one repair, and the call log (ADR 0014, 0028, 0034) |
@@ -217,6 +218,7 @@ and sends a User-Agent with `CONTACT_EMAIL` (DATA-12).
 | `jobs`, `job_events` | Background jobs and their numbered progress events |
 | `checkpoints` | The planning graph's state after each node, per job |
 | `llm_calls` | One record per model call: model, tokens, latency, outcome. No prompt or answer text. Kept 90 days |
+| `user_preferences` | One document per user: styles, interests, budget band, stay tier, transport, pace, accessibility flags |
 | `destinations` | The seeded curated datasets and shared defaults |
 | `cache` | Answers from the public services, with expiry |
 

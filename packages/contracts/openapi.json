@@ -1640,6 +1640,254 @@
         "title": "PlaceCounts",
         "type": "object"
       },
+      "Preferences": {
+        "additionalProperties": false,
+        "description": "What the user chose in onboarding or on their profile. Every field is optional:\nskipping a question leaves it empty, and the trip form keeps its own default.",
+        "properties": {
+          "access_flags": {
+            "items": {
+              "enum": [
+                "step_free",
+                "limited_walking"
+              ],
+              "type": "string"
+            },
+            "maxItems": 2,
+            "title": "Access Flags",
+            "type": "array"
+          },
+          "budget_band": {
+            "anyOf": [
+              {
+                "enum": [
+                  "tight",
+                  "moderate",
+                  "generous"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Band"
+          },
+          "interests": {
+            "items": {
+              "enum": [
+                "history",
+                "culture",
+                "art",
+                "food",
+                "nature",
+                "shopping",
+                "photography",
+                "nightlife"
+              ],
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Interests",
+            "type": "array"
+          },
+          "pace": {
+            "anyOf": [
+              {
+                "enum": [
+                  "relaxed",
+                  "balanced",
+                  "packed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pace"
+          },
+          "stay_tier": {
+            "anyOf": [
+              {
+                "enum": [
+                  "budget",
+                  "mid_range",
+                  "premium"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stay Tier"
+          },
+          "styles": {
+            "items": {
+              "enum": [
+                "cultural",
+                "foodie",
+                "outdoors",
+                "budget",
+                "family"
+              ],
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Styles",
+            "type": "array"
+          },
+          "transport": {
+            "anyOf": [
+              {
+                "enum": [
+                  "walking",
+                  "public_transit",
+                  "taxi",
+                  "mixed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transport"
+          }
+        },
+        "title": "Preferences",
+        "type": "object"
+      },
+      "PreferencesRead": {
+        "additionalProperties": false,
+        "properties": {
+          "access_flags": {
+            "items": {
+              "enum": [
+                "step_free",
+                "limited_walking"
+              ],
+              "type": "string"
+            },
+            "maxItems": 2,
+            "title": "Access Flags",
+            "type": "array"
+          },
+          "budget_band": {
+            "anyOf": [
+              {
+                "enum": [
+                  "tight",
+                  "moderate",
+                  "generous"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Band"
+          },
+          "interests": {
+            "items": {
+              "enum": [
+                "history",
+                "culture",
+                "art",
+                "food",
+                "nature",
+                "shopping",
+                "photography",
+                "nightlife"
+              ],
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Interests",
+            "type": "array"
+          },
+          "pace": {
+            "anyOf": [
+              {
+                "enum": [
+                  "relaxed",
+                  "balanced",
+                  "packed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pace"
+          },
+          "saved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When they were last saved; null if never",
+            "title": "Saved At"
+          },
+          "stay_tier": {
+            "anyOf": [
+              {
+                "enum": [
+                  "budget",
+                  "mid_range",
+                  "premium"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stay Tier"
+          },
+          "styles": {
+            "items": {
+              "enum": [
+                "cultural",
+                "foodie",
+                "outdoors",
+                "budget",
+                "family"
+              ],
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Styles",
+            "type": "array"
+          },
+          "transport": {
+            "anyOf": [
+              {
+                "enum": [
+                  "walking",
+                  "public_transit",
+                  "taxi",
+                  "mixed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transport"
+          }
+        },
+        "title": "PreferencesRead",
+        "type": "object"
+      },
       "Prose": {
         "additionalProperties": false,
         "description": "Words written for the user: a day title or a \"why\" line.\n\nWritten by the model (`llm_generated`) or, when the critic replaces a line that\nbroke the rules, by a template (`derived` or `curated`). Never unavailable.",
@@ -3733,6 +3981,88 @@
         "summary": "List Versions",
         "tags": [
           "versions"
+        ]
+      }
+    },
+    "/api/v1/users/me/preferences": {
+      "get": {
+        "description": "Saved preferences (PREF-02). Never saved: every field empty and `saved_at` null.",
+        "operationId": "get_preferences_api_v1_users_me_preferences_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Preferences",
+        "tags": [
+          "users"
+        ]
+      },
+      "put": {
+        "description": "Save preferences (PREF-01, PREF-02), replacing what was saved before.\n\nThey pre-fill new trips; a trip's own choices override them (PREF-03).\n403 `demo_read_only` for the demo account.",
+        "operationId": "put_preferences_api_v1_users_me_preferences_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Preferences"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Put Preferences",
+        "tags": [
+          "users"
         ]
       }
     },
