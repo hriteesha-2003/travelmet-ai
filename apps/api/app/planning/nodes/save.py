@@ -19,14 +19,17 @@ from langgraph.runtime import Runtime
 
 from app.core.db import Document
 from app.integrations.routing import Point, Route
+from app.integrations.wiki import About
 from app.modules.itinerary.schemas import (
     CandidatePool,
     DerivedFrom,
+    Description,
     Issue,
     ItineraryVersion,
+    Photo,
     VersionStatus,
 )
-from app.planning.deps import PlanDeps, Routing, step
+from app.planning.deps import PlanDeps, Routing, Wiki, step
 from app.planning.recost import TripFacts, recost_with
 from app.planning.state import PlanState, Regeneration, Saved
 from app.planning.version import alternatives, build_version
@@ -39,6 +42,7 @@ async def save_version(state: PlanState, runtime: Runtime[PlanDeps]) -> PlanStat
     services, job = deps.services, deps.job
     async with step(deps, NODE, "Calculating budget and routes"):
         routes = await day_routes(state, services.routing)
+        abouts = await descriptions(state, services.wiki)
         now = services.clock()
 
         def document(number: int) -> Document:
@@ -55,6 +59,7 @@ async def save_version(state: PlanState, runtime: Runtime[PlanDeps]) -> PlanStat
                     routes=routes,
                     now=now,
                 )
+            version = with_descriptions(version, abouts)
             return stored(version.model_dump(mode="json", by_alias=True), now)
 
         saved = await services.versions.save_generated(
@@ -148,6 +153,51 @@ def regenerated(
             "derived_from": DerivedFrom(version_id=regen.version_id, version=regen.version),
         }
     )
+
+
+async def descriptions(state: PlanState, wiki: Wiki | None) -> dict[str, About]:
+    """What Wikidata, Wikipedia and Commons have on the chosen stops with a `wikidata`
+    tag (T-207). A regeneration asks only about its own days. Never fails the step."""
+    if wiki is None:
+        return {}
+    found = state["candidates"]
+    places = {c.id: c for c in [*found.attractions, *found.food]}
+    regen = state.get("regeneration")
+    ids = {
+        s.place_id
+        for d in state["draft"].days
+        if regen is None or d.day in regen.targets
+        for s in d.slots
+    }
+    result = {}
+    for place_id in sorted(ids):
+        place = places.get(place_id)
+        qid = place.tags.get("wikidata", "").strip() if place else ""
+        if qid:
+            about = await wiki.about(qid)
+            if about is not None:
+                result[place_id] = about
+    return result
+
+
+def with_descriptions(version: ItineraryVersion, abouts: dict[str, About]) -> ItineraryVersion:
+    """The stops with their description and photo; kept days already have theirs."""
+    if not abouts:
+        return version
+    days = []
+    for day in version.days:
+        slots = []
+        for stop in day.slots:
+            about = abouts.get(stop.place.id)
+            if about is not None and stop.description is None and stop.photo is None:
+                text, photo = about.description, about.photo
+                stop = stop.model_copy(update={
+                    "description": Description.model_validate(text.model_dump()) if text else None,
+                    "photo": Photo.model_validate(photo.model_dump()) if photo else None,
+                })  # fmt: skip
+            slots.append(stop)
+        days.append(day.model_copy(update={"slots": slots}))
+    return version.model_copy(update={"days": days})
 
 
 async def day_routes(state: PlanState, routing: Routing) -> dict[int, Route]:

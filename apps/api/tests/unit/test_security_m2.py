@@ -61,7 +61,10 @@ PYTHON_TESTS: dict[str, list[str]] = {
 WEB_TESTS: dict[str, list[tuple[str, str]]] = {
     "security headers check": [
         ("src/app/security-headers.test.ts", "include the three §16.7 asks for"),
-        ("src/app/security-headers.test.ts", "allow the app, the map tiles and nothing else"),
+        (
+            "src/app/security-headers.test.ts",
+            "allow the app, the map tiles, Commons photos (T-207) and nothing else",
+        ),
         ("src/app/security-headers.test.ts", "are sent wherever nginx serves the app's files"),
     ],
 }

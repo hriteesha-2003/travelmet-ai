@@ -57,7 +57,7 @@ for `style-src` only.
   page, a deep link, a built asset and a missing file
   (`node scripts/check-headers.mjs <url>`).
 
-**Loading from a new host** (images from Wikimedia Commons, T-207, for example):
+**Loading from a new host.** T-207 did this for Commons photos (`https://upload.wikimedia.org` in `img-src`):
 1. Add the host to the right directive in `security-headers.conf`.
 2. Update `security-headers.test.ts`, which lists every allowed source.
 3. Run `npm run build && npm run check:layout`.

@@ -18,6 +18,9 @@ from app.core.provenance import Fact, SourceRef, unavailable
 from app.integrations.base import Unavailable
 from app.integrations.routing import Leg, Sourced
 from app.integrations.weather import DayWeather, Weather
+from app.integrations.wiki import About
+from app.integrations.wiki import Description as WikiDescription
+from app.integrations.wiki import Photo as WikiPhoto
 from app.modules.itinerary.schemas import CandidatePool, ItineraryVersion
 from app.planning.checkpointer import state_serializer
 from app.planning.graph import GraphWorkflow, build_graph
@@ -35,6 +38,7 @@ from tests.unit.planning_fakes import (
     FakeVersions,
     World,
     enough_places,
+    place,
     places_result,
     trip_doc,
 )
@@ -398,3 +402,64 @@ def test_the_candidates_are_kept_for_the_trip_as_replacements() -> None:
         assert alt.why.source.type == "derived" and alt.why.tag in world.trip["interests"]
         assert (alt.fee is None) == (alt.category == "food")
         assert alt.place.name.source.type == "osm"
+
+
+# --- T-207: descriptions and photos (DATA-03, DATA-11) -----------------------------------
+
+
+class FakeWiki:
+    def __init__(self) -> None:
+        self.asked: list[str] = []
+
+    async def about(self, qid: str) -> About | None:
+        self.asked.append(qid)
+        text = WikiDescription(
+            text=f"About {qid}.",
+            source=SourceRef(
+                type="wikipedia",
+                name="Wikipedia",
+                url="https://en.wikipedia.org/wiki/X",
+                status="verified",
+                licence="CC BY-SA 4.0",
+                attribution="Excerpt from Wikipedia",
+            ),
+        )
+        photo = WikiPhoto(
+            url="https://upload.wikimedia.org/x.jpg",
+            file_page="https://commons.wikimedia.org/wiki/File:X.jpg",
+            author="Ravi K",
+            licence="CC BY 4.0",
+            source=SourceRef(
+                type="wikimedia_commons",
+                name="Wikimedia Commons",
+                status="verified",
+                licence="CC BY 4.0",
+                attribution="Ravi K · CC BY 4.0",
+            ),
+        )
+        return About(description=text, photo=photo)  # fmt: skip
+
+
+def test_stops_linked_to_wikidata_get_a_description_and_photo() -> None:
+    linked = [
+        place("osm:relation/2591473", "Amber Fort", "fort", tags={"wikidata": "Q1092538"}),
+        place("osm:node/542886858", "Hawa Mahal", "palace", tags={"wikidata": "Q1061309"}),
+        *[p for p in enough_places() if p.id not in {"osm:relation/2591473", "osm:node/542886858"}],
+    ]
+    world = World(places=FakePlaces(places_result(linked)), wiki=FakeWiki())
+    run(world)
+    stops = [s for d in world.versions.only().days for s in d.slots]
+    described = [s for s in stops if s.description is not None]
+    assert described, "a linked stop should be described"
+    for s in stops:
+        linked_here = s.place.id in {"osm:relation/2591473", "osm:node/542886858"}
+        assert (s.description is not None) == linked_here
+        assert (s.photo is not None) == linked_here
+    assert set(world.wiki.asked) <= {"Q1092538", "Q1061309"}  # chosen stops only
+
+
+def test_without_wiki_data_stops_have_no_description() -> None:
+    world = World()
+    run(world)
+    assert all(s.description is None and s.photo is None
+               for d in world.versions.only().days for s in d.slots)  # fmt: skip

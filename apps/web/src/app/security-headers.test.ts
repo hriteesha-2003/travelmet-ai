@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { TILE_URL } from "@/features/itinerary/map/MapPanel";
+import { PHOTO_ORIGIN } from "@/features/itinerary/photos";
 
 import { securityHeaders } from "../../scripts/security-headers.mjs";
 
@@ -36,8 +37,8 @@ describe("the web image's security headers", () => {
     expect(sources("script-src")).toEqual(["'self'"]);
   });
 
-  it("allow the app, the map tiles and nothing else", () => {
-    expect(sources("img-src")).toEqual(["'self'", "data:", TILES]);
+  it("allow the app, the map tiles, Commons photos (T-207) and nothing else", () => {
+    expect(sources("img-src")).toEqual(["'self'", "data:", TILES, PHOTO_ORIGIN]);
     for (const directive of ["connect-src", "font-src", "base-uri", "form-action"]) {
       expect(sources(directive), directive).toEqual(["'self'"]);
     }

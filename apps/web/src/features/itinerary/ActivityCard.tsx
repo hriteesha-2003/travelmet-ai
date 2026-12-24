@@ -13,6 +13,7 @@ import { ActivityEditor } from "./ActivityEditor";
 import { useEditing } from "./editing";
 import type { SortableParts } from "./useSortableCard";
 import { ExternalLink } from "./ExternalLink";
+import { PlaceAbout } from "./PlaceAbout";
 
 const INTEREST: Record<Activity["why"]["tag"], string> = {
   history: "history",
@@ -102,6 +103,8 @@ export function ActivityCard({ activity, sortable }: { activity: Activity; sorta
         </h4>
         <SourceBadge source={place.name.source} />
       </div>
+
+      <PlaceAbout activity={activity} />
 
       <div className="flex items-center gap-2 text-small text-ink-900">
         <Wallet aria-hidden="true" className="size-3.5 shrink-0 text-ink-600" />

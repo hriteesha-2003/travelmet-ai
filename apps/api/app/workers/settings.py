@@ -22,6 +22,7 @@ from app.integrations.fx import FrankfurterRates
 from app.integrations.places import OverpassPlaces
 from app.integrations.routing import OsrmRouting
 from app.integrations.weather import OpenMeteoWeather
+from app.integrations.wiki import WikiSource
 from app.llm.calls import LlmClient, MongoCallLog
 from app.llm.factory import make_llm_provider
 from app.modules.destinations.repository import DestinationRepository
@@ -62,6 +63,7 @@ async def startup(ctx: dict[str, Any]) -> None:
         llm=LlmClient(make_llm_provider(settings, http), MongoCallLog(db)),
         clock=system_clock,
         default_radius_m=settings.places_radius_m,
+        wiki=WikiSource(client=http, cache=cache, settings=settings),
     )
     ctx["generation"] = GenerationDeps(
         jobs=JobRepository(db),

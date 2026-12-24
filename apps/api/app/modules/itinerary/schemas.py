@@ -12,6 +12,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from app.core.licences import allowed_licence
 from app.core.provenance import (
     Fact,
     Prose,
@@ -94,6 +95,30 @@ class Link(_Strict):
     url: str = Field(pattern=r"^https?://", max_length=500)
 
 
+class Description(_Strict):
+    """About the place (DATA-03): Wikipedia's excerpt or Wikidata's short description,
+    never edited by the LLM. Its source carries the licence and link (§8.9)."""
+
+    text: str = Field(min_length=1, max_length=700)
+    source: SourceRef
+
+
+class Photo(_Strict):
+    """A Commons photo whose licence is on the allowlist (DATA-11), with its credit."""
+
+    url: str = Field(pattern=r"^https://upload\.wikimedia\.org/", max_length=1000)
+    file_page: str = Field(pattern=r"^https://commons\.wikimedia\.org/", max_length=1000)
+    author: str = Field(min_length=1, max_length=200)
+    licence: str = Field(min_length=1, max_length=60)
+    source: SourceRef
+
+    @model_validator(mode="after")
+    def _allowed(self) -> Self:
+        if allowed_licence(self.licence) is None or self.source.type != "wikimedia_commons":
+            raise ValueError("only a Commons photo under an allowlisted licence can be kept")
+        return self
+
+
 class Activity(_Strict):
     id: str = Field(pattern=r"^act_[A-Za-z0-9]+$")
     slot: Slot
@@ -107,6 +132,8 @@ class Activity(_Strict):
     links: list[Link] = Field(default_factory=list, max_length=5)
     # The user's own note (ITIN-04): typed by them, shown as theirs, never sent to the LLM.
     note: str | None = Field(default=None, max_length=300)
+    description: Description | None = None  # T-207, when the place links to Wikidata
+    photo: Photo | None = None  # T-207, only under an allowlisted licence
 
 
 class Alternative(_Strict):

@@ -9,6 +9,7 @@ export type ClientOptions = {
  */
 export type Activity = {
     cost: FactMoney;
+    description?: Description | null;
     duration_min: FactInt;
     /**
      * Id
@@ -23,6 +24,7 @@ export type Activity = {
      * Note
      */
     note?: string | null;
+    photo?: Photo | null;
     /**
      * Pinned
      */
@@ -255,6 +257,20 @@ export type DerivedFrom = {
      * Version Id
      */
     version_id: string;
+};
+
+/**
+ * Description
+ *
+ * About the place (DATA-03): Wikipedia's excerpt or Wikidata's short description,
+ * never edited by the LLM. Its source carries the licence and link (§8.9).
+ */
+export type Description = {
+    source: SourceRef;
+    /**
+     * Text
+     */
+    text: string;
 };
 
 /**
@@ -927,6 +943,31 @@ export type PasswordCheck = {
      * Password
      */
     password: string;
+};
+
+/**
+ * Photo
+ *
+ * A Commons photo whose licence is on the allowlist (DATA-11), with its credit.
+ */
+export type Photo = {
+    /**
+     * Author
+     */
+    author: string;
+    /**
+     * File Page
+     */
+    file_page: string;
+    /**
+     * Licence
+     */
+    licence: string;
+    source: SourceRef;
+    /**
+     * Url
+     */
+    url: string;
 };
 
 /**

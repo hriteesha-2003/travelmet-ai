@@ -582,6 +582,7 @@ class World:
     thread_id: str = "job-thread-1"
     job_id: str = "6b2a6f81c31166ece3d7cf23"
     regenerate: Regenerate | None = None  # T-205: a regeneration job
+    wiki: Any = None  # T-207: a fake WikiSource, when a test wants descriptions
 
     def __post_init__(self) -> None:
         # One store per world, so what a run writes (the current version) stays visible.
@@ -599,6 +600,7 @@ class World:
             llm=LlmClient(self.planner, self.llm_calls, clock=lambda: self.now),
             clock=lambda: self.now,
             default_radius_m=10_000,
+            wiki=self.wiki,
         )
 
     def job(self, worker_try: int = 1) -> JobContext:

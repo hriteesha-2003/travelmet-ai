@@ -19,6 +19,7 @@ from app.integrations.fx import FxRate
 from app.integrations.places import PlacesResult
 from app.integrations.routing import Matrix, Point, Route
 from app.integrations.weather import WeatherResult
+from app.integrations.wiki import About
 from app.llm.base import LlmError
 from app.llm.calls import LlmClient
 from app.modules.destinations.dataset import Dataset, Defaults
@@ -84,6 +85,10 @@ class Rates(Protocol):
     async def rate(self, base: str, quote: str) -> FxRate | Unavailable: ...
 
 
+class Wiki(Protocol):
+    async def about(self, qid: str) -> About | None: ...
+
+
 class Routing(Protocol):
     async def matrix(self, points: list[Point]) -> Matrix: ...
     async def route(self, points: list[Point]) -> Route: ...
@@ -103,6 +108,7 @@ class Services:
     llm: LlmClient  # the Planner's model; every call recorded in llm_calls (PLAT-04)
     clock: Clock
     default_radius_m: int  # PLACES_RADIUS_M: the search radius outside curated areas
+    wiki: Wiki | None = None  # T-207: descriptions and photos; none in tests by default
 
 
 @dataclass(frozen=True)

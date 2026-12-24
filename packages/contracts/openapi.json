@@ -7,6 +7,16 @@
           "cost": {
             "$ref": "#/components/schemas/Fact_Money_"
           },
+          "description": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Description"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "duration_min": {
             "$ref": "#/components/schemas/Fact_int_"
           },
@@ -44,6 +54,16 @@
               }
             ],
             "title": "Note"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Photo"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "pinned": {
             "default": false,
@@ -543,6 +563,27 @@
           "version"
         ],
         "title": "DerivedFrom",
+        "type": "object"
+      },
+      "Description": {
+        "additionalProperties": false,
+        "description": "About the place (DATA-03): Wikipedia's excerpt or Wikidata's short description,\nnever edited by the LLM. Its source carries the licence and link (§8.9).",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          },
+          "text": {
+            "maxLength": 700,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "source"
+        ],
+        "title": "Description",
         "type": "object"
       },
       "DestinationInput": {
@@ -1871,6 +1912,48 @@
           "password"
         ],
         "title": "PasswordCheck",
+        "type": "object"
+      },
+      "Photo": {
+        "additionalProperties": false,
+        "description": "A Commons photo whose licence is on the allowlist (DATA-11), with its credit.",
+        "properties": {
+          "author": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Author",
+            "type": "string"
+          },
+          "file_page": {
+            "maxLength": 1000,
+            "pattern": "^https://commons\\.wikimedia\\.org/",
+            "title": "File Page",
+            "type": "string"
+          },
+          "licence": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Licence",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          },
+          "url": {
+            "maxLength": 1000,
+            "pattern": "^https://upload\\.wikimedia\\.org/",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "file_page",
+          "author",
+          "licence",
+          "source"
+        ],
+        "title": "Photo",
         "type": "object"
       },
       "Place": {

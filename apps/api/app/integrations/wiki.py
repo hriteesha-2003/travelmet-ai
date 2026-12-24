@@ -1,0 +1,197 @@
+"""Descriptions from Wikidata and Wikipedia, photos from Wikimedia Commons
+(DATA-03, DATA-11, §8.9, T-207).
+
+`WikiSource.about(qid)` returns what is known about one Wikidata item, for a place
+with a `wikidata` tag:
+
+- **description:** Wikipedia's summary excerpt (CC BY-SA, shown as an excerpt with its
+  link and licence), else Wikidata's short description (CC0, credited anyway).
+- **photo:** the item's image (P18) from Commons, only when the file's own licence is on
+  the allowlist (public domain, CC0, CC BY, CC BY-SA). Author, licence and file page
+  are kept for the photo credit. Any other licence, or one that can't be read, means
+  no photo. Never a guess (`allowed_licence`).
+
+It never raises: a failure, or nothing found, gives None, and the stop shows its OSM
+facts only (§8.3 fallback). Answers are cached for 30 days.
+"""
+
+import html
+import logging
+import re
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from urllib.parse import quote
+
+import httpx
+from pydantic import BaseModel, ValidationError
+
+from app.core.config import Settings
+from app.core.licences import allowed_licence
+from app.core.provenance import SourceRef
+from app.integrations.base import Throttle, Unavailable, get_json
+from app.integrations.cache import Cache, cache_key
+
+logger = logging.getLogger(__name__)
+
+PROVIDER = "wikimedia"
+WIKIDATA = "https://www.wikidata.org/w/api.php"
+SUMMARY = "https://en.wikipedia.org/api/rest_v1/page/summary/"
+COMMONS = "https://commons.wikimedia.org/w/api.php"
+TTL = timedelta(days=30)
+TIMEOUT_S, RETRIES, BACKOFF_S = 8.0, 1, 0.5
+QID = re.compile(r"^Q[1-9][0-9]{0,11}$")
+MAX_TEXT = 600  # the excerpt is cut at a sentence end, never rewritten (§8.9)
+THUMB_WIDTH = 640
+
+
+class Description(BaseModel):
+    text: str
+    source: SourceRef  # wikipedia (licence CC BY-SA) or wikidata (CC0)
+
+
+class Photo(BaseModel):
+    url: str  # a Commons thumbnail
+    file_page: str  # the file's page on Commons
+    author: str
+    licence: str  # as Commons names it, e.g. "CC BY-SA 4.0"
+    source: SourceRef  # wikimedia_commons, with licence and attribution
+
+
+class About(BaseModel):
+    description: Description | None = None
+    photo: Photo | None = None
+
+
+def _plain(markup: str | None) -> str:
+    """Commons metadata is HTML: text only, entities decoded, on one line."""
+    text = re.sub(r"<[^>]+>", " ", markup or "")
+    return " ".join(html.unescape(text).split())
+
+
+def _excerpt(text: str) -> str:
+    text = " ".join(text.split())
+    if len(text) <= MAX_TEXT:
+        return text
+    cut = text[:MAX_TEXT]
+    end = cut.rfind(". ")
+    return cut[: end + 1] if end > 0 else cut.rstrip() + "…"
+
+
+class WikiSource:
+    def __init__(self, *, client: httpx.AsyncClient, cache: Cache, settings: Settings) -> None:
+        self._client = client
+        self._cache = cache
+        self._settings = settings
+        self._throttle = Throttle(0.2)
+
+    async def about(self, qid: str) -> About | None:
+        if not QID.match(qid):
+            return None
+        key = cache_key(PROVIDER, {"kind": "about", "qid": qid})
+        cached = await self._cache.get(key)
+        if cached is not None:
+            try:
+                return About.model_validate(cached)
+            except ValidationError:
+                logger.warning("wiki_cache_entry_invalid")
+        found = await self._fetch(qid)
+        if found is None:
+            return None
+        await self._cache.set(key, provider=PROVIDER, value=found.model_dump(mode="json"), ttl=TTL)
+        return found
+
+    async def _fetch(self, qid: str) -> About | None:
+        params = [("action", "wbgetentities"), ("ids", qid), ("format", "json"),
+                  ("props", "descriptions|claims|sitelinks"), ("languages", "en"),
+                  ("sitefilter", "enwiki")]  # fmt: skip
+        raw = await self._get(WIKIDATA, params)
+        if raw is None:
+            return None  # a failure: not cached, tried again next time
+        entity = (raw.get("entities") or {}).get(qid) or {}
+        now = datetime.now(UTC).replace(microsecond=0)
+        title = ((entity.get("sitelinks") or {}).get("enwiki") or {}).get("title")
+        description = await self._summary(title, now) if title else None
+        if description is None:
+            short = ((entity.get("descriptions") or {}).get("en") or {}).get("value")
+            if short:
+                description = Description(
+                    text=_excerpt(short),
+                    source=SourceRef(
+                        type="wikidata",
+                        name="Wikidata",
+                        url=f"https://www.wikidata.org/wiki/{qid}",
+                        retrieved_at=now,
+                        status="verified",
+                        confidence="medium",
+                        licence="CC0-1.0",
+                        attribution="Wikidata",
+                    ),  # fmt: skip
+                )
+        claims = (entity.get("claims") or {}).get("P18") or []
+        filename = None
+        if claims:
+            value = ((claims[0].get("mainsnak") or {}).get("datavalue") or {}).get("value")
+            filename = value if isinstance(value, str) else None
+        photo = await self._photo(filename, now) if filename else None
+        return About(description=description, photo=photo)
+
+    async def _summary(self, title: str, now: datetime) -> Description | None:
+        raw = await self._get(SUMMARY + quote(title.replace(" ", "_"), safe=""), [])
+        if raw is None or raw.get("type") not in ("standard", None):
+            return None  # a disambiguation page or an error: no excerpt
+        text = raw.get("extract")
+        page = ((raw.get("content_urls") or {}).get("desktop") or {}).get("page")
+        if not isinstance(text, str) or not text.strip() or not isinstance(page, str):
+            return None
+        return Description(
+            text=_excerpt(text),
+            source=SourceRef(
+                type="wikipedia",
+                name="Wikipedia",
+                url=page,
+                retrieved_at=now,
+                status="verified",
+                confidence="medium",
+                licence="CC BY-SA 4.0",
+                attribution="Excerpt from Wikipedia",
+            ),  # fmt: skip
+        )
+
+    async def _photo(self, filename: str, now: datetime) -> Photo | None:
+        params = [("action", "query"), ("titles", f"File:{filename}"), ("prop", "imageinfo"),
+                  ("iiprop", "url|extmetadata"), ("iiurlwidth", str(THUMB_WIDTH)),
+                  ("format", "json")]  # fmt: skip
+        raw = await self._get(COMMONS, params)
+        pages = ((raw or {}).get("query") or {}).get("pages") or {}
+        for page in pages.values():
+            info = (page.get("imageinfo") or [{}])[0]
+            meta = info.get("extmetadata") or {}
+            licence = allowed_licence((meta.get("LicenseShortName") or {}).get("value"))
+            url, file_page = info.get("thumburl") or info.get("url"), info.get("descriptionurl")
+            author = _plain((meta.get("Artist") or {}).get("value"))[:200]
+            if licence is None or not author:
+                return None  # §8.9: no allowed licence, or no one to credit: no photo
+            if not (isinstance(url, str) and url.startswith("https://upload.wikimedia.org/")):
+                return None
+            if not (
+                isinstance(file_page, str)
+                and file_page.startswith("https://commons.wikimedia.org/")
+            ):
+                return None
+            return Photo(
+                url=url, file_page=file_page, author=author, licence=licence,
+                source=SourceRef(type="wikimedia_commons", name="Wikimedia Commons", url=file_page,
+                                 retrieved_at=now, status="verified", confidence="high",
+                                 licence=licence, attribution=f"{author} · {licence}"),
+            )  # fmt: skip
+        return None
+
+    async def _get(self, url: str, params: list[tuple[str, str]]) -> dict[str, Any] | None:
+        raw = await get_json(self._client, url, provider=PROVIDER, params=params,
+                             timeout_s=TIMEOUT_S, retries=RETRIES, backoff_s=BACKOFF_S,
+                             throttle=self._throttle)  # fmt: skip
+        if isinstance(raw, Unavailable) or not isinstance(raw, dict):
+            if isinstance(raw, Unavailable):
+                logger.info("wiki_unavailable", extra={"reason": raw.reason})
+            return None
+        return raw
