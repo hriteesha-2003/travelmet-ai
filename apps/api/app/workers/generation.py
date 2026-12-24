@@ -41,6 +41,7 @@ from app.planning.workflow import (
     JobContext,
     PlanningFailed,
     PlanningWorkflow,
+    Regenerate,
     WorkflowResult,
     llm_failure_code,
 )
@@ -173,8 +174,14 @@ async def _start(
         thread_id=job["thread_id"],
         worker_try=attempt,
         progress=JobProgress(deps.events, user_id=user_id, job_id=job_id, clock=deps.clock),
+        regenerate=regenerate_of(job),
     )
     return job, context
+
+
+def regenerate_of(job: dict[str, Any]) -> Regenerate | None:
+    spec = job.get("regenerate") if job.get("type") == "regenerate" else None
+    return Regenerate(version_id=spec["version_id"], day=spec["day"]) if spec else None
 
 
 async def _attempt(

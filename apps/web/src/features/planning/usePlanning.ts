@@ -53,15 +53,23 @@ function activeJobOf(error: unknown): string | null {
 
 /**
  * `POST /trips/{id}/generate`, then to the planning screen. If the trip is already
- * being planned, that job is followed instead of failing.
+ * being planned, that job is followed instead of failing. With a day, that day is
+ * planned again instead (`POST /trips/{id}/regenerate`, T-205): pins and the other
+ * days stay.
  */
 export function useStartPlanning(tripId: string, { replace = false }: { replace?: boolean } = {}) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async () => {
+    mutationFn: async (day?: number) => {
       try {
-        const accepted = await apiFetch<JobAccepted>(`/trips/${tripId}/generate`, { method: "POST" });
+        const accepted =
+          day === undefined
+            ? await apiFetch<JobAccepted>(`/trips/${tripId}/generate`, { method: "POST" })
+            : await apiFetch<JobAccepted>(`/trips/${tripId}/regenerate`, {
+                method: "POST",
+                body: JSON.stringify({ scope: "day", target: day }),
+              });
         return accepted.job_id;
       } catch (error) {
         const active = activeJobOf(error);

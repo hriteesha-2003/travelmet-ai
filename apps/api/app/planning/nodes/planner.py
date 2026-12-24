@@ -32,7 +32,9 @@ from app.planning.state import (
     PlannedStop,
     PlannerAnswer,
     PlanState,
+    Regeneration,
 )
+from app.planning.workflow import PlanningFailed
 
 NODE = "planner"
 OPTIONS = GenerateOptions(temperature=0.2, schema_name="itinerary_draft")  # low (§10.5)
@@ -46,6 +48,10 @@ async def planner(state: PlanState, runtime: Runtime[PlanDeps]) -> PlanState:
     draft = state.get("draft")
     critique = state.get("issues")
     revise = critique.replan if draft is not None and critique is not None else None
+    regen = state.get("regeneration")
+    if regen is not None and draft is None:  # T-205: the first request plans its one day
+        ensure_pins_known(state, regen)
+        revise = [regen.day]
     request = planner_request(state, revise=revise)
 
     result: Structured[PlannerAnswer] | None = None
@@ -77,7 +83,14 @@ async def planner(state: PlanState, runtime: Runtime[PlanDeps]) -> PlanState:
         return {"attempts": attempts}
 
     wanted = revise or [d.day for d in request.payload.days]
-    merged = merge(draft, result.value.days, wanted, attempt)
+    base = (
+        draft
+        if draft is not None or regen is None
+        else Draft(days=regen.draft, attempt=1, repaired=False, provider="", model="")
+    )
+    merged = merge(base, result.value.days, wanted, attempt)
+    if regen is not None:
+        merged = with_pins(merged, regen)
     usage = result.usage[-1]
     new = Draft(
         days=merged,
@@ -114,6 +127,34 @@ def merge(
                 attempt=attempt,
             )
     return [days[n] for n in sorted(days)]
+
+
+PIN_GONE = (
+    "A pinned stop on this day is no longer in the map data, so the day can't be planned "
+    "again. Unpin it and try again."
+)
+
+
+def ensure_pins_known(state: PlanState, regen: Regeneration) -> None:
+    """Every pinned stop is still a candidate: the critic and the save step need its data."""
+    found = state["candidates"]
+    known = {c.id for c in [*found.attractions, *found.food]}
+    if any(p.place_id not in known for p in regen.pinned):
+        raise PlanningFailed("pinned_place_unavailable", PIN_GONE)
+
+
+def with_pins(days: list[PlannedDay], regen: Regeneration) -> list[PlannedDay]:
+    """The regenerated day with its pinned stops, as they were (PLAN-09), in time order.
+    The model was told to leave them out; a copy it added anyway is dropped."""
+    result = []
+    for day in days:
+        if day.day == regen.day:
+            pinned = {p.place_id for p in regen.pinned}
+            others = [s for s in day.slots if s.place_id not in pinned]
+            slots = sorted([*others, *regen.pinned], key=lambda s: s.start)
+            day = day.model_copy(update={"slots": slots})
+        result.append(day)
+    return result
 
 
 def _data(attempts: Attempts) -> dict[str, object]:

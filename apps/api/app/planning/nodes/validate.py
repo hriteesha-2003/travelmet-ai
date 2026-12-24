@@ -8,7 +8,7 @@ with the issues listed, never as a clean success (PLAN-08).
 
 from langgraph.runtime import Runtime
 
-from app.planning.critic import Facts, review
+from app.planning.critic import Facts, review, review_with_pins
 from app.planning.deps import PlanDeps, step
 from app.planning.prompt import planner_request
 from app.planning.state import PlanState
@@ -20,7 +20,15 @@ NODE = "validate"
 async def validate(state: PlanState, runtime: Runtime[PlanDeps]) -> PlanState:
     deps = runtime.context
     async with step(deps, NODE, "Checking budget, timing and routes"):
-        draft, critique = review(state["draft"], facts_of(state))
+        regen = state.get("regeneration")
+        if regen is None:
+            draft, critique = review(state["draft"], facts_of(state))
+        else:  # T-205: its pins stay, and only the day being planned again goes back
+            facts = facts_of(state)
+            draft, critique = review_with_pins(state["draft"], facts, regen.day, regen.pinned)
+            critique = critique.model_copy(
+                update={"replan": [d for d in critique.replan if d == regen.day]}
+            )
     fixed = len(critique.fixes)
     severities = [f.severity for f in critique.findings]
     await deps.job.progress.node(
@@ -45,9 +53,18 @@ def facts_of(state: PlanState) -> Facts:
     return Facts(
         context=context,
         places=places,
-        offered=planner_request(state).offered,  # what the first request offered
+        offered=offered(state),  # what the first request offered
         sights_by_day={d.day: d.attractions for d in clusters.days},
         food_by_day={d.day: d.food for d in clusters.days},
         costs=state["costs"],
         travel=Travel(clusters, places, context.transport),
     )
+
+
+def offered(state: PlanState) -> frozenset[str]:
+    """The first request's places. A regeneration's pinned stops were never offered
+    but are allowed: the traveller chose them (T-205)."""
+    regen = state.get("regeneration")
+    pinned = {p.place_id for p in regen.pinned} if regen else set()
+    revise = [regen.day] if regen else None
+    return planner_request(state, revise=revise).offered | pinned

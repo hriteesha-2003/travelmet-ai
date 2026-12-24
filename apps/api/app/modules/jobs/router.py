@@ -20,7 +20,7 @@ from app.modules.jobs import service
 from app.modules.jobs.events import EventStoreDep
 from app.modules.jobs.queue import JobQueueDep
 from app.modules.jobs.repository import JobRepoDep
-from app.modules.jobs.schemas import Job, JobAccepted, JobLlmCalls
+from app.modules.jobs.schemas import Job, JobAccepted, JobLlmCalls, RegenerateRequest
 from app.modules.trips.repository import TripRepoDep
 
 router = APIRouter(tags=["jobs"])
@@ -61,6 +61,44 @@ async def generate(
         now=clock(),
         daily_cap=settings.llm_daily_generation_cap,
         live_demo=settings.demo_live_generation,
+    )
+    return JobAccepted(job_id=job_id)
+
+
+@router.post("/trips/{trip_id}/regenerate", status_code=status.HTTP_202_ACCEPTED)
+async def regenerate(
+    trip_id: str,
+    body: RegenerateRequest,
+    user: CurrentUserDep,
+    jobs: JobRepoDep,
+    trips: TripRepoDep,
+    destinations: DestinationRepoDep,
+    queue: JobQueueDep,
+    limiter: RateLimiterDep,
+    events: EventStoreDep,
+    settings: SettingsDep,
+    clock: ClockDep,
+) -> JobAccepted:
+    """Plan part of the trip again (PLAN-09). `scope: "day"` re-plans day `target` of the
+    current version and keeps its pinned stops and every other day as they are. The
+    result is a new version for review (§11.3). The same limits and errors as
+    `/generate`, plus 409 `no_plan_yet`, 422 `invalid_day` and 403 `demo_read_only`.
+    """
+    job_id = await service.start_regeneration(
+        jobs,
+        trips,
+        destinations,
+        queue,
+        limiter,
+        events,
+        user_id=user.id,
+        role=user.role,
+        trip_id=trip_id,
+        day=body.target,
+        limit=settings.generation_limit,
+        window_s=settings.generation_window_s,
+        now=clock(),
+        daily_cap=settings.llm_daily_generation_cap,
     )
     return JobAccepted(job_id=job_id)
 

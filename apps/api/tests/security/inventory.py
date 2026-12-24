@@ -58,6 +58,7 @@ OWNED: frozenset[Operation] = frozenset(
         ("POST", f"{API}/versions/{{version_id}}/review"),
         ("PATCH", f"{API}/versions/{{version_id}}/activities/{{activity_id}}"),
         ("GET", f"{API}/trips/{{trip_id}}/candidates"),
+        ("POST", f"{API}/trips/{{trip_id}}/regenerate"),
     }
 )
 
@@ -68,6 +69,7 @@ BODIES: dict[Operation, dict[str, object]] = {
         "action": "remove",
         "revision": 0,
     },
+    ("POST", f"{API}/trips/{{trip_id}}/regenerate"): {"scope": "day", "target": 1},
 }
 
 # The query an OWNED operation needs, with the same {placeholders} as paths.
@@ -92,6 +94,9 @@ DEMO_REFUSED: dict[Operation, str] = {
     ),
     ("PATCH", f"{API}/versions/{{version_id}}/activities/{{activity_id}}"): (
         "tests.unit.test_activity_edits:test_the_demo_cannot_edit_an_activity"
+    ),
+    ("POST", f"{API}/trips/{{trip_id}}/regenerate"): (
+        "tests.unit.test_generation_api:test_the_demo_cannot_regenerate"
     ),
     ("PUT", f"{API}/users/me/preferences"): (
         "tests.unit.test_preferences:test_the_demo_cannot_save_preferences"

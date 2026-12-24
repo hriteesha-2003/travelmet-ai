@@ -25,6 +25,14 @@ class Progress(Protocol):
 
 
 @dataclass(frozen=True)
+class Regenerate:
+    """What a regeneration job changes (T-205, PLAN-09): one day of a version."""
+
+    version_id: str  # the version it starts from: the trip's current one when queued
+    day: int
+
+
+@dataclass(frozen=True)
 class JobContext:
     """Internal ids only; nodes load what they need (the trip) themselves."""
 
@@ -34,6 +42,7 @@ class JobContext:
     thread_id: str  # LangGraph checkpoint thread: one per generation run (§10.6)
     worker_try: int  # 1, or 2 when arq re-runs the job after a worker crash (§13.3)
     progress: Progress
+    regenerate: Regenerate | None = None  # set for a `regenerate` job
 
 
 @dataclass(frozen=True)

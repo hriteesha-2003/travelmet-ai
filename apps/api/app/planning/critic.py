@@ -107,10 +107,60 @@ def review(draft: Draft, facts: Facts) -> tuple[Draft, Critique]:
     for fixer in FIXERS:
         draft, made = fixer(draft, facts)
         fixes += made
+    return draft, _critique(draft, facts, fixes)
+
+
+def review_with_pins(
+    draft: Draft, facts: Facts, day: int, pins: list[PlannedStop]
+) -> tuple[Draft, Critique]:
+    """`review`, then the pinned stops of `day` put back where the traveller left them,
+    with the day's other stops moved around them (T-205, PLAN-09). The auto-fixes don't
+    know about pins, so this runs after them, and the checks run again on the result."""
+    draft, critique = review(draft, facts)
+    if not pins:
+        return draft, critique
+    days = [around_pins(d, pins, facts) if d.day == day else d for d in draft.days]
+    draft = draft.model_copy(update={"days": days})
+    return draft, _critique(draft, facts, critique.fixes)
+
+
+def around_pins(day: PlannedDay, pins: list[PlannedStop], facts: Facts) -> PlannedDay:
+    """The pins at their own times. Every other stop keeps its order and starts no
+    earlier than it did, after the stop before it (visit plus travel). A stop that
+    can't end before the next pin goes after it."""
+    pinned = {p.place_id for p in pins}
+    free = sorted((s for s in day.slots if s.place_id not in pinned), key=lambda s: _min(s.start))
+    fixed = sorted(pins, key=lambda s: _min(s.start))
+    out: list[PlannedStop] = []
+    while free or fixed:
+        pin = fixed[0] if fixed else None
+        if free and (pin is None or _min(free[0].start) < _min(pin.start)):
+            stop = free[0]
+            start = _min(stop.start)
+            if out:
+                prev = out[-1]
+                ready = _end(prev, facts) + math.ceil(
+                    facts.travel.hop(prev.place_id, stop.place_id).minutes
+                )
+                start = max(start, _step_up(ready))
+            if pin is not None:
+                to_pin = math.ceil(facts.travel.hop(stop.place_id, pin.place_id).minutes)
+                if start + facts.duration(stop.place_id) + to_pin > _min(pin.start):
+                    out.append(fixed.pop(0))  # no room before the pin: the pin comes first
+                    continue
+            start = min(start, LAST_START)
+            out.append(stop.model_copy(update={"start": _clock(start), "slot": slot_of(start)}))
+            free.pop(0)
+        else:
+            out.append(fixed.pop(0))
+    return day.model_copy(update={"slots": out})
+
+
+def _critique(draft: Draft, facts: Facts, fixes: list[Fix]) -> Critique:
     findings = check(draft, facts)
     replan = {f.day for f in findings if f.severity == "critical" and f.day is not None}
     replan |= _budget_days(draft, facts, findings)
-    return draft, Critique(findings=findings, fixes=fixes, replan=sorted(replan))
+    return Critique(findings=findings, fixes=fixes, replan=sorted(replan))
 
 
 def check(draft: Draft, facts: Facts) -> list[Finding]:

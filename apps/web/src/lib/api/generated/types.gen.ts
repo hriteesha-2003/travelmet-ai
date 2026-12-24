@@ -622,7 +622,7 @@ export type Job = {
     /**
      * Type
      */
-    type: 'generate' | 'resume_review';
+    type: 'generate' | 'resume_review' | 'regenerate';
     /**
      * Updated At
      */
@@ -1078,6 +1078,22 @@ export type Prose = {
      * Value
      */
     value: string | null;
+};
+
+/**
+ * RegenerateRequest
+ *
+ * `POST /trips/{id}/regenerate` (§12.2). T-205 offers `day`; T-206 adds `trip`.
+ */
+export type RegenerateRequest = {
+    /**
+     * Scope
+     */
+    scope: 'day';
+    /**
+     * Target
+     */
+    target: number;
 };
 
 /**
@@ -2407,6 +2423,36 @@ export type GenerateApiV1TripsTripIdGeneratePostResponses = {
 };
 
 export type GenerateApiV1TripsTripIdGeneratePostResponse = GenerateApiV1TripsTripIdGeneratePostResponses[keyof GenerateApiV1TripsTripIdGeneratePostResponses];
+
+export type RegenerateApiV1TripsTripIdRegeneratePostData = {
+    body: RegenerateRequest;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+    };
+    query?: never;
+    url: '/api/v1/trips/{trip_id}/regenerate';
+};
+
+export type RegenerateApiV1TripsTripIdRegeneratePostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type RegenerateApiV1TripsTripIdRegeneratePostError = RegenerateApiV1TripsTripIdRegeneratePostErrors[keyof RegenerateApiV1TripsTripIdRegeneratePostErrors];
+
+export type RegenerateApiV1TripsTripIdRegeneratePostResponses = {
+    /**
+     * Successful Response
+     */
+    202: JobAccepted;
+};
+
+export type RegenerateApiV1TripsTripIdRegeneratePostResponse = RegenerateApiV1TripsTripIdRegeneratePostResponses[keyof RegenerateApiV1TripsTripIdRegeneratePostResponses];
 
 export type ListVersionsApiV1TripsTripIdVersionsGetData = {
     body?: never;

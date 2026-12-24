@@ -7,6 +7,7 @@ import { dayDate } from "@/lib/format";
 
 import { ActivityCard } from "./ActivityCard";
 import { useEditing } from "./editing";
+import { RegenerateDay } from "./RegenerateDay";
 import { DayDropZone } from "./Reorder";
 import { useSortableCard } from "./useSortableCard";
 import { dayAnchor, dayColour, stopsOf, type Stop } from "./day";
@@ -88,6 +89,8 @@ export function DaySection({ day, issues = [] }: { day: Day; issues?: Issue[] })
           ))}
         </ul>
       )}
+
+      {editing && <RegenerateDay tripId={editing.tripId} day={day} />}
 
       <WeatherStrip weather={day.weather} />
 

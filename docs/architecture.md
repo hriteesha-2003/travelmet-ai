@@ -55,7 +55,7 @@ ADR 0035).
 | `modules/auth` | Register, log in, refresh, log out, the demo sign-in, change and reset passwords (ADR 0002, 0003, 0023, 0042) |
 | `modules/trips` | Trips: create, list in groups, read (ADR 0005) |
 | `modules/destinations` | Place search with coverage tier, curated datasets, coverage checks, the cheapest plan and each budget band's amount (ADR 0004, 0009, 0010, 0041) |
-| `modules/jobs` | Starting plans, job status, the event log and its stream, model-call metrics (ADR 0011, 0012, 0028) |
+| `modules/jobs` | Starting plans and regenerating a day, job status, the event log and its stream, model-call metrics (ADR 0011, 0012, 0028, 0047) |
 | `modules/itinerary` | Versions: read, list, review, and the rules for changes: in place or a new version (ADR 0016, 0017, 0043); editing a stop, with the budget worked out again in code (ADR 0044); reordering (ADR 0045); replacing a stop from the trip's kept candidates, `trip_candidates` (ADR 0046) |
 | `modules/users` | The signed-in user's own data: saved preferences, profile, deleting the account and everything it owns (ADR 0040, 0042) |
 | `modules/demo` | The read-only demo account and its recorded trips (ADR 0023) |

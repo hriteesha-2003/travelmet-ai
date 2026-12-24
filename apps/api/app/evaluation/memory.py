@@ -59,6 +59,12 @@ class MemoryVersions:
         self.docs: list[Document] = []
         self.pools: dict[str, Document] = {}
 
+    async def get(self, *, user_id: str, version_id: str) -> Document | None:
+        return next(
+            (d for d in self.docs if str(d["_id"]) == version_id and d["user_id"] == user_id),
+            None,
+        )
+
     async def save_candidates(self, *, user_id: str, trip_id: str, pool: Document) -> None:
         self.pools[trip_id] = pool
 

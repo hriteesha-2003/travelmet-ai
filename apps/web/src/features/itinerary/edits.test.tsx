@@ -244,3 +244,30 @@ describe("Replacing a stop (T-204)", () => {
     expect(await screen.findByText(/made before other places were kept/)).toBeInTheDocument();
   });
 });
+
+describe("Planning one day again (T-205)", () => {
+  it("asks first, then starts a regeneration of that day and opens the planning screen", async () => {
+    const { calls, router } = open({
+      "POST /trips/t1/regenerate": { status: 202, body: { job_id: "j9" } },
+    });
+    await screen.findByRole("article", { name: "Amber Fort" });
+    const day2 = within(document.getElementById("day-2")!);
+    fireEvent.click(day2.getByRole("button", { name: "Plan day 2 again" }));
+    expect(calls).not.toContain("POST /trips/t1/regenerate");
+    expect(day2.getByText(/other days don't change/)).toBeInTheDocument();
+
+    fireEvent.click(day2.getByRole("button", { name: "Plan again" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/trips/t1/planning/j9"));
+    const call = vi.mocked(fetch).mock.calls.find(([url]) => String(url).endsWith("/regenerate"));
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ scope: "day", target: 2 });
+  });
+
+  it("says why it couldn't start", async () => {
+    open({ "POST /trips/t1/regenerate": apiError(429, "rate_limited", "You can plan again in 12 minutes.") });
+    await screen.findByRole("article", { name: "Amber Fort" });
+    const day1 = within(document.getElementById("day-1")!);
+    fireEvent.click(day1.getByRole("button", { name: "Plan day 1 again" }));
+    fireEvent.click(day1.getByRole("button", { name: "Plan again" }));
+    expect(await day1.findByRole("alert")).toHaveTextContent("You can plan again in 12 minutes.");
+  });
+});

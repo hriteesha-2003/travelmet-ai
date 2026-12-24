@@ -46,7 +46,7 @@ from app.modules.destinations.dataset import (
 from app.modules.itinerary.repository import REVIEWABLE, SavedVersion
 from app.modules.itinerary.schemas import ItineraryVersion
 from app.planning.deps import PlanDeps, Services
-from app.planning.workflow import JobContext, NodeEvent
+from app.planning.workflow import JobContext, NodeEvent, Regenerate
 
 NOW = datetime(2026, 12, 22, 9, 0, tzinfo=UTC)
 ROUTE_SOURCE = SourceRef(
@@ -229,6 +229,12 @@ class FakeVersions:
         self.hold: asyncio.Event | None = None
         self.inserted = asyncio.Event()
         self.fail_decide = False  # the next decide raises, as when MongoDB is down
+
+    async def get(self, *, user_id: str, version_id: str) -> Document | None:
+        return next(
+            (d for d in self.docs if str(d["_id"]) == version_id and d["user_id"] == user_id),
+            None,
+        )
 
     async def save_candidates(self, *, user_id: str, trip_id: str, pool: Document) -> None:
         self.pools[trip_id] = pool
@@ -575,6 +581,7 @@ class World:
     now: datetime = NOW
     thread_id: str = "job-thread-1"
     job_id: str = "6b2a6f81c31166ece3d7cf23"
+    regenerate: Regenerate | None = None  # T-205: a regeneration job
 
     def __post_init__(self) -> None:
         # One store per world, so what a run writes (the current version) stays visible.
@@ -602,6 +609,7 @@ class World:
             thread_id=self.thread_id,
             worker_try=worker_try,
             progress=self.progress,
+            regenerate=self.regenerate,
         )
 
     def deps(self) -> PlanDeps:

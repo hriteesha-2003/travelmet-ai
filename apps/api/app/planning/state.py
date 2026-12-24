@@ -29,6 +29,8 @@ from app.modules.itinerary.schemas import (
     Slot,
     VersionStatus,
 )
+from app.modules.itinerary.schemas import Day as ItineraryDay
+from app.modules.itinerary.schemas import Issue as ItineraryIssue
 from app.modules.trips.options import (
     MAX_DAYS,
     Currency,
@@ -315,6 +317,23 @@ class Outcome(_State):
     trip_status: Literal["draft", "approved"]
 
 
+class Regeneration(_State):
+    """`load_context`, for a regeneration (T-205, PLAN-09): the version it starts from.
+
+    `draft` is that version as the Planner's draft, so a first request re-plans only
+    `day`, like a revision (§10.5). `days` are the version's own days: every other day
+    is saved exactly as it was. `pinned` are the day's pinned stops, kept.
+    """
+
+    version_id: str
+    version: int
+    day: int
+    draft: list[PlannedDay]
+    days: list[ItineraryDay]
+    issues: list[ItineraryIssue]
+    pinned: list[PlannedStop]
+
+
 class PlanState(TypedDict, total=False):
     context: PlanContext
     candidates: Candidates
@@ -327,6 +346,7 @@ class PlanState(TypedDict, total=False):
     saved: Saved
     review: ReviewDecision
     outcome: Outcome
+    regeneration: Regeneration
 
 
 # Every model stored at the top of a state key; nested models are rebuilt by validation.
@@ -342,4 +362,5 @@ STATE_TYPES: tuple[type[BaseModel], ...] = (
     Saved,
     ReviewDecision,
     Outcome,
+    Regeneration,
 )

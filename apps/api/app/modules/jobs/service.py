@@ -38,7 +38,7 @@ from app.core.rate_limit import RateLimiter
 from app.core.rate_limit import rate_limited as limit_error
 from app.llm.calls import CallReader
 from app.llm.metrics import summarise
-from app.modules.auth.permissions import ensure_can_generate
+from app.modules.auth.permissions import ensure_can_generate, ensure_can_write
 from app.modules.auth.tokens import Role
 from app.modules.destinations import coverage
 from app.modules.destinations.repository import DestinationRepository
@@ -206,6 +206,7 @@ async def start_generation(
     now: datetime,
     live_demo: bool = False,
     daily_cap: int | None = None,
+    regenerate: Document | None = None,
 ) -> str:
     ensure_can_generate(role, live_demo=live_demo)  # §16.2
     trip = await trips.get(user_id=user_id, trip_id=trip_id)
@@ -261,7 +262,8 @@ async def start_generation(
         "_id": oid,
         "user_id": user_id,
         "trip_id": trip_id,
-        "type": "generate",
+        "type": "regenerate" if regenerate else "generate",
+        **({"regenerate": regenerate} if regenerate else {}),
         "status": "queued",
         "thread_id": job_id,  # one LangGraph checkpoint thread per generation run (§10.6)
         "attempts": 0,
@@ -291,6 +293,53 @@ async def start_generation(
         await give_back()
         raise service_unavailable() from None
     return job_id
+
+
+async def start_regeneration(
+    jobs: JobRepository,
+    trips: TripRepository,
+    destinations: DestinationRepository,
+    queue: JobQueue,
+    limiter: RateLimiter,
+    events: EventStore,
+    *,
+    user_id: str,
+    role: Role,
+    trip_id: str,
+    day: int,
+    limit: int,
+    window_s: int,
+    now: datetime,
+    daily_cap: int | None = None,
+) -> str:
+    """T-205 (PLAN-09): plan one day of the trip's current version again, keeping its
+    pins. A generation job with what to change, under the same limits; the demo can't
+    (§16.2). 409 `no_plan_yet` without a version, 422 `invalid_day`."""
+    ensure_can_write(role)
+    trip = await trips.get(user_id=user_id, trip_id=trip_id)
+    if trip is None:
+        raise not_found("trip")
+    version_id = trip.get("current_version_id")
+    if not version_id:
+        raise AppError(409, "no_plan_yet", "This trip has no plan to change yet.")
+    if not 1 <= day <= trip["days"]:
+        raise AppError(422, "invalid_day", "That day isn't in this trip.")
+    return await start_generation(
+        jobs,
+        trips,
+        destinations,
+        queue,
+        limiter,
+        events,
+        user_id=user_id,
+        role=role,
+        trip_id=trip_id,
+        limit=limit,
+        window_s=window_s,
+        now=now,
+        daily_cap=daily_cap,
+        regenerate={"version_id": version_id, "day": day},
+    )
 
 
 async def get_job(

@@ -12,32 +12,92 @@ from langgraph.runtime import Runtime
 from pydantic import ValidationError
 
 from app.modules.destinations.coverage import RULES
+from app.modules.itinerary.schemas import ItineraryVersion
 from app.modules.trips.schemas import Trip
 from app.modules.trips.service import to_trip
 from app.planning.deps import PlanDeps, step
 from app.planning.rules import PACE_RULES
-from app.planning.state import PlanContext, PlanState, SearchArea
+from app.planning.state import (
+    PlanContext,
+    PlannedDay,
+    PlannedStop,
+    PlanState,
+    Regeneration,
+    SearchArea,
+)
 from app.planning.workflow import PlanningFailed
 
 logger = logging.getLogger(__name__)
 
 NODE = "load_context"
 TRIP_INVALID = "This trip can't be planned as saved. Check its details and try again."
+VERSION_GONE = "The plan to change is no longer there. Open the trip and try again."
 COVERAGE_INSUFFICIENT = "There isn't enough map data around this destination to plan a trip yet."
 
 
 async def load_context(state: PlanState, runtime: Runtime[PlanDeps]) -> PlanState:
     deps = runtime.context
+    regenerate = deps.job.regenerate
     async with step(deps, NODE, "Reading your trip"):
         context = await read_context(deps)
+        regeneration = await read_regeneration(deps, context) if regenerate else None
     days = len(context.dates)
-    await deps.job.progress.node(
-        "completed",
-        NODE,
-        f"Planning {days} {'day' if days == 1 else 'days'} in {context.destination}",
-        {"days": days, "tier": context.tier},
+    if regeneration is not None:
+        message = f"Planning day {regeneration.day} again in {context.destination}"
+        data: dict[str, object] = {"days": days, "tier": context.tier, "day": regeneration.day}
+    else:
+        message = f"Planning {days} {'day' if days == 1 else 'days'} in {context.destination}"
+        data = {"days": days, "tier": context.tier}
+    await deps.job.progress.node("completed", NODE, message, data)
+    update: PlanState = {"context": context}
+    if regeneration is not None:
+        update["regeneration"] = regeneration
+    return update
+
+
+async def read_regeneration(deps: PlanDeps, context: PlanContext) -> Regeneration:
+    """The version a regeneration starts from, as a draft (T-205, PLAN-09)."""
+    spec = deps.job.regenerate
+    assert spec is not None
+    doc = await deps.services.versions.get(user_id=deps.job.user_id, version_id=spec.version_id)
+    if doc is None or doc.get("trip_id") != deps.job.trip_id:
+        raise PlanningFailed("version_not_found", VERSION_GONE)
+    version = ItineraryVersion.model_validate({k: v for k, v in doc.items() if k != "_id"})
+    if not 1 <= spec.day <= len(version.days) or len(version.days) != len(context.dates):
+        raise PlanningFailed("trip_invalid", TRIP_INVALID)
+    draft = [
+        PlannedDay(
+            day=d.day,
+            title=d.title.value or f"Day {d.day}",
+            slots=[
+                PlannedStop(
+                    slot=s.slot,
+                    place_id=s.place.id,
+                    start=s.start,
+                    why_tag=s.why.tag,
+                    why=s.why.value or "",
+                    why_from="model" if s.why.source.type == "llm_generated" else "template",
+                )
+                for s in d.slots
+            ],
+            attempt=1,
+        )
+        for d in version.days
+    ]
+    pinned = [p for p in draft[spec.day - 1].slots if _pinned(version, spec.day, p.place_id)]
+    return Regeneration(
+        version_id=spec.version_id,
+        version=version.version,
+        day=spec.day,
+        draft=draft,
+        days=version.days,
+        issues=version.issues,
+        pinned=pinned,
     )
-    return {"context": context}
+
+
+def _pinned(version: ItineraryVersion, day: int, place_id: str) -> bool:
+    return any(s.pinned and s.place.id == place_id for s in version.days[day - 1].slots)
 
 
 async def read_context(deps: PlanDeps) -> PlanContext:

@@ -661,3 +661,64 @@ def test_someone_elses_stream_is_404_and_signed_out_is_401(
         assert response.status_code == 404 and error_code(response) == "job_not_found"
     response = client.get(f"/api/v1/jobs/{job_id}/events")
     assert response.status_code == 401
+
+
+# --- T-205: POST /trips/{id}/regenerate, scope "day" (§12.2, PLAN-09) -------------------
+# The route queues a generation job carrying the trip's current version and the day;
+# what the job does with them is in test_planning_regenerate.py.
+
+VERSION = "6b2a6f81c31166ece3d7cf11"
+
+
+def regenerate_day(client: TestClient, trip_id: str, body: Any, **who: Any) -> Any:
+    return client.post(f"/api/v1/trips/{trip_id}/regenerate", json=body, headers=auth(**who))
+
+
+def planned(trips: FakeTrips) -> str:
+    return trips.add(ALICE, status="in_review", current_version_id=VERSION, days=3)
+
+
+def test_a_day_is_queued_for_planning_again(
+    client: TestClient, jobs: FakeJobs, trips: FakeTrips, queue: FakeQueue
+) -> None:
+    trip_id = planned(trips)
+    response = regenerate_day(client, trip_id, {"scope": "day", "target": 2})
+    assert response.status_code == 202, response.text
+    job_id = response.json()["job_id"]
+    stored = jobs.docs[job_id]
+    assert stored["type"] == "regenerate"
+    assert stored["regenerate"] == {"version_id": VERSION, "day": 2}
+    assert queue.enqueued == [(job_id, ALICE)]
+    assert trips.docs[trip_id]["status"] == "planning"
+
+
+def test_a_day_outside_the_trip_or_a_trip_with_no_plan_is_refused(
+    client: TestClient, jobs: FakeJobs, trips: FakeTrips
+) -> None:
+    trip_id = planned(trips)
+    assert (
+        error_code(regenerate_day(client, trip_id, {"scope": "day", "target": 4})) == "invalid_day"
+    )
+    bare = trips.add(ALICE, days=3)
+    assert error_code(regenerate_day(client, bare, {"scope": "day", "target": 1})) == "no_plan_yet"
+    bad = regenerate_day(client, trip_id, {"scope": "week", "target": 1})
+    assert bad.status_code == 422
+    assert jobs.docs == {}
+
+
+def test_someone_elses_trip_is_not_found(client: TestClient, trips: FakeTrips) -> None:
+    trip_id = planned(trips)
+    response = regenerate_day(client, trip_id, {"scope": "day", "target": 1}, user_id=BOB)
+    assert response.status_code == 404
+
+
+def test_the_demo_cannot_regenerate(
+    client: TestClient, jobs: FakeJobs, trips: FakeTrips, queue: FakeQueue
+) -> None:
+    """§16.2: a regeneration writes a version, so the demo can't, even with live demo
+    generation switched on."""
+    trip_id = planned(trips)
+    response = regenerate_day(client, trip_id, {"scope": "day", "target": 1}, role="demo")
+    assert response.status_code == 403
+    assert error_code(response) == "demo_read_only"
+    assert (jobs.docs, queue.enqueued) == ({}, [])

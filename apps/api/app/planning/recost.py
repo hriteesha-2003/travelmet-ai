@@ -128,6 +128,14 @@ def recost(version: ItineraryVersion, trip: TripFacts, dataset: Dataset, now: da
     """The version's budget for its days now, in the same shape as the planner's."""
     fx = version.fx
     costs = cost_estimates(dataset, trip.stay_tier, [], fx=_conversion(fx), now=now)
+    return recost_with(version, trip, costs)
+
+
+def recost_with(version: ItineraryVersion, trip: TripFacts, costs: CostEstimates) -> Any:
+    """The same, with the cost estimates already made (a regeneration's, T-205).
+    None without curated prices (Map-only, §8.7)."""
+    if costs.currency is None:
+        return None
     people, days = trip.travellers, len(version.days)
     rooms = -(-people // max(costs.room_occupancy, 1))
     stay = _line("stay", [(costs.stay_per_room_night, days * rooms)])
@@ -150,7 +158,7 @@ def recost(version: ItineraryVersion, trip: TripFacts, dataset: Dataset, now: da
     buffer = Line("buffer", subtotal.times(Decimal(BUFFER_PCT) / 100), 0, 1)
     base = stay.amount + food.amount
     found = Estimate(
-        currency=cast(Currency, dataset.currency),
+        currency=costs.currency,
         lines=[*known, buffer],
         total=subtotal + buffer.amount,
         unknown=sum(line.unknown for line in known),

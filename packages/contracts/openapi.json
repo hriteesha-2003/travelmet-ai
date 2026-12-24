@@ -1336,7 +1336,8 @@
           "type": {
             "enum": [
               "generate",
-              "resume_review"
+              "resume_review",
+              "regenerate"
             ],
             "title": "Type",
             "type": "string"
@@ -2229,6 +2230,29 @@
           "source"
         ],
         "title": "Prose",
+        "type": "object"
+      },
+      "RegenerateRequest": {
+        "additionalProperties": false,
+        "description": "`POST /trips/{id}/regenerate` (§12.2). T-205 offers `day`; T-206 adds `trip`.",
+        "properties": {
+          "scope": {
+            "const": "day",
+            "title": "Scope",
+            "type": "string"
+          },
+          "target": {
+            "maximum": 14.0,
+            "minimum": 1.0,
+            "title": "Target",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scope",
+          "target"
+        ],
+        "title": "RegenerateRequest",
         "type": "object"
       },
       "RegisterRequest": {
@@ -4692,6 +4716,64 @@
           }
         ],
         "summary": "Generate",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/v1/trips/{trip_id}/regenerate": {
+      "post": {
+        "description": "Plan part of the trip again (PLAN-09). `scope: \"day\"` re-plans day `target` of the\ncurrent version and keeps its pinned stops and every other day as they are. The\nresult is a new version for review (§11.3). The same limits and errors as\n`/generate`, plus 409 `no_plan_yet`, 422 `invalid_day` and 403 `demo_read_only`.",
+        "operationId": "regenerate_api_v1_trips__trip_id__regenerate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegenerateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Regenerate",
         "tags": [
           "jobs"
         ]

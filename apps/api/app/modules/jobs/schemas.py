@@ -3,11 +3,11 @@
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.llm.metrics import LlmSummary
 
-JobType = Literal["generate", "resume_review"]  # P1 adds regenerate and assistant
+JobType = Literal["generate", "resume_review", "regenerate"]  # P1 adds assistant
 JobState = Literal["queued", "running", "succeeded", "failed", "cancelled"]
 ACTIVE_STATES: tuple[JobState, ...] = ("queued", "running")
 
@@ -96,3 +96,12 @@ class JobLlmCalls(BaseModel):
     job_id: str
     calls: list[LlmCallRead]
     summary: LlmSummary
+
+
+class RegenerateRequest(BaseModel):
+    """`POST /trips/{id}/regenerate` (§12.2). T-205 offers `day`; T-206 adds `trip`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    scope: Literal["day"]
+    target: int = Field(ge=1, le=14)  # the day number
