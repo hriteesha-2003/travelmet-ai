@@ -6,6 +6,7 @@ owns the work: load the trip, research, plan, validate, save a version. The work
 runs the LangGraph one (app/planning/graph.py); tests run fakes.
 """
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol
 
@@ -49,6 +50,8 @@ class JobContext:
     worker_try: int  # 1, or 2 when arq re-runs the job after a worker crash (§13.3)
     progress: Progress
     regenerate: Regenerate | None = None  # set for a `regenerate` job
+    # T-208 (§13.4): asked between nodes; True means the user wants the job stopped.
+    stop_requested: Callable[[], Awaitable[bool]] | None = None
 
 
 @dataclass(frozen=True)
@@ -78,6 +81,10 @@ class PlanningFailed(Exception):
         super().__init__(f"{code}: {message}")
         self.code = code
         self.message = message
+
+
+class PlanningCancelled(Exception):
+    """The user cancelled the job, and the run stopped at a node boundary (PLAN-10)."""
 
 
 class PlanningWorkflow(Protocol):

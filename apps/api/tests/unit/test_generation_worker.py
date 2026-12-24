@@ -15,6 +15,7 @@ from app.modules.jobs.repository import JobRepository
 from app.modules.trips.repository import TripRepository
 from app.planning.workflow import (
     JobContext,
+    PlanningCancelled,
     PlanningFailed,
     PlanningWorkflow,
     WorkflowResult,
@@ -303,3 +304,43 @@ def test_events_that_cannot_be_written_do_not_change_the_outcome() -> None:
     events_of(deps).down = True
     assert run(deps, job_id) == {"outcome": "succeeded", "version_id": "v_7"}
     assert trips.docs[trip_id]["status"] == "in_review"
+
+
+# --- T-208: cancel (PLAN-10, §13.4) ------------------------------------------------------
+
+
+class StopsWhenAsked(GenerationOnly):
+    """Asks between its two "nodes", as the graph does."""
+
+    def __init__(self) -> None:
+        self.nodes_run = 0
+
+    async def run(self, job: JobContext) -> WorkflowResult:
+        for _ in range(2):
+            self.nodes_run += 1
+            if job.stop_requested is not None and await job.stop_requested():
+                raise PlanningCancelled
+        return WorkflowResult(version_id="v_1")
+
+
+def test_a_cancelled_job_ends_cancelled_with_its_trip_back() -> None:
+    workflow = StopsWhenAsked()
+    jobs, trips, trip_id, job_id, deps = setup(workflow, trip_status="draft")
+    jobs.docs[job_id]["cancel_requested_at"] = NOW  # the user asked while it was queued
+
+    assert run(deps, job_id) == {"outcome": "cancelled"}
+
+    stored = jobs.docs[job_id]
+    assert stored["status"] == "cancelled" and stored["result"] is None
+    assert stored["error"] == {"code": "job_cancelled", "message": "Planning cancelled"}
+    assert trips.docs[trip_id]["status"] == "draft"
+    assert workflow.nodes_run == 1  # stopped at the first boundary
+    *_, last = events_of(deps).of(job_id)
+    assert (last.type, last.message) == ("job.cancelled", "Planning cancelled")
+
+
+def test_the_worker_asks_the_job_itself() -> None:
+    workflow = StopsWhenAsked()
+    jobs, _, _, job_id, deps = setup(workflow)
+    assert run(deps, job_id) == {"outcome": "succeeded", "version_id": "v_1"}
+    assert workflow.nodes_run == 2

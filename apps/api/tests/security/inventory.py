@@ -59,6 +59,7 @@ OWNED: frozenset[Operation] = frozenset(
         ("PATCH", f"{API}/versions/{{version_id}}/activities/{{activity_id}}"),
         ("GET", f"{API}/trips/{{trip_id}}/candidates"),
         ("POST", f"{API}/trips/{{trip_id}}/regenerate"),
+        ("POST", f"{API}/jobs/{{job_id}}/cancel"),
     }
 )
 
@@ -97,6 +98,9 @@ DEMO_REFUSED: dict[Operation, str] = {
     ),
     ("POST", f"{API}/trips/{{trip_id}}/regenerate"): (
         "tests.unit.test_generation_api:test_the_demo_cannot_regenerate"
+    ),
+    ("POST", f"{API}/jobs/{{job_id}}/cancel"): (
+        "tests.unit.test_generation_api:test_the_demo_cannot_cancel_a_job"
     ),
     ("PUT", f"{API}/users/me/preferences"): (
         "tests.unit.test_preferences:test_the_demo_cannot_save_preferences"

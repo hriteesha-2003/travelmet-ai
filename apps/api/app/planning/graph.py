@@ -20,11 +20,19 @@ generation job ends there. A `resume_review` job later resumes the same thread w
 the user's decision (`GraphWorkflow.resume`), and `apply_decision` records it. If the
 thread's checkpoints have expired (30 days), the decision is applied directly.
 
+Cancellation (§13.4, PLAN-10, T-208): `run` streams the graph and, after each node
+before the save, asks whether the user cancelled. If so it stops there, before the next
+node starts, and raises `PlanningCancelled`; a model call under way has already
+finished by then. Once `save_version` has run the version exists, and the run goes on
+to review.
+
 Node names are the stage names the planning screen shows (§S6).
 """
 
 import logging
-from typing import Any
+from collections.abc import AsyncGenerator
+from contextlib import aclosing
+from typing import Any, cast
 
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -46,11 +54,14 @@ from app.planning.nodes.weather import fetch_weather
 from app.planning.review import apply_review
 from app.planning.rules import MAX_ATTEMPTS
 from app.planning.state import PlanState, ReviewDecision, Saved
-from app.planning.workflow import JobContext, PlanningFailed, WorkflowResult
+from app.planning.workflow import JobContext, PlanningCancelled, PlanningFailed, WorkflowResult
 
 logger = logging.getLogger(__name__)
 
 Graph = CompiledStateGraph[PlanState, PlanDeps, PlanState, PlanState]
+
+# After these a cancel is too late: the version is saved (T-208).
+PAST_CANCELLING = frozenset({"save_version", REVIEW_NODE, APPLY_NODE, "__interrupt__"})
 
 
 def build_graph() -> StateGraph[PlanState, PlanDeps, PlanState, PlanState]:
@@ -112,12 +123,33 @@ class GraphWorkflow:
                 state = saved.values
             elif saved.next:  # a run that stopped part-way: carry on from its checkpoint
                 logger.info("graph_resumed", extra={"job_id": job.job_id, "next": list(saved.next)})
-                state = await self._graph.ainvoke(None, config, context=deps, durability="sync")
+                state = await self._drive(None, config, deps, job)
             elif saved.values:  # it finished before the worker stopped: use what it made
                 state = saved.values
             else:
-                state = await self._graph.ainvoke({}, config, context=deps, durability="sync")
+                state = await self._drive({}, config, deps, job)
         return result_of(state)
+
+    async def _drive(
+        self, start: Any, config: RunnableConfig, deps: PlanDeps, job: JobContext
+    ) -> dict[str, Any]:
+        """Run the graph node by node, stopping between nodes if the user cancels."""
+        # astream is an async generator; aclosing stops it cleanly when we raise.
+        steps = cast(
+            AsyncGenerator[dict[str, Any]],
+            self._graph.astream(
+                start, config, context=deps, durability="sync", stream_mode="updates"
+            ),
+        )
+        async with aclosing(steps):
+            async for update in steps:
+                if PAST_CANCELLING.isdisjoint(update) and job.stop_requested is not None:
+                    if await job.stop_requested():
+                        logger.info(
+                            "graph_cancelled", extra={"job_id": job.job_id, "after": list(update)}
+                        )
+                        raise PlanningCancelled
+        return dict((await self._graph.aget_state(config)).values)
 
     async def resume(self, job: JobContext, review: ReviewDecision) -> WorkflowResult:
         """Resume the run with the user's decision; `job.thread_id` is the generation's."""

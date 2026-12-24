@@ -74,12 +74,24 @@ class FakeJobs:
         now: datetime,
         error: dict[str, str] | None = None,
         result: dict[str, Any] | None = None,
+        only_from: tuple[str, ...] = ACTIVE_STATES,
     ) -> bool:
         doc = self._owned(user_id, job_id)
-        if doc is None or doc["status"] not in ACTIVE_STATES:
+        if doc is None or doc["status"] not in only_from:
             return False
         doc.update(status=status, error=error, result=result, finished_at=now, updated_at=now)
         return True
+
+    async def request_cancel(self, *, user_id: str, job_id: str, now: datetime) -> bool:
+        doc = self._owned(user_id, job_id)
+        if doc is None or doc["status"] != "running":
+            return False
+        doc.update(cancel_requested_at=now, updated_at=now)
+        return True
+
+    async def cancel_requested(self, *, user_id: str, job_id: str) -> bool:
+        doc = self._owned(user_id, job_id)
+        return doc is not None and doc.get("cancel_requested_at") is not None
 
 
 class FakeTrips:

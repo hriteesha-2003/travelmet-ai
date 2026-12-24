@@ -26,7 +26,7 @@ import math
 import time
 from collections.abc import AsyncGenerator
 from datetime import date, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from bson import ObjectId
 
@@ -53,6 +53,7 @@ from app.modules.jobs.schemas import (
     JobEvent,
     JobLlmCalls,
     JobResult,
+    JobState,
     LlmCallRead,
 )
 from app.modules.trips.repository import TripRepository
@@ -63,6 +64,10 @@ logger = logging.getLogger(__name__)
 # A job younger than this is never called lost: it may be between "saved" and "queued".
 LOST_GRACE = timedelta(seconds=60)
 LOST_ERROR = {"code": "job_lost", "message": "Planning stopped unexpectedly. Try again."}
+CANCELLED = {"code": "job_cancelled", "message": "Planning cancelled"}  # §17
+# Jobs a user can stop (§13.4). Applying a review decision is short, and stopping it
+# part-way would leave the decision half-recorded.
+CANCELLABLE = frozenset({"generate", "regenerate"})
 QUEUE_DOWN_ERROR = {"code": "service_unavailable", "message": "The planner couldn't be reached."}
 POLL_EVENTS_LIMIT = 500  # events returned by one GET /jobs/{id}; a plan writes about 30
 STREAM_BATCH = 100
@@ -129,6 +134,7 @@ def to_job(doc: Document, events: list[JobEvent] | None = None) -> Job:
         started_at=doc.get("started_at"),
         finished_at=doc.get("finished_at"),
         updated_at=doc["updated_at"],
+        cancel_requested=doc.get("cancel_requested_at") is not None,
         events=events or [],
     )
 
@@ -141,11 +147,19 @@ async def end_job(
     *,
     error: dict[str, str],
     now: datetime,
+    status: Literal["failed", "cancelled"] = "failed",
+    only_from: tuple[JobState, ...] = ACTIVE_STATES,
 ) -> bool:
-    """Fail an active job and put its trip back where it was, then write `job.failed`:
-    last, so whoever reads the event finds the job and trip already settled."""
+    """Fail (or cancel) an active job and put its trip back where it was, then write
+    `job.failed` (`job.cancelled`): last, so whoever reads the event finds the job and
+    trip already settled."""
     ended = await jobs.finish(
-        user_id=job["user_id"], job_id=str(job["_id"]), status="failed", error=error, now=now
+        user_id=job["user_id"],
+        job_id=str(job["_id"]),
+        status=status,
+        error=error,
+        now=now,
+        only_from=only_from,
     )
     if ended:
         await trips.set_status(
@@ -158,7 +172,7 @@ async def end_job(
         await events.append(
             user_id=job["user_id"],
             job_id=str(job["_id"]),
-            type="job.failed",
+            type="job.cancelled" if status == "cancelled" else "job.failed",
             message=error["message"],
             data={"code": error["code"]},
             now=now,
@@ -365,6 +379,48 @@ async def get_job(
         user_id=user_id, job_id=job_id, after_seq=after, limit=POLL_EVENTS_LIMIT
     )
     return to_job(doc, listed)
+
+
+def not_cancellable() -> AppError:
+    return AppError(409, "job_not_cancellable", "Recording a decision can't be cancelled.")
+
+
+async def cancel_job(
+    jobs: JobRepository,
+    trips: TripRepository,
+    events: EventStore,
+    *,
+    user_id: str,
+    role: Role,
+    job_id: str,
+    now: datetime,
+    live_demo: bool = False,
+) -> Job:
+    """Stop planning (PLAN-10, §13.4). A job no worker has started ends `cancelled` at
+    once. A running one is flagged: its worker stops at the next node boundary and
+    writes `job.cancelled`; a model call under way is left to finish. Once the version
+    is saved it is too late, and the plan goes to review as usual.
+
+    A job that has already ended is returned as it is. 404 `job_not_found`, 409
+    `job_not_cancellable` for a review decision, 403 `demo_read_only` unless the demo
+    may plan (then it may stop what it started)."""
+    ensure_can_generate(role, live_demo=live_demo)
+    doc = await jobs.get(user_id=user_id, job_id=job_id)
+    if doc is None:
+        raise not_found("job")
+    if doc["status"] in ACTIVE_STATES:
+        if doc["type"] not in CANCELLABLE:
+            raise not_cancellable()
+        ended = await end_job(
+            jobs, trips, events, doc, error=CANCELLED, now=now, status="cancelled",
+            only_from=("queued",),
+        )  # fmt: skip
+        if not ended and await jobs.request_cancel(user_id=user_id, job_id=job_id, now=now):
+            logger.info("job_cancel_requested", extra={"job_id": job_id, "user_id": user_id})
+        elif ended:
+            logger.info("job_cancelled", extra={"job_id": job_id, "user_id": user_id})
+        doc = await jobs.get(user_id=user_id, job_id=job_id) or doc
+    return to_job(doc)
 
 
 async def llm_calls(

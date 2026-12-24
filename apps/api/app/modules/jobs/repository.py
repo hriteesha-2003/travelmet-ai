@@ -102,13 +102,15 @@ class JobRepository:
         now: datetime,
         error: dict[str, str] | None = None,
         result: dict[str, Any] | None = None,
+        only_from: tuple[JobState, ...] = ACTIVE_STATES,
     ) -> bool:
-        """End an active job. False if it had already ended (e.g. marked lost meanwhile)."""
+        """End an active job. False if it had already ended (e.g. marked lost meanwhile),
+        or is not in one of `only_from` (cancelling a job no worker has claimed yet)."""
         query = owned_filter(user_id=user_id, resource_id=job_id)
         if query is None:
             return False
         outcome = await self._jobs.update_one(
-            {**query, "status": _ACTIVE},
+            {**query, "status": {"$in": list(only_from)}},
             {
                 "$set": {
                     "status": status,
@@ -120,6 +122,28 @@ class JobRepository:
             },
         )
         return outcome.modified_count == 1
+
+    async def request_cancel(self, *, user_id: str, job_id: str, now: datetime) -> bool:
+        """Flag a running job for its worker to stop at the next node (§13.4). False if
+        it is not running."""
+        query = owned_filter(user_id=user_id, resource_id=job_id)
+        if query is None:
+            return False
+        outcome = await self._jobs.update_one(
+            {**query, "status": "running"},
+            {"$set": {"cancel_requested_at": now, "updated_at": now}},
+        )
+        return outcome.matched_count == 1
+
+    async def cancel_requested(self, *, user_id: str, job_id: str) -> bool:
+        """Worker, between nodes: has the user asked this job to stop?"""
+        query = owned_filter(user_id=user_id, resource_id=job_id)
+        if query is None:
+            return False
+        doc = await self._jobs.find_one(
+            {**query, "cancel_requested_at": {"$ne": None}}, projection={"_id": 1}
+        )
+        return doc is not None
 
 
 def get_job_repo(db: DbDep) -> JobRepository:

@@ -95,3 +95,13 @@ export function useStartPlanning(tripId: string, { replace = false }: { replace?
 export function startError(error: unknown): string {
   return error instanceof ApiError ? error.message : "Something went wrong. Please try again.";
 }
+
+/**
+ * `POST /jobs/{id}/cancel` (T-208, PLAN-10). A queued job ends at once; a running one
+ * stops after the stage it is on, and its stream then ends with `job.cancelled`.
+ */
+export function useCancelPlanning(jobId: string) {
+  return useMutation({
+    mutationFn: () => apiFetch<Job>(`/jobs/${jobId}/cancel`, { method: "POST" }),
+  });
+}

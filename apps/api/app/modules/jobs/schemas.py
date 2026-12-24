@@ -72,6 +72,8 @@ class Job(BaseModel):
     started_at: datetime | None
     finished_at: datetime | None
     updated_at: datetime
+    # T-208: the user asked a running job to stop; it ends at the next node (§13.4).
+    cancel_requested: bool = False
     events: list[JobEvent]  # those after `?after=` (default: all), oldest first
 
 

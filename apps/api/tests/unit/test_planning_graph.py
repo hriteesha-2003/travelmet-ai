@@ -19,7 +19,7 @@ from app.integrations.base import Unavailable
 from app.integrations.places import PlacesResult
 from app.planning.checkpointer import state_serializer
 from app.planning.graph import GraphWorkflow, build_graph
-from app.planning.workflow import PlanningFailed, WorkflowResult
+from app.planning.workflow import PlanningCancelled, PlanningFailed, WorkflowResult
 from tests.unit.planning_fakes import FakePlaces, World
 
 STATE_KEYS = {
@@ -263,3 +263,67 @@ def test_runs_are_never_traced(tracing_on: Any) -> None:
     world = World(places=Spy())
     run(world, memory())
     assert seen == [False]
+
+
+# --- T-208: cancel at the next node boundary (PLAN-10, §13.4) ----------------------------
+
+
+def stop_once(world: World, done: str) -> Any:
+    """A user who cancels as soon as `done` has completed."""
+
+    async def asked() -> bool:
+        return (done, "completed") in world.progress.kinds()
+
+    return asked
+
+
+def cancelled(world: World, saver: InMemorySaver) -> None:
+    with pytest.raises(PlanningCancelled):
+        run(world, saver)
+
+
+def test_a_cancel_stops_the_run_before_the_next_node() -> None:
+    world = World()
+    world.stop_requested = stop_once(world, "research_places")
+    cancelled(world, memory())
+
+    started = [node for node, event in world.progress.kinds() if event == "started"]
+    assert "research_places" in started
+    assert "cluster_days" not in started and "planner" not in started
+    assert world.planner.requests == [] and world.versions.docs == []
+
+
+def test_a_model_call_under_way_finishes_then_the_run_stops() -> None:
+    """§13.4: the Planner's call is not killed mid-request; nothing after it runs."""
+    world = World()
+
+    async def during_planner() -> bool:
+        return bool(world.planner.requests)
+
+    world.stop_requested = during_planner
+    cancelled(world, memory())
+
+    assert len(world.planner.requests) == 1
+    assert ("planner", "completed") in world.progress.kinds()
+    assert not world.progress.of("validate") and world.versions.docs == []
+
+
+def test_once_the_version_is_saved_a_cancel_is_too_late() -> None:
+    world = World()
+
+    async def after_saving() -> bool:
+        return bool(world.versions.docs)
+
+    world.stop_requested = after_saving
+    result = run(world, memory())
+    assert result.version_id == world.versions.only_id()
+
+
+def test_without_a_cancel_the_run_is_unchanged() -> None:
+    world = World()
+
+    async def never() -> bool:
+        return False
+
+    world.stop_requested = never
+    assert run(world, memory()).version_id

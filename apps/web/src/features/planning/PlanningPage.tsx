@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowLeft, Check, Loader2, RotateCw } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, Loader2, RotateCw, Square } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router";
 
@@ -12,7 +12,7 @@ import type { Trip } from "@/lib/api/generated";
 
 import { ModelCalls } from "./ModelCalls";
 import { canRetry, outcomeOfJob, type Outcome, type Stage } from "./stages";
-import { startError, useJobProgress, useStartPlanning } from "./usePlanning";
+import { startError, useCancelPlanning, useJobProgress, useStartPlanning } from "./usePlanning";
 
 const ICON: Record<Stage["state"], ReactNode> = {
   running: <Loader2 aria-hidden="true" className="size-4 animate-spin text-ink-600" />,
@@ -63,6 +63,28 @@ function DaySkeletons({ days }: { days: number }) {
   );
 }
 
+/** T-208 (PLAN-10): stop planning. The worker finishes the stage it is on first. */
+function CancelPlanning({ jobId }: { jobId: string }) {
+  const cancel = useCancelPlanning(jobId);
+  const asked = cancel.isSuccess && cancel.data.status !== "cancelled";
+  if (asked) {
+    return (
+      <p role="status" className="mt-6 text-small text-ink-600">
+        Stopping after the current step…
+      </p>
+    );
+  }
+  return (
+    <div className="mt-6 flex flex-col items-start gap-2">
+      <Button variant="secondary" size="sm" onClick={() => cancel.mutate()} loading={cancel.isPending}>
+        {!cancel.isPending && <Square aria-hidden="true" />}
+        Stop planning
+      </Button>
+      {cancel.error != null && <p className="text-small text-coral-700">{startError(cancel.error)}</p>}
+    </div>
+  );
+}
+
 function OutcomePanel({ outcome, tripId }: { outcome: Outcome; tripId: string }) {
   const retry = useStartPlanning(tripId, { replace: true });
   const demo = useIsDemo(); // read-only: can't start a plan (T-131)
@@ -85,10 +107,17 @@ function OutcomePanel({ outcome, tripId }: { outcome: Outcome; tripId: string })
       <p className="text-body text-ink-900">{outcome.message}</p>
       {retry.error != null && <p className="text-small text-coral-700">{startError(retry.error)}</p>}
       {retryable ? (
-        <Button onClick={() => retry.mutate()} loading={retry.isPending}>
-          {!retry.isPending && <RotateCw aria-hidden="true" />}
-          Try again
-        </Button>
+        <div className="flex flex-wrap gap-3">
+          <Button onClick={() => retry.mutate()} loading={retry.isPending}>
+            {!retry.isPending && <RotateCw aria-hidden="true" />}
+            {outcome.kind === "cancelled" ? "Plan again" : "Try again"}
+          </Button>
+          {outcome.kind === "cancelled" && (
+            <Link to={`/trips/${tripId}`} className={buttonVariants({ variant: "secondary" })}>
+              Back to the trip
+            </Link>
+          )}
+        </div>
       ) : (
         <Link to="/dashboard" className={buttonVariants({ variant: "secondary" })}>
           Back to your trips
@@ -101,6 +130,7 @@ function OutcomePanel({ outcome, tripId }: { outcome: Outcome; tripId: string })
 function PlanningView({ jobId, tripId, trip }: { jobId: string; tripId: string; trip: Trip | undefined }) {
   const { progress, job, error, polling } = useJobProgress(jobId);
   const outcome = progress.outcome ?? outcomeOfJob(job);
+  const demo = useIsDemo(); // the API refuses the demo's cancel (§16.2)
 
   if (error) {
     const notFound = error instanceof ApiError && error.status === 404;
@@ -141,7 +171,10 @@ function PlanningView({ jobId, tripId, trip }: { jobId: string; tripId: string; 
           <ModelCalls jobId={jobId} />
         </>
       ) : (
-        trip && <DaySkeletons days={trip.days} />
+        <>
+          {!demo && <CancelPlanning jobId={jobId} />}
+          {trip && <DaySkeletons days={trip.days} />}
+        </>
       )}
     </>
   );

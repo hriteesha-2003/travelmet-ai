@@ -127,6 +127,32 @@ async def get_job(
     )
 
 
+@router.post("/jobs/{job_id}/cancel", status_code=status.HTTP_202_ACCEPTED)
+async def cancel_job(
+    job_id: str,
+    user: CurrentUserDep,
+    jobs: JobRepoDep,
+    trips: TripRepoDep,
+    events: EventStoreDep,
+    settings: SettingsDep,
+    clock: ClockDep,
+) -> Job:
+    """Stop planning (PLAN-10). A queued job ends `cancelled` at once; a running one
+    stops at the next node boundary (`cancel_requested: true` until then) and ends
+    with the event `job.cancelled`. A job that already ended comes back unchanged.
+    404 `job_not_found`, 409 `job_not_cancellable`, 403 `demo_read_only`."""
+    return await service.cancel_job(
+        jobs,
+        trips,
+        events,
+        user_id=user.id,
+        role=user.role,
+        job_id=job_id,
+        now=clock(),
+        live_demo=settings.demo_live_generation,
+    )
+
+
 @router.get("/jobs/{job_id}/llm-calls")
 async def get_llm_calls(
     job_id: str, user: CurrentUserDep, jobs: JobRepoDep, log: CallLogDep

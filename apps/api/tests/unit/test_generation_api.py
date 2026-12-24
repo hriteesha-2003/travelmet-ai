@@ -722,3 +722,87 @@ def test_the_demo_cannot_regenerate(
     assert response.status_code == 403
     assert error_code(response) == "demo_read_only"
     assert (jobs.docs, queue.enqueued) == ({}, [])
+
+
+# --- T-208: cancel (PLAN-10, §13.4) ------------------------------------------------------
+
+
+def cancel(client: TestClient, job_id: str, **who: Any) -> Any:
+    return client.post(f"/api/v1/jobs/{job_id}/cancel", headers=auth(**who))
+
+
+def test_a_queued_job_is_cancelled_at_once(
+    client: TestClient, jobs: FakeJobs, trips: FakeTrips, events: FakeEvents
+) -> None:
+    trip_id = trips.add(ALICE)
+    job_id = generate(client, trip_id).json()["job_id"]
+
+    response = cancel(client, job_id)
+
+    assert response.status_code == 202, response.text
+    body = response.json()
+    assert body["status"] == "cancelled"
+    assert body["error"] == {"code": "job_cancelled", "message": "Planning cancelled"}
+    assert trips.docs[trip_id]["status"] == "draft"  # back where it was
+    last = job(client, job_id).json()["events"][-1]
+    assert (last["type"], last["message"]) == ("job.cancelled", "Planning cancelled")
+    # The trip can be planned again straight away.
+    assert generate(client, trip_id).status_code == 202
+
+
+def test_a_running_job_is_flagged_for_its_worker(
+    client: TestClient, jobs: FakeJobs, trips: FakeTrips
+) -> None:
+    trip_id = trips.add(ALICE)
+    job_id = generate(client, trip_id).json()["job_id"]
+    jobs.docs[job_id]["status"] = "running"
+
+    body = cancel(client, job_id).json()
+
+    assert (body["status"], body["cancel_requested"]) == ("running", True)
+    assert trips.docs[trip_id]["status"] == "planning"  # the worker settles it
+    assert asyncio.run(jobs.cancel_requested(user_id=ALICE, job_id=job_id))
+
+
+def test_cancelling_a_finished_job_changes_nothing(
+    client: TestClient, jobs: FakeJobs, trips: FakeTrips, events: FakeEvents
+) -> None:
+    job_id = generate(client, trips.add(ALICE)).json()["job_id"]
+    jobs.docs[job_id].update(status="succeeded", result={"version_id": VERSION})
+    before = len(job(client, job_id).json()["events"])
+
+    body = cancel(client, job_id).json()
+
+    assert (body["status"], body["cancel_requested"]) == ("succeeded", False)
+    assert len(job(client, job_id).json()["events"]) == before
+
+
+def test_a_review_decision_cannot_be_cancelled(client: TestClient, jobs: FakeJobs) -> None:
+    job_id, now = str(ObjectId()), datetime.now(UTC)
+    jobs.docs[job_id] = {
+        "_id": ObjectId(job_id), "user_id": ALICE, "trip_id": "t1", "type": "resume_review",
+        "status": "running", "attempts": 1, "created_at": now, "updated_at": now,
+    }  # fmt: skip
+    response = cancel(client, job_id)
+    assert response.status_code == 409
+    assert error_code(response) == "job_not_cancellable"
+    assert jobs.docs[job_id]["status"] == "running"
+
+
+def test_someone_elses_job_cannot_be_cancelled(
+    client: TestClient, jobs: FakeJobs, trips: FakeTrips
+) -> None:
+    job_id = generate(client, trips.add(ALICE)).json()["job_id"]
+    response = cancel(client, job_id, user_id=BOB)
+    assert response.status_code == 404
+    assert error_code(response) == "job_not_found"
+    assert jobs.docs[job_id]["status"] == "queued"
+
+
+def test_the_demo_cannot_cancel_a_job(client: TestClient, jobs: FakeJobs, trips: FakeTrips) -> None:
+    """§16.2: every visitor shares the demo, so one can't stop another's plan."""
+    job_id = generate(client, trips.add(ALICE)).json()["job_id"]
+    response = cancel(client, job_id, role="demo")
+    assert response.status_code == 403
+    assert error_code(response) == "demo_read_only"
+    assert jobs.docs[job_id]["status"] == "queued"

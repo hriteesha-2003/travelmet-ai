@@ -121,6 +121,11 @@ function fakeApi({
       }
       const read = path.match(/^\/jobs\/(\w+)\?after=\d+$/);
       if (read) return json(jobs[read[1]!] ?? job(read[1]!, "running"));
+      const cancel = path.match(/^\/jobs\/(\w+)\/cancel$/);
+      if (cancel && init?.method === "POST") {
+        posts.push(path);
+        return json({ ...job(cancel[1]!, "running"), cancel_requested: true }, 202);
+      }
       if (path === `/trips/${TRIP}/generate` && init?.method === "POST") {
         posts.push(path);
         return generate.clone();
@@ -281,6 +286,25 @@ describe("Planning screen (T-126, S6, PLAN-07)", () => {
     retried.send(ev(1, "node.started", "Reading your trip", "load_context"));
     expect(await screen.findByText("Reading your trip")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull(); // the new job's progress starts fresh
+  });
+
+  it("stops planning after the current step, then offers to plan again (T-208, PLAN-10)", async () => {
+    const live = liveStream();
+    const posts = fakeApi({ streams: { [JOB]: live.body }, jobs: { [JOB]: job(JOB, "cancelled") } });
+    renderAt(`/trips/${TRIP}/planning/${JOB}`);
+    live.send(ev(1, "node.started", "Finding places that match your interests", "research_places"));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Stop planning" }));
+
+    expect(await screen.findByText("Stopping after the current step…")).toBeInTheDocument();
+    expect(posts).toEqual([`/jobs/${JOB}/cancel`]);
+    live.send(ev(2, "job.cancelled", "Planning cancelled"));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Planning cancelled");
+    expect(within(alert).getByRole("button", { name: "Plan again" })).toBeInTheDocument();
+    expect(within(alert).getByRole("link", { name: "Back to the trip" })).toHaveAttribute("href", `/trips/${TRIP}`);
+    expect(screen.queryByRole("button", { name: "Stop planning" })).toBeNull();
   });
 
   it("offers no retry when trying again can't help", async () => {

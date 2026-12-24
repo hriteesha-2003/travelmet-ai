@@ -59,6 +59,7 @@ To add one, copy the shape of the latest, number it next, and list it here:
 | [0047](0047-regenerating-one-day.md) | Regenerating one day, keeping pins |
 | [0048](0048-whole-trip-modifiers.md) | Whole-trip modifiers |
 | [0049](0049-descriptions-and-photos.md) | Descriptions and photos |
+| [0050](0050-cancelling-a-job.md) | Cancelling a job |
 
 ## The final decisions of §25
 

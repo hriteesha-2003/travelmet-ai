@@ -144,6 +144,31 @@ def test_claim_and_finish() -> None:
     asyncio.run(with_db(claim_and_finish))
 
 
+async def cancelling(db: Database) -> None:
+    """T-208: a queued job ends at once; a running one is flagged for its worker."""
+    jobs = JobRepository(db)
+    queued = await jobs.insert(job_doc("trip_q"))
+    assert not await jobs.request_cancel(user_id="u1", job_id=queued, now=NOW)  # not running
+    assert await jobs.finish(
+        user_id="u1", job_id=queued, status="cancelled", now=NOW, only_from=("queued",)
+    )
+
+    running = await jobs.insert(job_doc("trip_r"))
+    await jobs.claim(user_id="u1", job_id=running, now=NOW)
+    assert not await jobs.finish(  # a worker has it: only the worker ends it
+        user_id="u1", job_id=running, status="cancelled", now=NOW, only_from=("queued",)
+    )
+    assert not await jobs.cancel_requested(user_id="u1", job_id=running)
+    assert not await jobs.request_cancel(user_id="someone_else", job_id=running, now=NOW)
+    assert await jobs.request_cancel(user_id="u1", job_id=running, now=NOW)
+    assert await jobs.cancel_requested(user_id="u1", job_id=running)
+    assert not await jobs.cancel_requested(user_id="someone_else", job_id=running)
+
+
+def test_cancelling() -> None:
+    asyncio.run(with_db(cancelling))
+
+
 # --- T-119 check: the job survives an API restart; a second request is 409 ---------------
 
 

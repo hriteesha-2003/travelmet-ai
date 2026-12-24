@@ -583,6 +583,7 @@ class World:
     job_id: str = "6b2a6f81c31166ece3d7cf23"
     regenerate: Regenerate | None = None  # T-205: a regeneration job
     wiki: Any = None  # T-207: a fake WikiSource, when a test wants descriptions
+    stop_requested: Any = None  # T-208: async () -> bool, asked between nodes
 
     def __post_init__(self) -> None:
         # One store per world, so what a run writes (the current version) stays visible.
@@ -612,6 +613,7 @@ class World:
             worker_try=worker_try,
             progress=self.progress,
             regenerate=self.regenerate,
+            stop_requested=self.stop_requested,
         )
 
     def deps(self) -> PlanDeps:

@@ -606,6 +606,10 @@ export type Job = {
      */
     attempts: number;
     /**
+     * Cancel Requested
+     */
+    cancel_requested?: boolean;
+    /**
      * Created At
      */
     created_at: string;
@@ -2246,6 +2250,36 @@ export type GetJobApiV1JobsJobIdGetResponses = {
 };
 
 export type GetJobApiV1JobsJobIdGetResponse = GetJobApiV1JobsJobIdGetResponses[keyof GetJobApiV1JobsJobIdGetResponses];
+
+export type CancelJobApiV1JobsJobIdCancelPostData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: string;
+    };
+    query?: never;
+    url: '/api/v1/jobs/{job_id}/cancel';
+};
+
+export type CancelJobApiV1JobsJobIdCancelPostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type CancelJobApiV1JobsJobIdCancelPostError = CancelJobApiV1JobsJobIdCancelPostErrors[keyof CancelJobApiV1JobsJobIdCancelPostErrors];
+
+export type CancelJobApiV1JobsJobIdCancelPostResponses = {
+    /**
+     * Successful Response
+     */
+    202: Job;
+};
+
+export type CancelJobApiV1JobsJobIdCancelPostResponse = CancelJobApiV1JobsJobIdCancelPostResponses[keyof CancelJobApiV1JobsJobIdCancelPostResponses];
 
 export type JobEventsApiV1JobsJobIdEventsGetData = {
     body?: never;

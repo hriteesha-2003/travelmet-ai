@@ -19,8 +19,10 @@ user can decide again.
 Expected failures carry their own code (`PlanningFailed`). LLM errors map to the
 two codes users see: `llm_invalid_output`, or `llm_unavailable` for every transport
 failure. Anything unexpected is logged with its trace and shown as `internal_error`.
-Cancellation (worker shutdown) is not caught: the job stays running and arq runs it
-again, which is the crash-recovery path.
+A user's cancel (T-208, §13.4) is a flag the workflow reads between nodes: it raises
+`PlanningCancelled`, and the job ends `cancelled` with `job.cancelled` and the trip
+back where it was. Asyncio cancellation (worker shutdown) is not caught: the job stays
+running and arq runs it again, which is the crash-recovery path.
 """
 
 import asyncio
@@ -33,12 +35,13 @@ from app.core.clock import Clock
 from app.llm.base import LlmError
 from app.modules.jobs.events import EventStore, JobProgress
 from app.modules.jobs.repository import JobRepository
-from app.modules.jobs.service import end_job
+from app.modules.jobs.service import CANCELLED, end_job
 from app.modules.trips.repository import TripRepository
 from app.planning.state import ReviewDecision
 from app.planning.workflow import (
     LLM_FAILURES,
     JobContext,
+    PlanningCancelled,
     PlanningFailed,
     PlanningWorkflow,
     Regenerate,
@@ -175,6 +178,7 @@ async def _start(
         worker_try=attempt,
         progress=JobProgress(deps.events, user_id=user_id, job_id=job_id, clock=deps.clock),
         regenerate=regenerate_of(job),
+        stop_requested=lambda: deps.jobs.cancel_requested(user_id=user_id, job_id=job_id),
     )
     return job, context
 
@@ -200,6 +204,13 @@ async def _attempt(
             return await work()
     except TimeoutError:
         return await _fail(deps, job, "job_timeout", MESSAGES["job_timeout"])
+    except PlanningCancelled:
+        await end_job(
+            deps.jobs, deps.trips, deps.events, job, error=CANCELLED, now=deps.clock(),
+            status="cancelled",
+        )  # fmt: skip
+        logger.info("job_cancelled", extra=log)
+        return {"outcome": "cancelled"}
     except PlanningFailed as failure:
         return await _fail(deps, job, failure.code, failure.message)
     except LlmError as error:
