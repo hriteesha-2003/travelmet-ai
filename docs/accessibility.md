@@ -89,6 +89,8 @@ Then, per screen:
 - [ ] On failure, "Try again" is reachable and starts a new job.
 - [ ] When the plan is ready, "Review your plan" is reachable. "Model calls" opens and
       closes with Enter or Space.
+- [ ] "Stop planning" is reachable while it runs; "Stopping after the current step…" is
+      announced, then "Planning cancelled" with "Plan again" and "Back to the trip" (T-208).
 
 **S7 Review**
 - [ ] Approve and Reject are reachable in the sticky review bar, and the bar never
@@ -108,6 +110,14 @@ Then, per screen:
 - [ ] Reorder: on a stop's handle, Space picks it up, the arrows move it (across days
       too) and each place is read out. Space drops it, Escape cancels. Dragging with a
       mouse or a finger works, and "Move to" in the editor does the same in one click (T-203).
+- [ ] A stop's photo has alt text; its Wikipedia and Commons credits are links that say
+      they open another site (T-207).
+
+**S12 Version history**
+- [ ] "Version history" in the trip header is reachable. Each version is a list item
+      with its heading, origin and what changed read in order.
+- [ ] "Restore version N" asks first; "Keep the current plan" returns to the button.
+      A refusal is announced (T-209).
 
 **S14 System states**
 - [ ] The 404 page links home and to your trips.

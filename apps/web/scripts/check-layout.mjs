@@ -328,6 +328,31 @@ const SCREENS = [
     steps: [{ click: "Edit stop" }, { wait: "Your note" }, { click: "Remove stop" }, { wait: "Keep it" }],
   },
   {
+    name: "S12 version history, restore asked",
+    path: "/trips/t1/versions",
+    api: {
+      ...signedIn,
+      "GET /trips/t1": ok(trip({ status: "in_review", current_version_id: "v2", approved_version_id: "v1" })),
+      "GET /trips/t1/versions": ok({
+        items: [
+          {
+            id: "v2", version: 2, status: "proposed", created_from: "edit", created_at: "2027-01-03T10:00:00Z",
+            issues: { critical: 0, warning: 1, info: 0 }, derived_from: { version_id: "v1", version: 1 },
+            stops: 8, typical_minor: 2_350_000, currency: "INR",
+            changes: { compared_with: 1, days_changed: [1, 3], stops_added: 0, stops_removed: 1, typical_delta_minor: -50_000 },
+          },
+          {
+            id: "v1", version: 1, status: "approved", created_from: "generation", created_at: "2027-01-02T10:00:00Z",
+            issues: { critical: 0, warning: 1, info: 0 }, derived_from: null, stops: 9, typical_minor: 2_400_000,
+            currency: "INR", changes: null,
+          },
+        ],
+      }),
+    },
+    ready: "Version 1",
+    steps: [{ click: "Restore version 1" }, { wait: "Keep the current plan" }],
+  },
+  {
     name: "S14 rate limited",
     path: "/trips/t2",
     api: {

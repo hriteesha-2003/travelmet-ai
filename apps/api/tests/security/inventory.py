@@ -60,6 +60,7 @@ OWNED: frozenset[Operation] = frozenset(
         ("GET", f"{API}/trips/{{trip_id}}/candidates"),
         ("POST", f"{API}/trips/{{trip_id}}/regenerate"),
         ("POST", f"{API}/jobs/{{job_id}}/cancel"),
+        ("POST", f"{API}/versions/{{version_id}}/restore"),
     }
 )
 
@@ -101,6 +102,9 @@ DEMO_REFUSED: dict[Operation, str] = {
     ),
     ("POST", f"{API}/jobs/{{job_id}}/cancel"): (
         "tests.unit.test_generation_api:test_the_demo_cannot_cancel_a_job"
+    ),
+    ("POST", f"{API}/versions/{{version_id}}/restore"): (
+        "tests.unit.test_version_history:test_the_demo_cannot_restore"
     ),
     ("PUT", f"{API}/users/me/preferences"): (
         "tests.unit.test_preferences:test_the_demo_cannot_save_preferences"

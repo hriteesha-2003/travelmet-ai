@@ -3342,6 +3342,50 @@
         "title": "UserPublic",
         "type": "object"
       },
+      "VersionChanges": {
+        "description": "What a version changed from the one it came from (S12, T-209), worked out in code\nfrom the two plans: never written by the model.",
+        "properties": {
+          "compared_with": {
+            "title": "Compared With",
+            "type": "integer"
+          },
+          "days_changed": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Days Changed",
+            "type": "array"
+          },
+          "stops_added": {
+            "title": "Stops Added",
+            "type": "integer"
+          },
+          "stops_removed": {
+            "title": "Stops Removed",
+            "type": "integer"
+          },
+          "typical_delta_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Typical Delta Minor"
+          }
+        },
+        "required": [
+          "compared_with",
+          "days_changed",
+          "stops_added",
+          "stops_removed",
+          "typical_delta_minor"
+        ],
+        "title": "VersionChanges",
+        "type": "object"
+      },
       "VersionList": {
         "properties": {
           "items": {
@@ -3513,6 +3557,16 @@
       "VersionSummary": {
         "description": "One row of `GET /trips/{id}/versions`, newest first.",
         "properties": {
+          "changes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VersionChanges"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_at": {
             "anyOf": [
               {
@@ -3535,6 +3589,27 @@
             "title": "Created From",
             "type": "string"
           },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "derived_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DerivedFrom"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -3552,6 +3627,22 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "stops": {
+            "default": 0,
+            "title": "Stops",
+            "type": "integer"
+          },
+          "typical_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Typical Minor"
           },
           "version": {
             "title": "Version",
@@ -5325,6 +5416,54 @@
           }
         ],
         "summary": "Edit Activity",
+        "tags": [
+          "versions"
+        ]
+      }
+    },
+    "/api/v1/versions/{version_id}/restore": {
+      "post": {
+        "description": "Bring back an earlier version exactly as it was, as a new version for review\n(ITIN-06, §11.3, T-209). Nothing is planned or priced again. 409\n`version_is_current` for the current version, 409 `job_running` while the trip is\nbeing planned, 404 for someone else's version, 403 `demo_read_only`.",
+        "operationId": "restore_version_api_v1_versions__version_id__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "title": "Version Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Restore Version",
         "tags": [
           "versions"
         ]

@@ -12,6 +12,7 @@ import { LandingPage } from "@/features/landing/LandingPage";
 import { PlanningPage } from "@/features/planning/PlanningPage";
 import { OnboardingPage } from "@/features/preferences/OnboardingPage";
 import { ProfilePage } from "@/features/profile/ProfilePage";
+import { VersionHistoryPage } from "@/features/history/VersionHistoryPage";
 import { TripReviewPage } from "@/features/review/TripReviewPage";
 import { CreateTripPage } from "@/features/trips/CreateTripPage";
 
@@ -73,6 +74,7 @@ export const routes: RouteObject[] = [
           { path: "/trips/:tripId", element: <TripPage /> },
           { path: "/trips/:tripId/planning/:jobId", element: <PlanningPage /> },
           { path: "/trips/:tripId/review", element: <TripReviewPage /> },
+          { path: "/trips/:tripId/versions", element: <VersionHistoryPage /> }, // S12 (T-209)
         ],
       },
     ],

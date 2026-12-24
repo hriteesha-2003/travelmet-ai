@@ -1,4 +1,4 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, History } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router";
 
@@ -122,11 +122,17 @@ export function TripPage() {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b border-line bg-surface px-6 py-4">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-6 py-4">
         <Link to="/dashboard" className={buttonVariants({ variant: "ghost", size: "sm" })}>
           <ArrowLeft aria-hidden="true" />
           Your trips
         </Link>
+        {versionId && (
+          <Link to={`/trips/${tripId}/versions`} className={buttonVariants({ variant: "ghost", size: "sm" })}>
+            <History aria-hidden="true" />
+            Version history
+          </Link>
+        )}
       </header>
       <main id="main" className="outline-none mx-auto max-w-3xl px-6 xl:max-w-7xl py-10">{body}</main>
     </div>

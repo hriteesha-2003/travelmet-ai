@@ -337,6 +337,17 @@ class IssueCounts(BaseModel):
     info: int
 
 
+class VersionChanges(BaseModel):
+    """What a version changed from the one it came from (S12, T-209), worked out in code
+    from the two plans: never written by the model."""
+
+    compared_with: int  # the version number it is compared with
+    days_changed: list[int]  # days whose stops, order or times differ
+    stops_added: int  # places in this version and not in that one
+    stops_removed: int  # places in that one and not in this
+    typical_delta_minor: int | None  # this typical total minus that one; None if either lacks one
+
+
 class VersionSummary(BaseModel):
     """One row of `GET /trips/{id}/versions`, newest first."""
 
@@ -346,6 +357,12 @@ class VersionSummary(BaseModel):
     created_from: CreatedFrom
     created_at: datetime | None
     issues: IssueCounts
+    # T-209 (S12): where it came from, what it costs, and what changed.
+    derived_from: DerivedFrom | None = None
+    stops: int = 0
+    typical_minor: int | None = None
+    currency: str | None = None
+    changes: VersionChanges | None = None  # None for the first version
 
 
 class VersionList(BaseModel):

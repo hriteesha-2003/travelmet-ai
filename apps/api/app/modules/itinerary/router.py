@@ -11,7 +11,7 @@ from fastapi import APIRouter, Body, Query, status
 from app.core.clock import ClockDep
 from app.modules.auth.dependencies import CurrentUserDep
 from app.modules.destinations.repository import DestinationRepoDep
-from app.modules.itinerary import alternatives, service
+from app.modules.itinerary import alternatives, history, service
 from app.modules.itinerary.alternatives import CandidateList
 from app.modules.itinerary.edits import ActivityEdit
 from app.modules.itinerary.repository import VersionRepoDep
@@ -123,4 +123,21 @@ async def edit_activity(
         activity_id=activity_id,
         edit=edit,
         now=clock(),
+    )
+
+
+@router.post("/versions/{version_id}/restore", status_code=status.HTTP_201_CREATED)
+async def restore_version(
+    version_id: str,
+    user: CurrentUserDep,
+    versions: VersionRepoDep,
+    trips: TripRepoDep,
+    clock: ClockDep,
+) -> VersionRead:
+    """Bring back an earlier version exactly as it was, as a new version for review
+    (ITIN-06, §11.3, T-209). Nothing is planned or priced again. 409
+    `version_is_current` for the current version, 409 `job_running` while the trip is
+    being planned, 404 for someone else's version, 403 `demo_read_only`."""
+    return await history.restore_version(
+        versions, trips, user_id=user.id, role=user.role, version_id=version_id, now=clock()
     )

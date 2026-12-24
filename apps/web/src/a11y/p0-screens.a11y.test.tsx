@@ -333,6 +333,29 @@ describe("P0 screens have no axe violations (T-406, NFR-007)", () => {
     await expectNoViolations();
   });
 
+  it("S12 version history, a restore being confirmed", async () => {
+    const summary = {
+      status: "approved", created_from: "generation", created_at: AT, derived_from: null,
+      issues: { critical: 0, warning: 1, info: 0 }, stops: 9, typical_minor: 2_400_000, currency: "INR",
+    } as const;
+    fakeApi({
+      ...signedIn,
+      "GET /trips/t1": ok(jaipurTrip({ status: "in_review", current_version_id: "v2", approved_version_id: "v1" })),
+      "GET /trips/t1/versions": ok({
+        items: [
+          { ...summary, id: "v2", version: 2, status: "proposed", created_from: "edit",
+            derived_from: { version_id: "v1", version: 1 },
+            changes: { compared_with: 1, days_changed: [1], stops_added: 1, stops_removed: 0, typical_delta_minor: 5000 } },
+          { ...summary, id: "v1", version: 1, changes: null },
+        ],
+      }),
+    });
+    renderApp("/trips/t1/versions");
+    fireEvent.click(await screen.findByRole("button", { name: "Restore version 1" }));
+    await screen.findByRole("button", { name: "Keep the current plan" });
+    await expectNoViolations();
+  });
+
   it("S8 reordering, a stop picked up from the keyboard", async () => {
     await openTrip();
     const handle = screen.getAllByRole("button", { name: /^Move / })[0]!;

@@ -60,6 +60,7 @@ To add one, copy the shape of the latest, number it next, and list it here:
 | [0048](0048-whole-trip-modifiers.md) | Whole-trip modifiers |
 | [0049](0049-descriptions-and-photos.md) | Descriptions and photos |
 | [0050](0050-cancelling-a-job.md) | Cancelling a job |
+| [0051](0051-version-history-and-restore.md) | Version history and restore |
 
 ## The final decisions of §25
 

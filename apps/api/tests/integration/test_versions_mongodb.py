@@ -243,7 +243,13 @@ async def superseded_and_listed(db: Database) -> None:
         (ids[1], "approved"),
         (ids[0], "superseded"),
     ]
-    assert all("days" not in d for d in listed)
+    # T-209: only what the history compares, never the whole plan.
+    for doc in listed:
+        assert "fx" not in doc and "generation" not in doc
+        for day in doc["days"]:
+            assert set(day) <= {"day", "slots"}
+            for stop in day["slots"]:
+                assert set(stop) <= {"id", "start", "place"} and set(stop["place"]) <= {"id"}
     assert await versions.list_for_trip(user_id=OTHER, trip_id="trip_a") == []
 
 

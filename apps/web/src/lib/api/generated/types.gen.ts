@@ -1633,6 +1633,35 @@ export type UserPublic = {
 };
 
 /**
+ * VersionChanges
+ *
+ * What a version changed from the one it came from (S12, T-209), worked out in code
+ * from the two plans: never written by the model.
+ */
+export type VersionChanges = {
+    /**
+     * Compared With
+     */
+    compared_with: number;
+    /**
+     * Days Changed
+     */
+    days_changed: Array<number>;
+    /**
+     * Stops Added
+     */
+    stops_added: number;
+    /**
+     * Stops Removed
+     */
+    stops_removed: number;
+    /**
+     * Typical Delta Minor
+     */
+    typical_delta_minor: number | null;
+};
+
+/**
  * VersionList
  */
 export type VersionList = {
@@ -1705,6 +1734,7 @@ export type VersionRead = {
  * One row of `GET /trips/{id}/versions`, newest first.
  */
 export type VersionSummary = {
+    changes?: VersionChanges | null;
     /**
      * Created At
      */
@@ -1714,6 +1744,11 @@ export type VersionSummary = {
      */
     created_from: 'generation' | 'edit' | 'assistant' | 'restore';
     /**
+     * Currency
+     */
+    currency?: string | null;
+    derived_from?: DerivedFrom | null;
+    /**
      * Id
      */
     id: string;
@@ -1722,6 +1757,14 @@ export type VersionSummary = {
      * Status
      */
     status: 'proposed' | 'needs_review' | 'approved' | 'rejected' | 'superseded';
+    /**
+     * Stops
+     */
+    stops?: number;
+    /**
+     * Typical Minor
+     */
+    typical_minor?: number | null;
     /**
      * Version
      */
@@ -2764,6 +2807,36 @@ export type EditActivityApiV1VersionsVersionIdActivitiesActivityIdPatchResponses
 };
 
 export type EditActivityApiV1VersionsVersionIdActivitiesActivityIdPatchResponse = EditActivityApiV1VersionsVersionIdActivitiesActivityIdPatchResponses[keyof EditActivityApiV1VersionsVersionIdActivitiesActivityIdPatchResponses];
+
+export type RestoreVersionApiV1VersionsVersionIdRestorePostData = {
+    body?: never;
+    path: {
+        /**
+         * Version Id
+         */
+        version_id: string;
+    };
+    query?: never;
+    url: '/api/v1/versions/{version_id}/restore';
+};
+
+export type RestoreVersionApiV1VersionsVersionIdRestorePostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type RestoreVersionApiV1VersionsVersionIdRestorePostError = RestoreVersionApiV1VersionsVersionIdRestorePostErrors[keyof RestoreVersionApiV1VersionsVersionIdRestorePostErrors];
+
+export type RestoreVersionApiV1VersionsVersionIdRestorePostResponses = {
+    /**
+     * Successful Response
+     */
+    201: VersionRead;
+};
+
+export type RestoreVersionApiV1VersionsVersionIdRestorePostResponse = RestoreVersionApiV1VersionsVersionIdRestorePostResponses[keyof RestoreVersionApiV1VersionsVersionIdRestorePostResponses];
 
 export type ReviewVersionApiV1VersionsVersionIdReviewPostData = {
     body: ReviewRequest;

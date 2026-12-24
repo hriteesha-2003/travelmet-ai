@@ -58,6 +58,23 @@ class SavedVersion:
     created: bool  # False: this job's version was already saved (a retried save)
 
 
+# What the version history (S12) reads of each version: enough to compare plans, not the plans.
+SUMMARY_FIELDS = {
+    "version": 1,
+    "status": 1,
+    "created_from": 1,
+    "created_at": 1,
+    "derived_from": 1,
+    "issues.severity": 1,
+    "budget.typical_minor": 1,
+    "budget.currency": 1,
+    "days.day": 1,
+    "days.slots.id": 1,
+    "days.slots.start": 1,
+    "days.slots.place.id": 1,
+}
+
+
 class VersionRepository:
     def __init__(self, db: Database) -> None:
         self._versions = db[COLLECTION]
@@ -113,10 +130,11 @@ class VersionRepository:
         return await self._versions.find_one(query) if query else None
 
     async def list_for_trip(self, *, user_id: str, trip_id: str) -> list[Document]:
-        """The trip's versions, newest first, without their days (a summary list)."""
+        """The trip's versions, newest first: only what the history list compares
+        (`SUMMARY_FIELDS`), never the whole plans."""
         cursor = self._versions.find(
             {"user_id": user_id, "trip_id": trip_id},
-            projection={"days": 0},
+            projection=SUMMARY_FIELDS,
             sort=[("version", DESCENDING)],
         )
         return [doc async for doc in cursor]

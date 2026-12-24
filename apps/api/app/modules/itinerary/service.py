@@ -9,9 +9,12 @@
    version needs `acknowledge_issues: true` (422 `acknowledgement_required`, ITIN-03).
 3. No job may be active for the trip (409 `job_active`, with its id).
 4. A `resume_review` job is saved `queued` with the decision, on the generation's
-   checkpoint thread; event `job.queued`; the job is queued. If the queue is down, the
-   job fails at once and the user gets 503, as for generation. The version and trip
-   change only when the worker applies the decision (app/planning/review.py).
+   checkpoint thread; event `job.queued`; the job is queued. A version made by an
+   edit or a restore (T-209) has no thread of its own: its job runs on a fresh one,
+   and the worker applies the decision directly (as for an expired thread, §10.6).
+   If the queue is down, the job fails at once and the user gets 503, as for
+   generation. The version and trip change only when the worker applies the decision
+   (app/planning/review.py).
 """
 
 from datetime import datetime
@@ -27,14 +30,13 @@ from app.modules.auth.tokens import Role
 from app.modules.destinations.repository import DestinationRepository
 from app.modules.itinerary.changes import apply_change
 from app.modules.itinerary.edits import Edit, ReplaceActivity, edit_content
+from app.modules.itinerary.history import summaries
 from app.modules.itinerary.repository import REVIEWABLE, VersionRepository
 from app.modules.itinerary.schemas import (
     CandidatePool,
-    IssueCounts,
     ReviewRequest,
     VersionList,
     VersionRead,
-    VersionSummary,
 )
 from app.modules.jobs.events import EventStore
 from app.modules.jobs.queue import JobQueue
@@ -59,7 +61,7 @@ async def list_versions(
     if await trips.get(user_id=user_id, trip_id=trip_id) is None:
         raise not_found("trip")
     docs = await versions.list_for_trip(user_id=user_id, trip_id=trip_id)
-    return VersionList(items=[_summary(d) for d in docs])
+    return VersionList(items=summaries(docs))
 
 
 async def start_review(
@@ -80,7 +82,7 @@ async def start_review(
     if version is None:
         raise not_found("version")
     generation = version.get("generation") or {}
-    if version["status"] not in REVIEWABLE or not generation.get("job_id"):
+    if version["status"] not in REVIEWABLE:
         raise AppError(
             409,
             "version_not_reviewable",
@@ -117,8 +119,9 @@ async def start_review(
         "trip_id": trip_id,
         "type": "resume_review",
         "status": "queued",
-        # The generation's checkpoint thread: its id is the generation job's (§10.6).
-        "thread_id": generation["job_id"],
+        # The generation's checkpoint thread: its id is the generation job's (§10.6). A
+        # derived version has none; an empty thread makes the worker apply it directly.
+        "thread_id": generation.get("job_id") or job_id,
         "version_id": version_id,
         "review": {
             "decision": body.decision,
@@ -147,22 +150,6 @@ async def start_review(
         await end_job(jobs, trips, events, doc, error=QUEUE_DOWN_ERROR, now=now)
         raise service_unavailable() from None
     return job_id
-
-
-def _summary(doc: Document) -> VersionSummary:
-    severities = [i["severity"] for i in doc.get("issues", [])]
-    return VersionSummary(
-        id=str(doc["_id"]),
-        version=doc["version"],
-        status=doc["status"],
-        created_from=doc.get("created_from", "generation"),
-        created_at=doc.get("created_at"),
-        issues=IssueCounts(
-            critical=severities.count("critical"),
-            warning=severities.count("warning"),
-            info=severities.count("info"),
-        ),
-    )
 
 
 def _without_id(doc: Document) -> Document:
