@@ -36,6 +36,10 @@ services:
     build: ./apps/api
     ports:
       - "127.0.0.1:8000:8000"
+    volumes:
+      # The curated datasets and demo recordings, read-only, for the seed scripts:
+      #   docker compose exec api python scripts/seed_destinations.py
+      - ./data:/data:ro
     environment:
       APP_ENV: development
       MONGODB_URL: mongodb://mongodb:27017
