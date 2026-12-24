@@ -79,6 +79,8 @@ class PlanContext(_State):
     notes: str | None  # the user's own words: scrubbed before any LLM sees them (T-123)
     rules: PaceRules
     costs_available: bool  # §8.7: Map-only trips are planned without prices
+    # TRIP-09: the traveller's estimates (minor units of `currency`), when they gave any.
+    cost_assumptions: dict[str, int | None] | None = None
 
 
 class Candidate(_State):
@@ -135,6 +137,16 @@ class Conversion(_State):
     rate_date: date | None  # None for the same currency, or when unavailable
 
 
+class UserCosts(_State):
+    """TRIP-09 (T-214): the traveller's own estimates, for a trip with no price index,
+    in the trip's currency. A figure left out is None, and its line is unavailable."""
+
+    currency: Currency
+    stay_per_night: Fact[Money] | None  # the whole group
+    food_per_person_day: Fact[Money] | None
+    transport_per_day: Fact[Money] | None  # the whole group
+
+
 class CostEstimates(_State):
     """`cost_estimates`: the sourced prices the budget is calculated from (§8.5, T-125).
     Amounts are in the destination's currency; `fx` converts them."""
@@ -149,6 +161,7 @@ class CostEstimates(_State):
     transit_day_pass: Fact[Money] | None
     fees: list[EntryFee]  # one per attraction candidate
     fx: Conversion | None  # None: nothing to convert
+    assumptions: UserCosts | None = None  # Map-only with the traveller's own estimates
 
 
 class RouteTable(_State):

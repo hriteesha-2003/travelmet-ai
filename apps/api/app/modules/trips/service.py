@@ -132,6 +132,17 @@ async def _resolve(
     }
 
 
+def _check_assumptions(given: bool, tier: str) -> None:
+    """TRIP-09: the traveller's own cost estimates are for trips we can't price. A
+    curated destination is priced from its cost index, never from them."""
+    if given and tier == "curated":
+        raise field_error(
+            ["body", "cost_assumptions"],
+            "We have prices for this destination, so your own estimates aren't used.",
+            "assumptions_not_needed",
+        )
+
+
 def _check_start(start: date, now: datetime, tz: str) -> None:
     """TRIP-02: from today to +18 months, in the destination's time zone."""
     earliest, latest = start_date_window(now, tz)
@@ -159,6 +170,7 @@ async def create(
     ensure_can_write(role)  # the demo is read-only (§16.2)
     destination = await _resolve(destinations, time_zones, places, body.destination)
     _check_start(body.start_date, now, destination["tz"])
+    _check_assumptions(body.cost_assumptions is not None, destination["tier"])
     end_date = body.start_date + timedelta(days=body.days - 1)
     doc: dict[str, Any] = {
         "user_id": user_id,
@@ -279,6 +291,10 @@ async def update(
         _check_start(start, now, tz)
     days = body.days or doc["days"]
     changes["end_date"] = (start + timedelta(days=days - 1)).isoformat()
+    tier = (changes.get("destination") or doc["destination"])["tier"]
+    _check_assumptions(changes.get("cost_assumptions") is not None, tier)
+    if tier == "curated" and doc.get("cost_assumptions"):
+        changes["cost_assumptions"] = None  # priced from the index now; theirs aren't used
 
     changed = [k for k in PLAN_INPUTS if k in changes and changes[k] != doc.get(k)]
     if doc.get("current_version_id") and changed:

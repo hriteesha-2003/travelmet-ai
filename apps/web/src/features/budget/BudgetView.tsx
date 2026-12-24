@@ -27,8 +27,9 @@ const STATUS: Record<SourceRef["status"], string> = {
 
 const plusUnknown = (n: number) => `plus ${n} ${n === 1 ? "item" : "items"} with unknown costs`;
 
-/** "nights × rooms × …": the line's formula, without the "Calculated:" the badge already says. */
-const formula = (source: SourceRef) => source.name.replace(/^Calculated:\s*/, "");
+/** "nights × rooms × …": the line's formula, without the "Calculated:" or "Your estimate:"
+ * the badge already says. */
+const formula = (source: SourceRef) => source.name.replace(/^(Calculated|Your estimate):\s*/, "");
 
 /**
  * An amount in minor units, as the API sent it. `data-minor` lets tests check the
@@ -175,7 +176,7 @@ function Line({ line, total }: { line: BudgetLine; total: number }) {
   );
 }
 
-const LEGEND: { kind: "calculated" | "estimate" | "sourced" | "unavailable"; text: string; meaning: string }[] = [
+const LEGEND: { kind: "calculated" | "estimate" | "user" | "sourced" | "unavailable"; text: string; meaning: string }[] = [
   {
     kind: "calculated",
     text: "Calculated",
@@ -186,6 +187,11 @@ const LEGEND: { kind: "calculated" | "estimate" | "sourced" | "unavailable"; tex
     text: "Estimate",
     meaning: "From our cost index for this destination, with the month it was last checked.",
   },
+  {
+    kind: "user",
+    text: "Your estimate",
+    meaning: "A figure you gave for a place we have no prices for, times the days or travellers.",
+  },
   { kind: "sourced", text: "Provider", meaning: "From a live service, such as road distances or exchange rates." },
   {
     kind: "unavailable",
@@ -194,14 +200,14 @@ const LEGEND: { kind: "calculated" | "estimate" | "sourced" | "unavailable"; tex
   },
 ];
 
-function Legend() {
+function Legend({ yours }: { yours: boolean }) {
   return (
     <section aria-labelledby="budget-legend" className="flex flex-col gap-2">
       <h3 id="budget-legend" className="text-small font-medium text-ink-900">
         What the labels mean
       </h3>
       <dl className="flex flex-col gap-2 text-caption text-ink-600">
-        {LEGEND.map((entry) => (
+        {LEGEND.filter((entry) => yours || entry.kind !== "user").map((entry) => (
           <div key={entry.kind} className="flex flex-wrap items-start gap-x-2 gap-y-1">
             <dt>
               <SourcePill kind={entry.kind} text={entry.text} />
@@ -304,7 +310,7 @@ export function BudgetView({ version, trip }: { version: Pick<VersionRead, "budg
         </ul>
       </section>
 
-      <Legend />
+      <Legend yours={budget.lines?.some((l) => l.amount.source.type === "user_input") ?? false} />
     </section>
   );
 }

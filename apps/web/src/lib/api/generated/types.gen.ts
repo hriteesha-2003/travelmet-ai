@@ -179,6 +179,32 @@ export type CheapestPlan = {
 };
 
 /**
+ * CostAssumptions
+ *
+ * TRIP-09 (T-214): the traveller's own estimates for a destination we have no
+ * prices for (Map-only), in minor units of the trip's budget currency. Stored and
+ * shown as `user_input` ("Your estimate"); each may be left out.
+ */
+export type CostAssumptions = {
+    /**
+     * Food Per Person Day Minor
+     */
+    food_per_person_day_minor?: number | null;
+    /**
+     * Stay Per Night Minor
+     *
+     * The whole group
+     */
+    stay_per_night_minor?: number | null;
+    /**
+     * Transport Per Day Minor
+     *
+     * The whole group
+     */
+    transport_per_day_minor?: number | null;
+};
+
+/**
  * Coverage
  */
 export type Coverage = {
@@ -1392,6 +1418,7 @@ export type Trip = {
      */
     approved_version_id: string | null;
     budget: Budget;
+    cost_assumptions?: CostAssumptions | null;
     /**
      * Created At
      */
@@ -1472,6 +1499,7 @@ export type Trip = {
  */
 export type TripCreate = {
     budget: Budget;
+    cost_assumptions?: CostAssumptions | null;
     /**
      * Days
      */
@@ -1590,6 +1618,7 @@ export type TripPage = {
  */
 export type TripUpdate = {
     budget?: Budget | null;
+    cost_assumptions?: CostAssumptions | null;
     /**
      * Days
      */

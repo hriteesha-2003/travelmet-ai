@@ -35,6 +35,7 @@ from app.planning.state import (
     Meal,
     PlanContext,
     PlanState,
+    UserCosts,
 )
 
 NODE = "estimate_costs"
@@ -59,7 +60,9 @@ async def estimate(deps: PlanDeps, context: PlanContext, candidates: Candidates)
     if context.costs_available and context.dataset_slug:
         dataset = await services.destinations.dataset(context.dataset_slug)
     if dataset is None:
-        return no_cost_data(candidates)
+        return no_cost_data(
+            candidates.attractions, user_costs(context.cost_assumptions, context.currency)
+        )
 
     currency = cast(Currency, dataset.currency)  # a supported currency: checked on load
     fx = await _conversion(services.rates, currency, context.currency)
@@ -108,27 +111,61 @@ def cost_estimates(
     )
 
 
-def no_cost_data(candidates: Candidates) -> CostEstimates:
-    """§8.7 Map-only: planned without prices; the budget says it cannot estimate."""
+YOUR_ESTIMATE = "Your estimate"  # §8.2's label for user_input
+
+
+def user_costs(given: dict[str, int | None] | None, currency: Currency) -> UserCosts | None:
+    """TRIP-09: the traveller's own figures (minor units of the trip's currency), as
+    `user_input` facts; None when they gave none."""
+    if not given:
+        return None
+
+    def fact(key: str, what: str) -> Fact[Money] | None:
+        minor = given.get(key)
+        if minor is None:
+            return None
+        money = Money(low_minor=minor, typical_minor=minor, high_minor=minor, currency=currency)
+        source = SourceRef(type="user_input", name=f"{YOUR_ESTIMATE}: {what}", status="estimated")
+        return Fact[Money](value=money, source=source)
+
+    return UserCosts(
+        currency=currency,
+        stay_per_night=fact("stay_per_night_minor", "Stay per night × days"),
+        food_per_person_day=fact(
+            "food_per_person_day_minor", "Food per person per day × travellers × days"
+        ),
+        transport_per_day=fact("transport_per_day_minor", "Local transport per day × days"),
+    )
+
+
+def no_cost_data(
+    attractions: list[Candidate], assumptions: UserCosts | None = None
+) -> CostEstimates:
+    """§8.7 Map-only: planned without prices; the budget says it cannot estimate, or,
+    with the traveller's own estimates (TRIP-09), adds those up."""
     missing = Fact[Money](value=None, source=unavailable("Cost index", NO_COST_DATA))
+    # A meal's own source, so a meal stop can still be told from a sight (recost.py).
+    no_meal_price = Fact[Money](value=None, source=unavailable("Meal prices", NO_COST_DATA))
     return CostEstimates(
         currency=None,
         stay_per_room_night=missing,
         room_occupancy=ROOM_OCCUPANCY,
-        meals=dict.fromkeys(MEALS, missing),
+        meals=dict.fromkeys(MEALS, no_meal_price),
         taxi=Fact[FareRule](value=None, source=missing.source),
         auto_rickshaw=None,
         transit_ride=None,
         transit_day_pass=None,
-        fees=[
-            EntryFee(place_id=c.id, domestic=missing, foreign=missing)
-            for c in candidates.attractions
-        ],
+        fees=[EntryFee(place_id=c.id, domestic=missing, foreign=missing) for c in attractions],
         fx=None,
+        assumptions=assumptions,
     )
 
 
 def summary(costs: CostEstimates, context: PlanContext) -> tuple[str, dict[str, Any]]:
+    if costs.currency is None and costs.assumptions is not None:
+        return "No price data for this destination; using your own estimates", {
+            "costs": "user_input"
+        }
     if costs.currency is None:
         return "No price data for this destination; costs will show as unavailable", {
             "costs": "unavailable"

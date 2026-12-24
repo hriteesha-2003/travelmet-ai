@@ -123,8 +123,8 @@ def edit_content(
             days[d] = relink(_edited(before, i, edit), before, facts.transport)
         edited = version.model_copy(update={"days": days})
         budget = version.budget
-        if budget is not None and dataset is not None:
-            budget = recost(edited, facts, dataset, now)
+        if budget is not None and (dataset is not None or facts.cost_assumptions):
+            budget = recost(edited, facts, dataset, now)  # T-214: or their own estimates
         return {
             "days": [day.model_dump(mode="json") for day in days],
             "budget": budget.model_dump(mode="json") if budget is not None else None,

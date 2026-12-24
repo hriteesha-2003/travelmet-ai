@@ -16,9 +16,19 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.core.db import Document
+from app.modules.destinations.repository import CuratedArea, get_destination_repo
 from app.modules.trips.deletion import get_trip_deletion
 from tests.unit.job_fakes import FakeJobs
-from tests.unit.test_trips import ALICE, BOB, URL, FakeTrips, auth, field_errors, valid_body
+from tests.unit.test_trips import (
+    ALICE,
+    BOB,
+    URL,
+    FakeDestinations,
+    FakeTrips,
+    auth,
+    field_errors,
+    valid_body,
+)
 from tests.unit.test_trips import client as trips_client  # noqa: F401  (the app, wired)
 
 
@@ -210,3 +220,66 @@ def test_the_demo_cannot_delete_a_trip(
     response = delete(client, trip_id, role="demo")
     assert (response.status_code, response.json()["error"]["code"]) == (403, "demo_read_only")
     assert deletion.deleted == []
+
+
+# --- T-214 (TRIP-09): the traveller's own cost estimates -----------------------------------
+
+THEIRS = {
+    "stay_per_night_minor": 300_000,
+    "food_per_person_day_minor": 80_000,
+    "transport_per_day_minor": 50_000,
+}
+
+
+def test_a_map_only_trip_keeps_their_estimates(client: TestClient) -> None:
+    response = client.post(URL, json=valid_body(cost_assumptions=THEIRS), headers=auth())
+    assert response.status_code == 201, response.text
+    assert response.json()["cost_assumptions"] == THEIRS
+
+
+def test_an_empty_or_negative_estimate_is_refused(client: TestClient) -> None:
+    empty = client.post(URL, json=valid_body(cost_assumptions={}), headers=auth())
+    assert "body.cost_assumptions" in field_errors(empty)
+    negative = {"stay_per_night_minor": -1}
+    response = client.post(URL, json=valid_body(cost_assumptions=negative), headers=auth())
+    assert "body.cost_assumptions.stay_per_night_minor" in field_errors(response)
+
+
+def test_a_curated_destination_refuses_them(app: FastAPI, client: TestClient) -> None:
+    area = CuratedArea(slug="jaipur", country_code="IN", lat=26.9124, lon=75.7873, radius_km=10)
+    app.dependency_overrides[get_destination_repo] = lambda: FakeDestinations([area])
+
+    response = client.post(URL, json=valid_body(cost_assumptions=THEIRS), headers=auth())
+
+    assert field_errors(response) == {"body.cost_assumptions": "assumptions_not_needed"}
+
+
+def test_changing_them_makes_the_plan_out_of_date(
+    client: TestClient,
+    trips: EditableTrips,
+) -> None:
+    trip_id = made(client, trips, current_version_id="v1")
+    body = patch(client, trip_id, {"cost_assumptions": THEIRS}).json()
+    assert body["cost_assumptions"] == THEIRS and body["out_of_date"] is True
+
+
+def test_null_clears_them(client: TestClient, trips: EditableTrips) -> None:
+    trip_id = made(client, trips, cost_assumptions=THEIRS)
+    body = patch(client, trip_id, {"cost_assumptions": None}).json()
+    assert body["cost_assumptions"] is None
+
+
+def test_moving_to_a_curated_place_drops_them(
+    app: FastAPI,
+    client: TestClient,
+    trips: EditableTrips,
+) -> None:
+    trip_id = made(client, trips, cost_assumptions=THEIRS)
+    area = CuratedArea(slug="jaipur", country_code="IN", lat=26.9124, lon=75.7873, radius_km=10)
+    app.dependency_overrides[get_destination_repo] = lambda: FakeDestinations([area])
+
+    destination = valid_body()["destination"]
+    body = patch(client, trip_id, {"destination": destination}).json()
+
+    assert body["destination"]["tier"] == "curated"
+    assert body["cost_assumptions"] is None

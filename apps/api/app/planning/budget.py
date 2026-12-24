@@ -27,7 +27,15 @@ from app.core.provenance import Fact, SourceRef
 from app.modules.itinerary.schemas import Money
 from app.modules.trips.options import ZERO_DECIMAL, Currency
 from app.planning.rules import BUFFER_PCT, TAXI_SEATS
-from app.planning.state import Candidate, CostEstimates, Draft, EntryFee, FareRule, PlanContext
+from app.planning.state import (
+    Candidate,
+    CostEstimates,
+    Draft,
+    EntryFee,
+    FareRule,
+    PlanContext,
+    UserCosts,
+)
 from app.planning.travel import Travel
 
 Category = Literal["stay", "food", "transport", "activities", "buffer"]
@@ -81,10 +89,18 @@ def estimate(
     places: Mapping[str, Candidate],
     travel: Travel,
 ) -> Estimate | None:
-    """None without curated prices (Map-only, §8.7)."""
-    if costs.currency is None:
-        return None
+    """None without curated prices (Map-only, §8.7), unless the traveller gave their
+    own estimates (TRIP-09): then those, added up by `assumed`."""
     people, days = context.travellers, len(context.dates)
+    if costs.currency is None:
+        if costs.assumptions is None:
+            return None
+        sights = sum(
+            1
+            for s in (s for d in draft.days for s in d.slots)
+            if (p := places.get(s.place_id)) is not None and p.category == "attraction"
+        )
+        return assumed(costs.assumptions, people, days, sights)
 
     rooms = math.ceil(people / max(costs.room_occupancy, 1))
     stay = _line("stay", [(costs.stay_per_room_night, days * rooms)])
@@ -117,6 +133,35 @@ def estimate(
         lines=[*known, buffer],
         total=subtotal + buffer.amount,
         unknown=sum(line.unknown for line in known),
+        minimum=base + base.times(Decimal(BUFFER_PCT) / 100),
+    )
+
+
+def assumed(given: UserCosts, people: int, days: int, sights: int) -> Estimate:
+    """TRIP-09 (T-214): a Map-only trip's budget from the traveller's own figures, in
+    the trip's currency. Stay = days × per night (the whole group; nights = days, as
+    above); food = travellers × days × per person per day; transport = days × per day
+    (the whole group). Entry fees stay unknown, one per sight; a figure left out leaves
+    its line unknown (one item). Buffer: 10% of what is known."""
+
+    def line(category: Category, price: Fact[Money] | None, count: int) -> Line:
+        if price is None or price.value is None:
+            return Line(category, Amount(), 1)
+        return Line(category, Amount.of(price.value).times(count), 0, 1, (price.source,))
+
+    stay = line("stay", given.stay_per_night, days)
+    food = line("food", given.food_per_person_day, people * days)
+    transport = line("transport", given.transport_per_day, days)
+    activities = Line("activities", Amount(), sights)
+    known = [stay, food, transport, activities]
+    subtotal = sum((x.amount for x in known), Amount())
+    buffer = Line("buffer", subtotal.times(Decimal(BUFFER_PCT) / 100), 0, 1)
+    base = stay.amount + food.amount
+    return Estimate(
+        currency=given.currency,
+        lines=[*known, buffer],
+        total=subtotal + buffer.amount,
+        unknown=sum(x.unknown for x in known),
         minimum=base + base.times(Decimal(BUFFER_PCT) / 100),
     )
 

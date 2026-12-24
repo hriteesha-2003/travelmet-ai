@@ -74,7 +74,9 @@ import {
   toRequest,
   tripDays,
   type FormControl,
+  type OwnCosts,
   type TripForm,
+  takesOwnCosts,
 } from "./trip-form";
 import { TripSummary } from "./TripSummary";
 
@@ -145,6 +147,69 @@ function Field({
         </p>
       )}
     </div>
+  );
+}
+
+const OWN_COSTS: { key: keyof OwnCosts; label: string; hint: string }[] = [
+  { key: "stay", label: "Stay per night", hint: "For everyone, all rooms together" },
+  { key: "food", label: "Food per person per day", hint: "Each traveller" },
+  { key: "transport", label: "Local transport per day", hint: "For everyone" },
+];
+
+/**
+ * TRIP-09 (T-214): a place we have no prices for can still get a budget, from the
+ * traveller's own figures. Each is optional; the budget marks them "Your estimate" and
+ * leaves entry fees unknown, never guessed.
+ */
+function OwnCostFields({
+  costs,
+  currency,
+  error,
+  onChange,
+}: {
+  costs: OwnCosts;
+  currency: Currency;
+  error: string | undefined;
+  onChange: (costs: OwnCosts) => void;
+}) {
+  const id = useId();
+  return (
+    <fieldset
+      data-control="costs"
+      aria-describedby={[`${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ")}
+      className="flex flex-col gap-3 rounded-card border border-line p-4"
+    >
+      <legend className="px-1 text-body font-medium text-ink-900">Your own cost estimates (optional)</legend>
+      <p id={`${id}-hint`} className="text-small text-ink-600">
+        We have no prices for this place. Add what you expect to spend, in {currency}, and the budget will add it
+        up, marked as your estimate. Leave any blank to show it as unknown.
+      </p>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {OWN_COSTS.map(({ key, label, hint }) => (
+          <div key={key} className="flex flex-col gap-1">
+            <Label htmlFor={`${id}-${key}`}>{label}</Label>
+            <Input
+              id={`${id}-${key}`}
+              inputMode="decimal"
+              value={costs[key]}
+              onChange={(e) => onChange({ ...costs, [key]: e.target.value })}
+              aria-describedby={`${id}-${key}-hint`}
+              aria-invalid={error ? true : undefined}
+              className="h-11 tabular"
+              autoComplete="off"
+            />
+            <p id={`${id}-${key}-hint`} className="text-caption text-ink-600">
+              {hint}
+            </p>
+          </div>
+        ))}
+      </div>
+      {error && (
+        <p id={`${id}-error`} className="text-small text-coral-700">
+          {error}
+        </p>
+      )}
+    </fieldset>
   );
 }
 
@@ -251,7 +316,7 @@ function CreateTripForm({ preferences, editing }: { preferences: PreferencesRead
 
   // Errors appear after the first try to save, then follow every change.
   const clientErrors = submitted
-    ? byControl(toRequest(form, new Date()).errors)
+    ? byControl(toRequest(form, new Date(), takesOwnCosts(shown.destination)).errors)
     : {};
   const errors = { ...serverErrors, ...clientErrors };
   const errorCount = Object.keys(errors).length;
@@ -283,7 +348,7 @@ function CreateTripForm({ preferences, editing }: { preferences: PreferencesRead
     event.preventDefault();
     setSubmitted(true);
     setServerErrors({});
-    const { body, errors: found } = toRequest(form, new Date());
+    const { body, errors: found } = toRequest(form, new Date(), takesOwnCosts(shown.destination));
     if (Object.keys(found).length) {
       focusFirst(byControl(found));
       return;
@@ -479,6 +544,14 @@ function CreateTripForm({ preferences, editing }: { preferences: PreferencesRead
                   update("budget", budget);
                 }}
               />
+              {takesOwnCosts(shown.destination) && (
+                <OwnCostFields
+                  costs={form.costs}
+                  currency={form.currency}
+                  error={errors.costs}
+                  onChange={(costs) => update("costs", costs)}
+                />
+              )}
             </Section>
 
             <Section step={3} title="Style & interests">

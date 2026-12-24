@@ -69,7 +69,8 @@ export type TripField =
   | "pace"
   | "stay_tier"
   | "transport"
-  | "notes";
+  | "notes"
+  | "cost_assumptions";
 export type FieldErrors = Partial<Record<TripField, string>>;
 
 // --- dates -----------------------------------------------------------------------------

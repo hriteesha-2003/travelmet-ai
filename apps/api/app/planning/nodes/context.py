@@ -173,6 +173,9 @@ async def read_context(deps: PlanDeps) -> PlanContext:
         notes=trip.notes,
         rules=PACE_RULES[trip.pace],
         costs_available=RULES[place.tier].costs_available and dataset is not None,
+        cost_assumptions=(
+            trip.cost_assumptions.model_dump() if trip.cost_assumptions is not None else None
+        ),
     )
 
 

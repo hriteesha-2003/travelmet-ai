@@ -27,8 +27,8 @@ from app.integrations.routing import Point, fallback_matrix, fallback_route, leg
 from app.modules.destinations.dataset import Dataset
 from app.modules.itinerary.schemas import Activity, Day, DayRoute, ItineraryVersion, Leg
 from app.modules.trips.options import Currency, StayTier, Transport
-from app.planning.budget import Amount, Estimate, Line, _line, _plus, _transport_day
-from app.planning.nodes.costs import cost_estimates
+from app.planning.budget import Amount, Estimate, Line, _line, _plus, _transport_day, assumed
+from app.planning.nodes.costs import cost_estimates, no_cost_data, user_costs
 from app.planning.rules import BUFFER_PCT, leg_mode
 from app.planning.state import Conversion, CostEstimates, PlanState
 from app.planning.travel import Hop
@@ -46,6 +46,7 @@ class TripFacts:
     currency: Currency
     stay_tier: StayTier
     transport: Transport
+    cost_assumptions: dict[str, int | None] | None = None  # TRIP-09: Map-only
 
     @classmethod
     def of(cls, trip: Document) -> "TripFacts":
@@ -55,6 +56,7 @@ class TripFacts:
             currency=trip["budget"]["currency"],
             stay_tier=trip["stay_tier"],
             transport=trip["transport"],
+            cost_assumptions=trip.get("cost_assumptions"),
         )
 
 
@@ -124,8 +126,14 @@ def _is_meal(stop: Activity, costs: CostEstimates) -> bool:
     return any(stop.cost == meal for meal in costs.meals.values())
 
 
-def recost(version: ItineraryVersion, trip: TripFacts, dataset: Dataset, now: datetime) -> Any:
-    """The version's budget for its days now, in the same shape as the planner's."""
+def recost(
+    version: ItineraryVersion, trip: TripFacts, dataset: Dataset | None, now: datetime
+) -> Any:
+    """The version's budget for its days now, in the same shape as the planner's.
+    Without a dataset, from the traveller's own estimates (TRIP-09), if any."""
+    if dataset is None:
+        given = user_costs(trip.cost_assumptions, trip.currency)
+        return recost_with(version, trip, no_cost_data([], given))
     fx = version.fx
     costs = cost_estimates(dataset, trip.stay_tier, [], fx=_conversion(fx), now=now)
     return recost_with(version, trip, costs)
@@ -134,9 +142,13 @@ def recost(version: ItineraryVersion, trip: TripFacts, dataset: Dataset, now: da
 def recost_with(version: ItineraryVersion, trip: TripFacts, costs: CostEstimates) -> Any:
     """The same, with the cost estimates already made (a regeneration's, T-205).
     None without curated prices (Map-only, §8.7)."""
-    if costs.currency is None:
-        return None
     people, days = trip.travellers, len(version.days)
+    if costs.currency is None:
+        if costs.assumptions is None:
+            return None
+        sights = sum(1 for d in version.days for s in d.slots if not _is_meal(s, costs))
+        state = {"context": _Context(trip), "costs": costs}
+        return _budget(assumed(costs.assumptions, people, days, sights), cast(PlanState, state))
     rooms = -(-people // max(costs.room_occupancy, 1))
     stay = _line("stay", [(costs.stay_per_room_night, days * rooms)])
     food = _line("food", [(meal, people * days) for meal in costs.meals.values()])

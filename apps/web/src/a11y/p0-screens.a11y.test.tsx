@@ -370,6 +370,23 @@ describe("P0 screens have no axe violations (T-406, NFR-007)", { timeout: 20_000
     await expectNoViolations();
   });
 
+  it("S5 a Map-only trip's own cost estimates (T-214)", async () => {
+    const trip = jaipurTrip();
+    fakeApi({
+      ...signedIn,
+      "GET /trips/t1": ok(
+        jaipurTrip({
+          destination: { ...trip.destination, slug: null, tier: "map_only" },
+          cost_assumptions: { stay_per_night_minor: 300_000 },
+        }),
+      ),
+      "GET /destinations/supported": ok([]),
+    });
+    renderApp("/trips/t1/edit");
+    await screen.findByRole("group", { name: "Your own cost estimates (optional)" });
+    await expectNoViolations();
+  });
+
   it("S12 version history, a restore being confirmed", async () => {
     const summary = {
       status: "approved", created_from: "generation", created_at: AT, derived_from: null,

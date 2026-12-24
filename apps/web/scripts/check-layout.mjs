@@ -341,6 +341,20 @@ const SCREENS = [
     ready: "Edit your trip",
   },
   {
+    // T-214 (TRIP-09): a Map-only trip takes the traveller's own cost estimates.
+    name: "S5 edit Map-only trip, own cost estimates",
+    path: "/trips/t1/edit",
+    api: {
+      ...signedIn,
+      "GET /trips/t1": ok(trip({
+        destination: { ...trip().destination, slug: null, tier: "map_only" },
+        cost_assumptions: { stay_per_night_minor: 300000, food_per_person_day_minor: 80000 },
+      })),
+      "GET /destinations/supported": ok([]),
+    },
+    ready: "Your own cost estimates (optional)",
+  },
+  {
     name: "S8 delete trip dialog, plan out of date",
     path: "/trips/t1",
     api: {

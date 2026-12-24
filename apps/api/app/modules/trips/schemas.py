@@ -75,6 +75,27 @@ class Budget(BaseModel):
     currency: Currency
 
 
+Minor = Annotated[int, Field(ge=0, le=MAX_BUDGET_MINOR)]
+
+
+class CostAssumptions(BaseModel):
+    """TRIP-09 (T-214): the traveller's own estimates for a destination we have no
+    prices for (Map-only), in minor units of the trip's budget currency. Stored and
+    shown as `user_input` ("Your estimate"); each may be left out."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    stay_per_night_minor: Minor | None = Field(default=None, description="The whole group")
+    food_per_person_day_minor: Minor | None = None
+    transport_per_day_minor: Minor | None = Field(default=None, description="The whole group")
+
+    @model_validator(mode="after")
+    def _one_at_least(self) -> Self:
+        if all(v is None for v in self.model_dump().values()):
+            raise ValueError("Enter at least one estimate, or leave them all out.")
+        return self
+
+
 class TripCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -90,6 +111,7 @@ class TripCreate(BaseModel):
     stay_tier: StayTier
     transport: Transport
     notes: str | None = Field(default=None, max_length=MAX_NOTES)
+    cost_assumptions: CostAssumptions | None = None  # TRIP-09: Map-only trips only
 
     @field_validator("origin", "notes")
     @classmethod
@@ -108,7 +130,7 @@ class TripCreate(BaseModel):
 
 
 # T-210 (TRIP-05): changing one of these makes the current plan out of date.
-PLAN_INPUTS = ("destination", "start_date", "days", "travellers", "budget")
+PLAN_INPUTS = ("destination", "start_date", "days", "travellers", "budget", "cost_assumptions")
 
 
 class TripUpdate(BaseModel):
@@ -129,6 +151,7 @@ class TripUpdate(BaseModel):
     stay_tier: StayTier | None = None
     transport: Transport | None = None
     notes: str | None = Field(default=None, max_length=MAX_NOTES)
+    cost_assumptions: CostAssumptions | None = None  # null clears them
 
     @field_validator("origin", "notes")
     @classmethod
@@ -144,7 +167,7 @@ class TripUpdate(BaseModel):
     def _something_and_no_null_required(self) -> Self:
         if not self.model_fields_set:
             raise ValueError("Change at least one field.")
-        nullable = {"origin", "notes"}
+        nullable = {"origin", "notes", "cost_assumptions"}
         cleared = [f for f in self.model_fields_set - nullable if getattr(self, f) is None]
         if cleared:
             raise ValueError(f"{', '.join(sorted(cleared))} can't be empty.")
@@ -182,6 +205,7 @@ class Trip(BaseModel):
     stay_tier: StayTier
     transport: Transport
     notes: str | None
+    cost_assumptions: CostAssumptions | None = None  # TRIP-09 (T-214)
     status: TripStatus
     group: TripGroup
     current_version_id: str | None

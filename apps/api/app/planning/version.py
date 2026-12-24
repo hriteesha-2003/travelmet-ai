@@ -332,6 +332,9 @@ def _budget(found: Estimate | None, state: PlanState) -> ItineraryBudget | None:
     for line in found.lines:
         if line.priced == 0 and line.unknown > 0:
             amount = Fact[Money](value=None, source=unavailable(CALCULATED, NO_PRICE))
+        elif len(line.sources) == 1 and line.sources[0].type == "user_input":
+            # TRIP-09: the traveller's own figure times days or people, shown as theirs.
+            amount = Fact[Money](value=money(line.amount), source=line.sources[0])
         else:
             source = SourceRef(
                 type="derived",

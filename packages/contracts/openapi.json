@@ -402,6 +402,55 @@
         "title": "CheapestPlan",
         "type": "object"
       },
+      "CostAssumptions": {
+        "additionalProperties": false,
+        "description": "TRIP-09 (T-214): the traveller's own estimates for a destination we have no\nprices for (Map-only), in minor units of the trip's budget currency. Stored and\nshown as `user_input` (\"Your estimate\"); each may be left out.",
+        "properties": {
+          "food_per_person_day_minor": {
+            "anyOf": [
+              {
+                "maximum": 1000000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food Per Person Day Minor"
+          },
+          "stay_per_night_minor": {
+            "anyOf": [
+              {
+                "maximum": 1000000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The whole group",
+            "title": "Stay Per Night Minor"
+          },
+          "transport_per_day_minor": {
+            "anyOf": [
+              {
+                "maximum": 1000000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The whole group",
+            "title": "Transport Per Day Minor"
+          }
+        },
+        "title": "CostAssumptions",
+        "type": "object"
+      },
       "Coverage": {
         "properties": {
           "counts": {
@@ -2846,6 +2895,16 @@
           "budget": {
             "$ref": "#/components/schemas/Budget"
           },
+          "cost_assumptions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CostAssumptions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -3025,6 +3084,16 @@
         "properties": {
           "budget": {
             "$ref": "#/components/schemas/Budget"
+          },
+          "cost_assumptions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CostAssumptions"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "days": {
             "maximum": 7.0,
@@ -3272,6 +3341,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/Budget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cost_assumptions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CostAssumptions"
               },
               {
                 "type": "null"
