@@ -26,7 +26,13 @@ from app.modules.auth.repository import get_user_repository
 from app.modules.destinations.dataset import DATA_DIR, Dataset, load_dataset
 from app.modules.destinations.repository import get_destination_repo
 from app.modules.itinerary import service
-from app.modules.itinerary.edits import NOT_RECHECKED, ActivityEdit, RemoveActivity, UpdateActivity
+from app.modules.itinerary.edits import (
+    NOT_RECHECKED,
+    ActivityEdit,
+    MoveActivity,
+    RemoveActivity,
+    UpdateActivity,
+)
 from app.modules.itinerary.repository import get_version_repo
 from app.modules.itinerary.schemas import VersionRead
 from app.modules.trips.repository import get_trip_repo
@@ -299,3 +305,74 @@ def test_the_demo_cannot_edit_an_activity(
         assert response.status_code == 403
         assert error_code(response) == "demo_read_only"
     assert versions.docs[vid] == before
+
+
+# T-203: reorder within and across days (ITIN-04).
+
+
+def mins(clock: str) -> int:
+    return int(clock[:2]) * 60 + int(clock[3:])
+
+
+def test_moving_a_stop_within_its_day_keeps_the_new_order_and_times_follow(
+    versions: FakeVersions, trips: FakeTrips
+) -> None:
+    vid = add(versions, trips)
+    after = edit(
+        versions, trips, vid, "act_02", MoveActivity(action="move", day=1, index=0, revision=0)
+    )
+    assert stops(after) == ["act_02", "act_01"]
+    first, second = after.days[0].slots
+    assert first.start == "13:30" and first.leg_from_previous is None  # first keeps its time
+    assert second.leg_from_previous is not None
+    visit = first.duration_min.value or 0
+    assert mins(second.start) >= mins(first.start) + visit + second.leg_from_previous.min.value  # type: ignore[operator]
+    assert mins(second.start) % 5 == 0 and second.slot == "afternoon"
+
+
+def test_moving_a_stop_to_another_day_relinks_both_days_and_recosts(
+    versions: FakeVersions, trips: FakeTrips
+) -> None:
+    vid = add(versions, trips)
+    before = read(versions, vid)
+    after = edit(
+        versions, trips, vid, "act_01", MoveActivity(action="move", day=3, index=2, revision=0)
+    )
+    assert stops(after, 0) == ["act_02"] and after.days[0].slots[0].leg_from_previous is None
+    assert stops(after, 2) == ["act_05", "act_06", "act_01"]
+    moved = after.days[2].slots[2]
+    assert moved.leg_from_previous is not None and EDITED in str(moved.leg_from_previous.km.source)
+    previous = after.days[2].slots[1]
+    assert mins(moved.start) >= mins(previous.start)
+    assert line(after, "activities") == line(before, "activities")  # same sights, same fees
+    assert after.days[1] == before.days[1]  # the day not touched is as it was
+
+
+def test_later_stops_move_back_only_as_far_as_they_must(
+    versions: FakeVersions, trips: FakeTrips
+) -> None:
+    vid = add(versions, trips)
+    after = edit(
+        versions, trips, vid, "act_01", MoveActivity(action="move", day=3, index=0, revision=0)
+    )
+    amber, jantar, rawat = after.days[2].slots  # Amber Fort (3 h) now opens day 3 at 09:30
+    assert amber.start == "09:30"
+    assert jantar.start == "13:30"  # already after Amber Fort ends and the drive: unchanged
+    assert rawat.start == "17:30"
+
+
+def test_a_move_that_runs_past_midnight_is_refused(
+    versions: FakeVersions, trips: FakeTrips
+) -> None:
+    vid = add(versions, trips)
+    versions.docs[vid]["days"][2]["slots"][1]["start"] = "23:30"
+    with pytest.raises(AppError) as caught:
+        edit(
+            versions, trips, vid, "act_01", MoveActivity(action="move", day=3, index=2, revision=0)
+        )
+    assert caught.value.code == "day_too_full"
+    with pytest.raises(AppError) as missing:
+        edit(
+            versions, trips, vid, "act_01", MoveActivity(action="move", day=9, index=0, revision=0)
+        )
+    assert missing.value.code == "invalid_day"

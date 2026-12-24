@@ -6,6 +6,9 @@ import type { Activity, Day, Issue } from "@/lib/api/generated";
 import { dayDate } from "@/lib/format";
 
 import { ActivityCard } from "./ActivityCard";
+import { useEditing } from "./editing";
+import { DayDropZone } from "./Reorder";
+import { useSortableCard } from "./useSortableCard";
 import { dayAnchor, dayColour, stopsOf, type Stop } from "./day";
 import { TravelLeg } from "./TravelLeg";
 import { WeatherStrip } from "./WeatherStrip";
@@ -16,8 +19,14 @@ const SLOTS: { slot: Activity["slot"]; label: string }[] = [
   { slot: "evening", label: "Evening" },
 ];
 
+/** A card that can be dragged, or moved from the keyboard, to another place (T-203). */
+function SortableActivity({ activity }: { activity: Activity }) {
+  return <ActivityCard activity={activity} sortable={useSortableCard(activity)} />;
+}
+
 /** Morning, Afternoon or Evening (ITIN-01), with the leg into each stop above it. */
 function TimeSlotGroup({ label, stops }: { label: string; stops: Stop[] }) {
+  const editing = useEditing();
   // A group, not a region: a landmark per slot per day would repeat "Morning" across
   // the page's landmark list (axe landmark-unique, T-406).
   const headingId = useId();
@@ -33,7 +42,7 @@ function TimeSlotGroup({ label, stops }: { label: string; stops: Stop[] }) {
           {stops.map(({ activity, legFrom }) => (
             <Fragment key={activity.id}>
               {activity.leg_from_previous && <TravelLeg leg={activity.leg_from_previous} from={legFrom} />}
-              <ActivityCard activity={activity} />
+              {editing ? <SortableActivity activity={activity} /> : <ActivityCard activity={activity} />}
             </Fragment>
           ))}
         </div>
@@ -48,6 +57,10 @@ function TimeSlotGroup({ label, stops }: { label: string; stops: Stop[] }) {
  */
 export function DaySection({ day, issues = [] }: { day: Day; issues?: Issue[] }) {
   const stops = stopsOf(day);
+  const editing = useEditing();
+  const slots = SLOTS.map(({ slot, label }) => (
+    <TimeSlotGroup key={slot} label={label} stops={stops.filter((s) => s.activity.slot === slot)} />
+  ));
   const headingId = `${dayAnchor(day.day)}-heading`;
   return (
     <section id={dayAnchor(day.day)} aria-labelledby={headingId} className="scroll-mt-20 flex flex-col gap-4">
@@ -89,9 +102,7 @@ export function DaySection({ day, issues = [] }: { day: Day; issues?: Issue[] })
         </ul>
       )}
 
-      {SLOTS.map(({ slot, label }) => (
-        <TimeSlotGroup key={slot} label={label} stops={stops.filter((s) => s.activity.slot === slot)} />
-      ))}
+      {editing ? <DayDropZone day={day}>{slots}</DayDropZone> : slots}
     </section>
   );
 }

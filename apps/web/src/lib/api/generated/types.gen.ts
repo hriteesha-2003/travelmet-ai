@@ -857,6 +857,30 @@ export type Money = {
 };
 
 /**
+ * MoveActivity
+ *
+ * T-203: put the stop at `index` (from 0) in day `day`, the same day or another.
+ */
+export type MoveActivity = {
+    /**
+     * Action
+     */
+    action: 'move';
+    /**
+     * Day
+     */
+    day: number;
+    /**
+     * Index
+     */
+    index: number;
+    /**
+     * Revision
+     */
+    revision: number;
+};
+
+/**
  * PasswordCheck
  *
  * The current password, to confirm something that can't be undone (AUTH-07).
@@ -2485,7 +2509,9 @@ export type EditActivityApiV1VersionsVersionIdActivitiesActivityIdPatchData = {
         action: 'update';
     } & UpdateActivity) | ({
         action: 'remove';
-    } & RemoveActivity);
+    } & RemoveActivity) | ({
+        action: 'move';
+    } & MoveActivity);
     path: {
         /**
          * Version Id

@@ -124,10 +124,78 @@ describe("Editing a stop (T-202)", () => {
     ] as const) {
       open({}, { trip, user });
       expect(await screen.findByRole("article", { name: "Amber Fort" })).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: /^Edit / })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^(Edit|Move) / })).not.toBeInTheDocument();
       cleanup();
       vi.unstubAllGlobals();
       setAccessToken(null);
     }
+  });
+});
+
+describe("Reordering stops from the keyboard (T-203)", () => {
+  const moved = () =>
+    edited((v) => {
+      const amber = v.days[0]!.slots.shift()!;
+      v.days[1]!.slots.unshift({ ...amber, start: "09:30" });
+    });
+  const status = () => screen.getAllByRole("status").map((s) => s.textContent).join(" ");
+
+  it("picks a stop up with Space, moves it across days with the arrow keys, and drops it", async () => {
+    open({ [PATCH]: ok(moved()) });
+    const handle = await screen.findByRole("button", { name: "Move Amber Fort" });
+    expect(handle).toHaveAccessibleDescription(/Press Space or Enter to pick up/);
+    handle.focus();
+
+    fireEvent.keyDown(handle, { key: " " });
+    expect(handle).toHaveAttribute("aria-pressed", "true");
+    expect(status()).toMatch("Amber Fort picked up. Day 1, position 1 of 2");
+
+    fireEvent.keyDown(handle, { key: "ArrowDown" });
+    expect(status()).toMatch("Day 1, position 2 of 2");
+    fireEvent.keyDown(handle, { key: "ArrowDown" });
+    expect(status()).toMatch("Day 2, position 1 of 3");
+    expect(screen.getByText(/Moving to Day 2, position 1 of 3/)).toBeInTheDocument();
+
+    fireEvent.keyDown(handle, { key: " " });
+    await waitFor(() => expect(status()).toMatch("Amber Fort moved to day 2"));
+    expect(sent()).toEqual({ action: "move", day: 2, index: 0, revision: 0 });
+    const day2 = within(document.getElementById("day-2")!);
+    expect(day2.getByRole("article", { name: "Amber Fort" })).toBeInTheDocument();
+  });
+
+  it("stays within the plan at either end, and Escape puts nothing anywhere", async () => {
+    const { calls } = open({});
+    const handle = await screen.findByRole("button", { name: "Move Amber Fort" });
+    fireEvent.keyDown(handle, { key: "Enter" });
+    fireEvent.keyDown(handle, { key: "ArrowUp" });
+    expect(status()).toMatch("Day 1, position 1 of 2");
+    fireEvent.keyDown(handle, { key: "Escape" });
+    expect(status()).toMatch("Move cancelled. Amber Fort stays where it was.");
+    expect(handle).toHaveAttribute("aria-pressed", "false");
+    expect(calls).not.toContain(PATCH);
+
+    fireEvent.keyDown(handle, { key: " " });
+    fireEvent.keyDown(handle, { key: " " }); // dropped where it was
+    expect(status()).toMatch("Amber Fort stays where it was.");
+    expect(calls).not.toContain(PATCH);
+  });
+
+  it("moves a stop with one pointer, from the editor's Move to (WCAG 2.5.7)", async () => {
+    open({ [PATCH]: ok(moved()) });
+    const form = await editAmber();
+    fireEvent.change(form.getByRole("combobox", { name: "Day" }), { target: { value: "3" } });
+    fireEvent.change(form.getByRole("combobox", { name: "Position" }), { target: { value: "2" } });
+    expect(form.getByRole("option", { name: "3 of 3" })).toBeInTheDocument();
+    fireEvent.click(form.getByRole("button", { name: "Move" }));
+    await waitFor(() => expect(sent()).toEqual({ action: "move", day: 3, index: 2, revision: 0 }));
+  });
+
+  it("says why a move was refused", async () => {
+    open({ [PATCH]: apiError(409, "day_too_full", "That day has no room for this stop.") });
+    const handle = await screen.findByRole("button", { name: "Move Amber Fort" });
+    fireEvent.keyDown(handle, { key: " " });
+    fireEvent.keyDown(handle, { key: "ArrowDown" });
+    fireEvent.keyDown(handle, { key: " " });
+    await waitFor(() => expect(status()).toMatch("That day has no room for this stop."));
   });
 });

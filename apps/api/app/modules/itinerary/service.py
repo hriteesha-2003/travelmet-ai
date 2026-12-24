@@ -26,7 +26,7 @@ from app.modules.auth.permissions import ensure_can_write
 from app.modules.auth.tokens import Role
 from app.modules.destinations.repository import DestinationRepository
 from app.modules.itinerary.changes import apply_change
-from app.modules.itinerary.edits import RemoveActivity, UpdateActivity, edit_content
+from app.modules.itinerary.edits import Edit, edit_content
 from app.modules.itinerary.repository import REVIEWABLE, VersionRepository
 from app.modules.itinerary.schemas import (
     IssueCounts,
@@ -177,7 +177,7 @@ async def edit_activity(
     role: Role,
     version_id: str,
     activity_id: str,
-    edit: UpdateActivity | RemoveActivity,
+    edit: Edit,
     now: datetime,
 ) -> VersionRead:
     """T-202: one activity changed, under the rules of §11.3 (ADR 0043)."""

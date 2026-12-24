@@ -333,6 +333,15 @@ describe("P0 screens have no axe violations (T-406, NFR-007)", () => {
     await expectNoViolations();
   });
 
+  it("S8 reordering, a stop picked up from the keyboard", async () => {
+    await openTrip();
+    const handle = screen.getAllByRole("button", { name: /^Move / })[0]!;
+    fireEvent.keyDown(handle, { key: " " });
+    fireEvent.keyDown(handle, { key: "ArrowDown" });
+    await screen.findByText(/Moving to Day/);
+    await expectNoViolations();
+  });
+
   it("S8 map", async () => {
     await openTrip();
     fireEvent.click(screen.getByRole("button", { name: "Map" }));

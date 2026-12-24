@@ -18,7 +18,7 @@ from app.core.db import Document
 from app.core.errors import AppError
 from app.modules.destinations.dataset import Dataset
 from app.modules.itinerary.changes import Content
-from app.modules.itinerary.schemas import ClockTime, ItineraryVersion
+from app.modules.itinerary.schemas import Activity, ClockTime, Day, ItineraryVersion
 from app.planning.critic import slot_of
 from app.planning.recost import TripFacts, recost, relink
 
@@ -46,7 +46,21 @@ class RemoveActivity(_Edit):
     action: Literal["remove"]
 
 
-ActivityEdit = Annotated[UpdateActivity | RemoveActivity, Field(discriminator="action")]
+class MoveActivity(_Edit):
+    """T-203: put the stop at `index` (from 0) in day `day`, the same day or another."""
+
+    action: Literal["move"]
+    day: int = Field(ge=1, le=14)
+    index: int = Field(ge=0, le=20)
+
+
+Edit = UpdateActivity | RemoveActivity | MoveActivity
+ActivityEdit = Annotated[Edit, Field(discriminator="action")]
+
+# Scheduling only, never shown as a fact: a stop with no known visit length is given
+# an hour when the stops after it are pushed back (ADR 0044).
+UNKNOWN_VISIT_MIN = 60
+ROUND_TO_MIN = 5
 
 
 def not_found_activity() -> AppError:
@@ -59,7 +73,7 @@ def _minutes(clock: str) -> int:
 
 
 def edit_content(
-    edit: UpdateActivity | RemoveActivity,
+    edit: Edit,
     activity_id: str,
     trip: Document,
     dataset: Dataset | None,
@@ -77,24 +91,13 @@ def edit_content(
         if where is None:
             raise not_found_activity()
         d, i = where
-        before = version.days[d]
-        slots = list(before.slots)
-        if isinstance(edit, RemoveActivity):
-            del slots[i]
-        else:
-            stop = slots[i]
-            changes: Document = {}
-            if edit.start is not None:
-                changes |= {"start": edit.start, "slot": slot_of(_minutes(edit.start))}
-            if edit.note is not None:
-                changes["note"] = edit.note.strip() or None
-            if edit.pinned is not None:
-                changes["pinned"] = edit.pinned
-            slots[i] = stop.model_copy(update=changes)
-            slots.sort(key=lambda s: _minutes(s.start))  # a day reads in time order
         facts = TripFacts.of(trip)
         days = list(version.days)
-        days[d] = relink(before.model_copy(update={"slots": slots}), before, facts.transport)
+        if isinstance(edit, MoveActivity):
+            days = _moved(days, d, i, edit, facts)
+        else:
+            before = days[d]
+            days[d] = relink(_edited(before, i, edit), before, facts.transport)
         edited = version.model_copy(update={"days": days})
         budget = version.budget
         if budget is not None and dataset is not None:
@@ -106,6 +109,69 @@ def edit_content(
         }
 
     return content
+
+
+def _edited(day: Day, i: int, edit: UpdateActivity | RemoveActivity) -> Day:
+    slots = list(day.slots)
+    if isinstance(edit, RemoveActivity):
+        del slots[i]
+    else:
+        changes: Document = {}
+        if edit.start is not None:
+            changes |= {"start": edit.start, "slot": slot_of(_minutes(edit.start))}
+        if edit.note is not None:
+            changes["note"] = edit.note.strip() or None
+        if edit.pinned is not None:
+            changes["pinned"] = edit.pinned
+        slots[i] = slots[i].model_copy(update=changes)
+        slots.sort(key=lambda s: _minutes(s.start))  # a day reads in time order
+    return day.model_copy(update={"slots": slots})
+
+
+def _moved(days: list[Day], d: int, i: int, edit: MoveActivity, facts: TripFacts) -> list[Day]:
+    """The stop taken out of day `d` and put at `edit.index` of day `edit.day`.
+
+    The user's order is kept. The stop starts when the one before it ends plus the
+    travel between them (its own start if it is first), and later stops move back
+    only as far as they must. 409 `day_too_full` if that runs past midnight.
+    """
+    t = next((n for n, day in enumerate(days) if day.day == edit.day), None)
+    if t is None:
+        raise AppError(422, "invalid_day", "That day isn't in this plan.")
+    before = {n: days[n] for n in {d, t}}
+    out = list(days)
+    stop = days[d].slots[i]
+    source = [s for s in days[d].slots if s.id != stop.id]
+    if t == d:
+        target = source
+    else:
+        out[d] = relink(days[d].model_copy(update={"slots": source}), days[d], facts.transport)
+        target = list(days[t].slots)
+    index = min(edit.index, len(target))
+    target.insert(index, stop)
+    day = relink(days[t].model_copy(update={"slots": target}), before[t], facts.transport)
+    out[t] = day.model_copy(update={"slots": _scheduled(day.slots, index)})
+    return out
+
+
+def _scheduled(slots: list[Activity], moved: int) -> list[Activity]:
+    """Start times from the moved stop on, each no earlier than the previous end."""
+    result = list(slots[:moved])
+    for k in range(moved, len(slots)):
+        stop = slots[k]
+        start = _minutes(stop.start)
+        if result:
+            prev = result[-1]
+            visit = prev.duration_min.value
+            travel = stop.leg_from_previous.min.value if stop.leg_from_previous else 0
+            free = _minutes(prev.start) + (visit if visit is not None else UNKNOWN_VISIT_MIN)
+            earliest = -(-(free + (travel or 0)) // ROUND_TO_MIN) * ROUND_TO_MIN
+            start = earliest if k == moved else max(start, earliest)
+        if start >= 24 * 60:
+            raise AppError(409, "day_too_full", "That day has no room for this stop.")
+        clock = f"{start // 60:02d}:{start % 60:02d}"
+        result.append(stop.model_copy(update={"start": clock, "slot": slot_of(start)}))
+    return result
 
 
 def _issues(version: ItineraryVersion, budget: object) -> list[Document]:

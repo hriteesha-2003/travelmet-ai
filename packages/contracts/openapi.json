@@ -1734,6 +1734,42 @@
         "title": "Money",
         "type": "object"
       },
+      "MoveActivity": {
+        "additionalProperties": false,
+        "description": "T-203: put the stop at `index` (from 0) in day `day`, the same day or another.",
+        "properties": {
+          "action": {
+            "const": "move",
+            "title": "Action",
+            "type": "string"
+          },
+          "day": {
+            "maximum": 14.0,
+            "minimum": 1.0,
+            "title": "Day",
+            "type": "integer"
+          },
+          "index": {
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Index",
+            "type": "integer"
+          },
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "action",
+          "day",
+          "index"
+        ],
+        "title": "MoveActivity",
+        "type": "object"
+      },
       "PasswordCheck": {
         "additionalProperties": false,
         "description": "The current password, to confirm something that can't be undone (AUTH-07).",
@@ -4819,6 +4855,7 @@
               "schema": {
                 "discriminator": {
                   "mapping": {
+                    "move": "#/components/schemas/MoveActivity",
                     "remove": "#/components/schemas/RemoveActivity",
                     "update": "#/components/schemas/UpdateActivity"
                   },
@@ -4830,6 +4867,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/RemoveActivity"
+                  },
+                  {
+                    "$ref": "#/components/schemas/MoveActivity"
                   }
                 ],
                 "title": "Edit"

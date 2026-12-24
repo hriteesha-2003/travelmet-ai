@@ -3,9 +3,12 @@ import { createContext, useContext } from "react";
 import { useNavigate } from "react-router";
 
 import { apiFetch } from "@/lib/api/client";
-import type { RemoveActivity, Trip, UpdateActivity, VersionRead } from "@/lib/api/generated";
+import type { MoveActivity, RemoveActivity, Trip, UpdateActivity, VersionRead } from "@/lib/api/generated";
 
-export type ActivityChange = Omit<UpdateActivity, "revision"> | Omit<RemoveActivity, "revision">;
+export type ActivityChange =
+  | Omit<UpdateActivity, "revision">
+  | Omit<RemoveActivity, "revision">
+  | Omit<MoveActivity, "revision">;
 
 export interface Editing {
   /** Sends one change; resolves to the version it made or changed. */

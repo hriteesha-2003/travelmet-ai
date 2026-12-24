@@ -105,6 +105,9 @@ Then, per screen:
 - [ ] Budget: the table is read with its headers.
 - [ ] Edit stop: the form is announced by the stop's name. Remove asks first. After
       Save or Cancel, focus returns to "Edit stop" (T-202).
+- [ ] Reorder: on a stop's handle, Space picks it up, the arrows move it (across days
+      too) and each place is read out. Space drops it, Escape cancels. Dragging with a
+      mouse or a finger works, and "Move to" in the editor does the same in one click (T-203).
 
 **S14 System states**
 - [ ] The 404 page links home and to your trips.

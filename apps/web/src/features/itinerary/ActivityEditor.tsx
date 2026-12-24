@@ -10,8 +10,11 @@ import { ApiError } from "@/lib/api/client";
 import type { Activity } from "@/lib/api/generated";
 
 import type { ActivityChange, Editing } from "./editing";
+import { placeOf, placesInDay } from "./reorder";
+import { useReorder } from "./reorder-context";
 
 const NOTE_MAX = 300;
+const SELECT = "h-9 rounded-input border border-line bg-surface px-2 text-small text-ink-900 outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const ALERT = "rounded-input bg-coral-500/10 px-4 py-3 text-small text-coral-700";
 const CHANGED: Record<string, string> = {
   version_changed: "This plan changed since you opened it. Reload the page to see the latest.",
@@ -38,6 +41,17 @@ export function ActivityEditor({
   const [error, setError] = useState<string | undefined>();
   const [startError, setStartError] = useState<string | undefined>();
   const name = activity.place.name.value ?? "this stop";
+  const reorder = useReorder();
+  const here = reorder ? placeOf(reorder.days, activity.id) : null;
+  const [moveDay, setMoveDay] = useState(here?.day ?? 1);
+  const [movePosition, setMovePosition] = useState(here?.index ?? 0);
+  const positions = reorder ? placesInDay(reorder.days, activity.id, moveDay) : 0;
+
+  async function moveTo() {
+    if (!reorder) return;
+    const moved = await reorder.send(activity.id, { day: moveDay, index: Math.min(movePosition, positions - 1) });
+    if (moved) onDone(`${name} moved to day ${moveDay}. Times and the budget were worked out again.`);
+  }
 
   async function send(change: ActivityChange, message: string) {
     setError(undefined);
@@ -104,6 +118,43 @@ export function ActivityEditor({
           {note.length} of {NOTE_MAX} characters. Only you see it.
         </p>
       </div>
+      {reorder && here && (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1.5 text-small font-medium text-ink-900">Move to</legend>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="flex flex-col gap-1 text-caption text-ink-600">
+              Day
+              <select
+                value={moveDay}
+                onChange={(e) => {
+                  setMoveDay(Number(e.target.value));
+                  setMovePosition(0);
+                }}
+                className={SELECT}
+              >
+                {reorder.days.map((d) => (
+                  <option key={d.day} value={d.day}>
+                    Day {d.day}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-caption text-ink-600">
+              Position
+              <select value={movePosition} onChange={(e) => setMovePosition(Number(e.target.value))} className={SELECT}>
+                {Array.from({ length: positions }, (_, i) => (
+                  <option key={i} value={i}>
+                    {i + 1} of {positions}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button type="button" size="sm" variant="secondary" loading={editing.pending} onClick={() => void moveTo()}>
+              Move
+            </Button>
+          </div>
+        </fieldset>
+      )}
       <div className="flex items-center gap-2">
         <Checkbox id={`${noteId}-pin`} checked={pinned} onCheckedChange={(v) => setPinned(v === true)} />
         <Label htmlFor={`${noteId}-pin`}>Pin this stop, so a new plan keeps it</Label>

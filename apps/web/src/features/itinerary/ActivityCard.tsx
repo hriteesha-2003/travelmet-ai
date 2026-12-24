@@ -11,6 +11,7 @@ import { minutes } from "@/lib/format";
 
 import { ActivityEditor } from "./ActivityEditor";
 import { useEditing } from "./editing";
+import type { SortableParts } from "./useSortableCard";
 import { ExternalLink } from "./ExternalLink";
 
 const INTEREST: Record<Activity["why"]["tag"], string> = {
@@ -37,7 +38,7 @@ export function WhyChip({ tag }: { tag: Activity["why"]["tag"] }) {
  * One stop (ITIN-01): time, duration, cost, location and "why", each with its
  * source. Every value comes from the version; nothing is filled in here.
  */
-export function ActivityCard({ activity }: { activity: Activity }) {
+export function ActivityCard({ activity, sortable }: { activity: Activity; sortable?: SortableParts }) {
   const { place, why } = activity;
   const editing = useEditing();
   const [open, setOpen] = useState(false);
@@ -58,6 +59,8 @@ export function ActivityCard({ activity }: { activity: Activity }) {
   return (
     <article
       aria-labelledby={`${activity.id}-name`}
+      ref={sortable?.ref}
+      style={sortable?.style}
       data-activity={activity.id}
       // Focusable from code only: a marker click on the map moves focus here (T-128).
       tabIndex={-1}
@@ -83,7 +86,14 @@ export function ActivityCard({ activity }: { activity: Activity }) {
             Pinned
           </span>
         )}
+        {sortable?.handle}
       </div>
+      {sortable?.moving && (
+        // The live region says the same; this is for whoever is looking.
+        <p aria-hidden="true" className="rounded-input bg-sand-200 px-3 py-1.5 text-small text-ink-900">
+          Moving to {sortable.moving}. Space to drop, Escape to cancel.
+        </p>
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         <MapPin aria-hidden="true" className="size-4 shrink-0 text-ink-600" />

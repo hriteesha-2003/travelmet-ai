@@ -14,6 +14,7 @@ import { BudgetMeter } from "./BudgetMeter";
 import { dayAnchor, dayColour } from "./day";
 import { DaySection } from "./DaySection";
 import { type Editing, EditingContext } from "./editing";
+import { ReorderProvider } from "./Reorder";
 
 // Leaflet is the biggest thing on the page: it loads in its own chunk, with the map.
 const MapPanel = lazy(() => import("./map/MapPanel"));
@@ -150,6 +151,13 @@ export function ItineraryWorkspace({
   // What the checks found (§14): a day's issues sit in that day, the rest above the days.
   const issues = [...(version.issues ?? [])].sort(byConcern);
   const tripIssues = issues.filter((issue) => issue.day == null);
+  const dayList = (
+    <div className="flex flex-col gap-10">
+      {version.days.map((day) => (
+        <DaySection key={day.day} day={day} issues={issues.filter((issue) => issue.day === day.day)} />
+      ))}
+    </div>
+  );
   const viewSwitch = <ViewSwitch view={shown} views={views} onChange={setView} />;
 
   return (
@@ -199,11 +207,7 @@ export function ItineraryWorkspace({
               ))}
             </ul>
           )}
-          <div className="flex flex-col gap-10">
-            {version.days.map((day) => (
-              <DaySection key={day.day} day={day} issues={issues.filter((issue) => issue.day === day.day)} />
-            ))}
-          </div>
+          {editing ? <ReorderProvider days={version.days} editing={editing}>{dayList}</ReorderProvider> : dayList}
         </div>
         {shown !== "itinerary" && (
           <div className="xl:col-span-5">
