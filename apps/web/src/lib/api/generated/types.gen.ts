@@ -201,6 +201,22 @@ export type DayRoute = {
 };
 
 /**
+ * DerivedFrom
+ *
+ * The version an edit, restore or assistant change started from (§11.3, T-201).
+ */
+export type DerivedFrom = {
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Version Id
+     */
+    version_id: string;
+};
+
+/**
  * DestinationInput
  *
  * The place the user picked from search (T-108).
@@ -1453,6 +1469,7 @@ export type VersionRead = {
      * Days
      */
     days: Array<Day>;
+    derived_from?: DerivedFrom | null;
     fx?: Fx | null;
     generation?: Generation | null;
     /**
@@ -1464,6 +1481,10 @@ export type VersionRead = {
      */
     issues?: Array<Issue>;
     review?: Review | null;
+    /**
+     * Revision
+     */
+    revision?: number;
     /**
      * Status
      */

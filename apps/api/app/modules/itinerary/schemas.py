@@ -207,6 +207,13 @@ class Review(_Strict):
     thread_expired: bool = False  # applied directly: the graph's checkpoints had expired
 
 
+class DerivedFrom(_Strict):
+    """The version an edit, restore or assistant change started from (§11.3, T-201)."""
+
+    version_id: str
+    version: int = Field(ge=1)
+
+
 class ItineraryVersion(_Strict):
     trip_id: str
     user_id: str
@@ -220,6 +227,9 @@ class ItineraryVersion(_Strict):
     budget: ItineraryBudget | None  # None: no prices for this destination (Map-only, §8.7)
     issues: list[Issue] = Field(default_factory=list)
     generation: Generation | None = None  # absent for edits and restores
+    derived_from: DerivedFrom | None = None  # set for edits, restores and assistant changes
+    # Counts edits made in place, so two at once can't overwrite each other (T-201).
+    revision: int = Field(default=0, ge=0)
     review: Review | None = None  # set when the user approves or rejects it
 
     @model_validator(mode="after")

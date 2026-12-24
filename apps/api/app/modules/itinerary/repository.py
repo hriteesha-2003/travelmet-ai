@@ -137,6 +137,39 @@ class VersionRepository:
         )
         return result.modified_count
 
+    async def save_derived(
+        self, *, user_id: str, trip_id: str, build: Callable[[int], Document]
+    ) -> SavedVersion:
+        """A new version made from another (an edit of an approved one, a restore, an
+        assistant change; §11.3): `build(next number)`, inserted."""
+        for _ in range(SAVE_TRIES):
+            number = await self._next_number(user_id=user_id, trip_id=trip_id)
+            doc = build(number)
+            if (doc["user_id"], doc["trip_id"]) != (user_id, trip_id) or "generation" in doc:
+                raise ValueError("a derived version belongs to this user and trip, with no job")
+            try:
+                await self._versions.insert_one(doc)
+            except DuplicateKeyError:
+                continue  # another writer took this number: take the next
+            return _saved(doc, created=True)
+        raise RuntimeError(f"could not save a version for trip {trip_id}")
+
+    async def edit_in_place(
+        self, *, user_id: str, version_id: str, revision: int, changes: Document, now: datetime
+    ) -> Document | None:
+        """Edit a version still under review (§11.3: no new version per drag). Only if it
+        is still at `revision` and under review; None otherwise, and nothing changes."""
+        query = owned_filter(user_id=user_id, resource_id=version_id)
+        if query is None:
+            return None
+        query |= {"revision": revision if revision else {"$in": [0, None]}}
+        query["status"] = {"$in": list(REVIEWABLE)}
+        return await self._versions.find_one_and_update(
+            query,
+            {"$set": {**changes, "revision": revision + 1, "updated_at": now}},
+            return_document=ReturnDocument.AFTER,
+        )
+
     async def _next_number(self, *, user_id: str, trip_id: str) -> int:
         latest = await self._versions.find_one(
             {"user_id": user_id, "trip_id": trip_id},

@@ -52,6 +52,7 @@ To add one, copy the shape of the latest, number it next, and list it here:
 | [0040](0040-saved-preferences.md) | Saved preferences |
 | [0041](0041-onboarding-and-prefill.md) | Onboarding, and new trips that start from saved preferences |
 | [0042](0042-account-passwords-and-deletion.md) | Profile, passwords, and deleting an account |
+| [0043](0043-version-rules-for-changes.md) | How changes to a plan become versions |
 
 ## The final decisions of §25
 

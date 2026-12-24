@@ -428,6 +428,27 @@
         "title": "DayRoute",
         "type": "object"
       },
+      "DerivedFrom": {
+        "additionalProperties": false,
+        "description": "The version an edit, restore or assistant change started from (§11.3, T-201).",
+        "properties": {
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          },
+          "version_id": {
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version_id",
+          "version"
+        ],
+        "title": "DerivedFrom",
+        "type": "object"
+      },
       "DestinationInput": {
         "description": "The place the user picked from search (T-108).\n\nThe client sends what Photon said; the server works out the time zone and the\ncoverage tier itself, so a client cannot claim a tier it doesn't have.",
         "properties": {
@@ -3008,6 +3029,16 @@
             "title": "Days",
             "type": "array"
           },
+          "derived_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DerivedFrom"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "fx": {
             "anyOf": [
               {
@@ -3048,6 +3079,12 @@
                 "type": "null"
               }
             ]
+          },
+          "revision": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
           },
           "status": {
             "enum": [
