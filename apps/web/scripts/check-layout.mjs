@@ -196,6 +196,32 @@ const llmCalls = ok({
  * ready, and any steps before measuring (click a button or link by its text, or
  * type into a field found by its label).
  */
+// S10 (T-305): a question, and a reply with what was unavailable and a change to apply.
+const saidAt = { created_at: "2027-01-03T10:00:00Z", job_id: "j1", tools: [], notices: [], failed: false };
+const assistantChat = [
+  { ...saidAt, id: "m1", role: "user", text: "Can we skip the Amber Fort and start later on day 1?" },
+  {
+    ...saidAt,
+    id: "m2",
+    role: "assistant",
+    text: "Yes. Without the Amber Fort, day 1 starts at Johari Bazaar, so you can have a slow morning first.",
+    tools: [{ name: "itinerary", status: "ok" }, { name: "weather", status: "unavailable" }],
+    notices: ["The weather is unavailable right now: the weather service didn't answer."],
+    proposal: {
+      id: "p1",
+      version_id: "v1",
+      revision: 0,
+      changes: [
+        { activity_id: "act_01", action: "remove", summary: "Remove Amber Fort from day 1" },
+        { activity_id: "act_02", action: "retime", start: "11:00", summary: "Start Johari Bazaar at 11:00 (now 13:30)" },
+      ],
+      typical_before: "INR 36,850",
+      typical_after: "INR 35,650",
+      status: "proposed",
+    },
+  },
+];
+
 const SCREENS = [
   { name: "S1 landing", path: "/", api: anonymous, ready: "Your next journey" },
   { name: "S1 about", path: "/about", api: { ...anonymous, "GET /health": ok({ status: "ok", database: "ok" }) }, ready: "About Travelmet AI" },
@@ -390,6 +416,22 @@ const SCREENS = [
     ready: "Version 1",
     steps: [{ click: "Restore version 1" }, { wait: "Keep the current plan" }],
   },
+  // S10 (T-305): the assistant as a phone's sheet.
+  ...[
+    ["S10 assistant, a suggested change", assistantChat, "Suggested change"],
+    ["S10 assistant, suggested questions", [], "Where can we eat near Amber Fort?"],
+  ].map(([name, messages, wait]) => ({
+    name,
+    path: "/trips/t1",
+    api: {
+      ...signedIn,
+      "GET /trips/t1": ok(trip()),
+      "GET /versions/v1": ok(version("jaipur_proposed", { status: "approved" })),
+      "GET /trips/t1/assistant/messages": ok({ trip_id: "t1", updated_at: null, messages }),
+    },
+    ready: "City Palace",
+    steps: [{ click: "Ask the assistant" }, { wait }],
+  })),
   {
     name: "S14 rate limited",
     path: "/trips/t2",

@@ -1,4 +1,4 @@
-// T-406, NFR-007: axe on every P0 screen (§14: S1, S2, S4–S9, S14) and S3 (T-106), in the states a
+// T-406, NFR-007: axe on every P0 screen (§14: S1, S2, S4–S9, S14), S3 (T-106) and S10 (T-305), in the states a
 // person meets them in. The bar is no serious or critical violation; these screens
 // currently have none of any impact, and the test keeps it that way.
 // Colour contrast is checked from the tokens instead (src/design-system/tokens.test.ts),
@@ -38,7 +38,12 @@ function job(status: Job["status"], error: Job["error"] = null): Job {
 }
 
 const trips = (items: Trip[]) => ok({ items, next_cursor: null });
-const planning = jaipurTrip({ status: "planning", current_version_id: null, approved_version_id: null, active_job_id: "j1" });
+const planning = jaipurTrip({
+  status: "planning",
+  current_version_id: null,
+  approved_version_id: null,
+  active_job_id: "j1",
+});
 const draft = jaipurTrip({ id: "t2", status: "draft", current_version_id: null, approved_version_id: null });
 const signedIn = { "POST /auth/refresh": session(ASHA) };
 
@@ -179,7 +184,11 @@ describe("P0 screens have no axe violations (T-406, NFR-007)", { timeout: 20_000
   });
 
   it("S11 delete account, the dialog open with an error", async () => {
-    fakeApi({ ...signedIn, "GET /users/me/preferences": ok({ ...NO_PREFERENCES, saved_at: null }), "GET /trips": trips([]) });
+    fakeApi({
+      ...signedIn,
+      "GET /users/me/preferences": ok({ ...NO_PREFERENCES, saved_at: null }),
+      "GET /trips": trips([]),
+    });
     renderApp("/profile");
     fireEvent.click(await screen.findByRole("button", { name: "Delete account…" }));
     await screen.findByRole("dialog", { name: "Delete your account?" });
@@ -213,7 +222,11 @@ describe("P0 screens have no axe violations (T-406, NFR-007)", { timeout: 20_000
   });
 
   it("S5 create trip with the destination list open", async () => {
-    fakeApi({ ...signedIn, "GET /destinations/supported": ok([]), "GET /destinations/search": ok({ items: [JAIPUR] }) });
+    fakeApi({
+      ...signedIn,
+      "GET /destinations/supported": ok([]),
+      "GET /destinations/search": ok({ items: [JAIPUR] }),
+    });
     renderApp("/trips/new");
     const input = await screen.findByLabelText("Destination");
     fireEvent.focus(input);
@@ -226,7 +239,12 @@ describe("P0 screens have no axe violations (T-406, NFR-007)", { timeout: 20_000
     fakeApi({
       ...signedIn,
       "GET /destinations/supported": ok([]),
-      "GET /users/me/preferences": ok({ ...NO_PREFERENCES, budget_band: "moderate", stay_tier: "budget", saved_at: AT }),
+      "GET /users/me/preferences": ok({
+        ...NO_PREFERENCES,
+        budget_band: "moderate",
+        stay_tier: "budget",
+        saved_at: AT,
+      }),
       "GET /destinations/search": ok({ items: [JAIPUR] }),
       "GET /destinations/coverage": ok(JAIPUR.coverage),
       "GET /destinations/cheapest-plan": ok({
@@ -235,11 +253,17 @@ describe("P0 screens have no axe violations (T-406, NFR-007)", { timeout: 20_000
         travellers: 2,
         stay_tier: "budget",
         currency: "INR",
-        amount_minor: { value: 1_000_000, source: { type: "derived", name: "Cheapest plan at this stay tier", status: "estimated" } },
+        amount_minor: {
+          value: 1_000_000,
+          source: { type: "derived", name: "Cheapest plan at this stay tier", status: "estimated" },
+        },
         by_band: Object.fromEntries(
           (["tight", "moderate", "generous"] as const).map((b, i) => [
             b,
-            { value: [1_050_000, 1_300_000, 2_000_000][i], source: { type: "derived", name: "Budget band × cheapest plan", status: "estimated" } },
+            {
+              value: [1_050_000, 1_300_000, 2_000_000][i],
+              source: { type: "derived", name: "Budget band × cheapest plan", status: "estimated" },
+            },
           ]),
         ),
       }),
@@ -274,7 +298,9 @@ describe("P0 screens have no axe violations (T-406, NFR-007)", { timeout: 20_000
     fakeApi({
       ...signedIn,
       "GET /trips/t1": ok(planning),
-      "GET /jobs/j1/events": events([ev(1, "job.awaiting_review", "Your plan is ready to review", null, { version_id: "v1" })]),
+      "GET /jobs/j1/events": events([
+        ev(1, "job.awaiting_review", "Your plan is ready to review", null, { version_id: "v1" }),
+      ]),
       "GET /jobs/j1": ok(job("succeeded")),
       "GET /jobs/j1/llm-calls": ok(CALLS),
     });
@@ -284,7 +310,10 @@ describe("P0 screens have no axe violations (T-406, NFR-007)", { timeout: 20_000
   });
 
   it("S14 generation failed, with retry", async () => {
-    const error = { code: "places_unavailable", message: "Place data is unavailable right now. Try again in a few minutes." };
+    const error = {
+      code: "places_unavailable",
+      message: "Place data is unavailable right now. Try again in a few minutes.",
+    };
     fakeApi({
       ...signedIn,
       "GET /trips/t1": ok(planning),
@@ -389,17 +418,35 @@ describe("P0 screens have no axe violations (T-406, NFR-007)", { timeout: 20_000
 
   it("S12 version history, a restore being confirmed", async () => {
     const summary = {
-      status: "approved", created_from: "generation", created_at: AT, derived_from: null,
-      issues: { critical: 0, warning: 1, info: 0 }, stops: 9, typical_minor: 2_400_000, currency: "INR",
+      status: "approved",
+      created_from: "generation",
+      created_at: AT,
+      derived_from: null,
+      issues: { critical: 0, warning: 1, info: 0 },
+      stops: 9,
+      typical_minor: 2_400_000,
+      currency: "INR",
     } as const;
     fakeApi({
       ...signedIn,
       "GET /trips/t1": ok(jaipurTrip({ status: "in_review", current_version_id: "v2", approved_version_id: "v1" })),
       "GET /trips/t1/versions": ok({
         items: [
-          { ...summary, id: "v2", version: 2, status: "proposed", created_from: "edit",
+          {
+            ...summary,
+            id: "v2",
+            version: 2,
+            status: "proposed",
+            created_from: "edit",
             derived_from: { version_id: "v1", version: 1 },
-            changes: { compared_with: 1, days_changed: [1], stops_added: 1, stops_removed: 0, typical_delta_minor: 5000 } },
+            changes: {
+              compared_with: 1,
+              days_changed: [1],
+              stops_added: 1,
+              stops_removed: 0,
+              typical_delta_minor: 5000,
+            },
+          },
           { ...summary, id: "v1", version: 1, changes: null },
         ],
       }),
@@ -440,6 +487,55 @@ describe("P0 screens have no axe violations (T-406, NFR-007)", { timeout: 20_000
     await expectNoViolations();
   });
 
+  it("S10 assistant, an answer with a suggested change (T-305)", async () => {
+    const said = { created_at: AT, job_id: "j1", tools: [], notices: [], failed: false };
+    fakeApi({
+      ...signedIn,
+      "GET /trips/t1": ok(jaipurTrip()),
+      "GET /versions/v1": ok(goldenVersion("jaipur_proposed", { status: "approved" })),
+      "GET /trips/t1/assistant/messages": ok({
+        trip_id: "t1",
+        updated_at: AT,
+        messages: [
+          { ...said, id: "m1", role: "user", text: "Can we skip the Amber Fort?" },
+          {
+            ...said,
+            id: "m2",
+            role: "assistant",
+            text: "Yes: removing it frees your first morning.",
+            notices: ["The weather is unavailable right now: the weather service didn't answer."],
+            proposal: {
+              id: "p1",
+              version_id: "v1",
+              revision: 0,
+              changes: [{ activity_id: "act_01", action: "remove", summary: "Remove Amber Fort from day 1" }],
+              typical_before: "INR 36,850",
+              typical_after: "INR 35,650",
+              status: "proposed",
+            },
+          },
+        ],
+      }),
+    });
+    renderApp("/trips/t1");
+    fireEvent.click(await screen.findByRole("button", { name: "Ask the assistant" }));
+    await screen.findByRole("region", { name: "Suggested change" });
+    await expectNoViolations();
+  });
+
+  it("S10 assistant, an empty chat with suggested questions (T-305)", async () => {
+    fakeApi({
+      ...signedIn,
+      "GET /trips/t1": ok(jaipurTrip()),
+      "GET /versions/v1": ok(goldenVersion("jaipur_proposed", { status: "approved" })),
+      "GET /trips/t1/assistant/messages": ok({ trip_id: "t1", updated_at: null, messages: [] }),
+    });
+    renderApp("/trips/t1");
+    fireEvent.click(await screen.findByRole("button", { name: "Ask the assistant" }));
+    await screen.findByRole("list", { name: "Suggested questions" });
+    await expectNoViolations();
+  });
+
   it("S14 rate limited: a plan refused past the hourly limit", async () => {
     fakeApi({
       ...signedIn,
@@ -474,7 +570,8 @@ describe("P0 screens have no axe violations (T-406, NFR-007)", { timeout: 20_000
 });
 
 describe("keyboard (T-406, NFR-007)", () => {
-  const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, summary, [tabindex]:not([tabindex="-1"])';
+  const FOCUSABLE =
+    'a[href], button:not([disabled]), input:not([disabled]), select, textarea, summary, [tabindex]:not([tabindex="-1"])';
 
   it.each([
     ["/", { "POST /auth/refresh": SIGNED_OUT }],

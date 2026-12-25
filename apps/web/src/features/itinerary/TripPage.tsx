@@ -5,6 +5,7 @@ import { Link, useParams } from "react-router";
 import { CoverageBanner } from "@/design-system/honest-data/CoverageBanner";
 import { buttonVariants } from "@/design-system/primitives/button";
 import { EmptyState, ErrorState } from "@/design-system/primitives/states";
+import { AssistantPanel } from "@/features/assistant/AssistantPanel";
 import { useIsDemo } from "@/features/auth/auth-context";
 import { useSupportedDestinations } from "@/features/destinations/useSupportedDestinations";
 import { PlanTripButton } from "@/features/planning/PlanTripButton";
@@ -137,6 +138,7 @@ export function TripPage() {
           Your trips
         </Link>
         <div className="flex flex-wrap items-center gap-1">
+          {trip.data && <AssistantPanel trip={trip.data} demo={demo} />}
           {versionId && (
             <Link to={`/trips/${tripId}/versions`} className={buttonVariants({ variant: "ghost", size: "sm" })}>
               <History aria-hidden="true" />

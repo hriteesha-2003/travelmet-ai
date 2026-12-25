@@ -22,6 +22,13 @@ function open(limits?: typeof LIMITS_ON) {
   renderApp("/trips/new");
 }
 
+/**
+ * The form, once signed in and the limits are asked for. Under the whole suite's load the
+ * page can take longer than findBy's 1 s default (it failed that way twice), so wait longer.
+ */
+const SLOW = { timeout: 5000 };
+const formShown = () => screen.findByRole("heading", { level: 1, name: "Plan a trip" }, SLOW);
+
 afterEach(() => {
   cleanup();
   setAccessToken(null);
@@ -30,12 +37,13 @@ afterEach(() => {
 describe("Trip length (TRIP-10)", () => {
   it("says 1 to 14 days when the server has long trips on", async () => {
     open(LIMITS_ON);
-    expect(await screen.findByText(/^1 to 14 days\./)).toBeInTheDocument();
+    await formShown();
+    expect(await screen.findByText(/^1 to 14 days\./, {}, SLOW)).toBeInTheDocument();
   });
 
   it("keeps 1 to 7 days when the server can't be asked", async () => {
     open();
-    await screen.findByRole("heading", { level: 1, name: "Plan a trip" });
+    await formShown();
     expect(screen.getByText(/^1 to 7 days\./)).toBeInTheDocument();
   });
 

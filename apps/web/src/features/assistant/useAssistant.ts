@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 
 import { followJob } from "@/features/planning/follow-job";
 import { ApiError, apiFetch } from "@/lib/api/client";
-import type { Conversation, JobEvent, Message, MessageAccepted } from "@/lib/api/generated";
+import type { Conversation, JobEvent, Message, MessageAccepted, VersionRead } from "@/lib/api/generated";
 
 export const chatKey = (tripId: string) => ["assistant", tripId] as const;
 
@@ -145,4 +145,34 @@ export function useAssistant(tripId: string) {
     /** True while a question is on its way or being answered: one at a time per trip. */
     busy: send.isPending || following !== null,
   };
+}
+
+/**
+ * Apply a proposed change (ASST-04, T-304): a new version of the plan, for review.
+ * The chat shows the proposal as applied, and the trip and its versions are read
+ * again (the trip now points at the new version).
+ */
+export function useApplyProposal(tripId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (proposalId: string) =>
+      apiFetch<VersionRead>(`/trips/${tripId}/assistant/proposals/${proposalId}/apply`, { method: "POST" }),
+    onSuccess: (made, proposalId) => {
+      queryClient.setQueryData<Conversation>(chatKey(tripId), (chat) =>
+        chat
+          ? {
+              ...chat,
+              messages: chat.messages.map((m) =>
+                m.proposal?.id === proposalId
+                  ? { ...m, proposal: { ...m.proposal, status: "applied", applied_version_id: made.id } }
+                  : m,
+              ),
+            }
+          : chat,
+      );
+      queryClient.setQueryData(["version", made.id], made);
+      void queryClient.invalidateQueries({ queryKey: ["trip", tripId] });
+      void queryClient.invalidateQueries({ queryKey: ["trips"] });
+    },
+  });
 }
