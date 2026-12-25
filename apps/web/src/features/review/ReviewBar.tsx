@@ -77,8 +77,10 @@ export function ReviewBar({ version }: { version: VersionRead }) {
   const decided = DECIDED[version.status];
   const succeeded = job.data?.status === "succeeded";
 
+  // Above the sticky day chips (z-10), which drew over an open "Request changes" form on
+  // phones; and never taller than the screen, so a long form scrolls inside the bar.
   return (
-    <div className="sticky bottom-0 flex flex-col gap-3 border-t border-line bg-surface p-4 shadow-sm">
+    <div className="sticky bottom-0 z-20 flex max-h-[85dvh] flex-col gap-3 overflow-y-auto border-t border-line bg-surface p-4 shadow-sm">
       {needsReview && !succeeded && <IssuePanel issues={version.issues ?? []} />}
       <p role="status" aria-live="polite" className="text-small text-ink-900">
         {running
