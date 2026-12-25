@@ -16,6 +16,7 @@ from fastapi import Depends
 
 from app.core.db import Database, DbDep
 from app.llm import calls as llm_calls
+from app.modules.assistant import repository as conversations
 from app.modules.auth import repository as users
 from app.modules.auth import resets_repository as resets
 from app.modules.auth import sessions_repository as sessions
@@ -37,6 +38,7 @@ BY_USER_ID: tuple[str, ...] = (
     preferences.COLLECTION,
     resets.COLLECTION,
     sessions.COLLECTION,
+    conversations.COLLECTION,  # T-301
 )
 # Collections keyed by the user's jobs: the field that holds the job id. The model-call
 # log holds no personal data, but it is still the user's (AUTH-07 deletes all of it).

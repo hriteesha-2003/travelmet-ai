@@ -179,6 +179,26 @@ export type CheapestPlan = {
 };
 
 /**
+ * Conversation
+ *
+ * GET /trips/{id}/assistant/messages: the trip's chat, oldest first.
+ */
+export type Conversation = {
+    /**
+     * Messages
+     */
+    messages: Array<Message>;
+    /**
+     * Trip Id
+     */
+    trip_id: string;
+    /**
+     * Updated At
+     */
+    updated_at: string | null;
+};
+
+/**
  * CostAssumptions
  *
  * TRIP-09 (T-214): the traveller's own estimates for a destination we have no
@@ -913,6 +933,28 @@ export type LoginRequest = {
      * Email
      */
     email: string;
+};
+
+/**
+ * Message
+ */
+export type Message = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Role
+     */
+    role: 'user' | 'assistant';
+    /**
+     * Text
+     */
+    text: string;
 };
 
 /**
@@ -2677,6 +2719,36 @@ export type UpdateTripApiV1TripsTripIdPatchResponses = {
 };
 
 export type UpdateTripApiV1TripsTripIdPatchResponse = UpdateTripApiV1TripsTripIdPatchResponses[keyof UpdateTripApiV1TripsTripIdPatchResponses];
+
+export type GetMessagesApiV1TripsTripIdAssistantMessagesGetData = {
+    body?: never;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+    };
+    query?: never;
+    url: '/api/v1/trips/{trip_id}/assistant/messages';
+};
+
+export type GetMessagesApiV1TripsTripIdAssistantMessagesGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetMessagesApiV1TripsTripIdAssistantMessagesGetError = GetMessagesApiV1TripsTripIdAssistantMessagesGetErrors[keyof GetMessagesApiV1TripsTripIdAssistantMessagesGetErrors];
+
+export type GetMessagesApiV1TripsTripIdAssistantMessagesGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: Conversation;
+};
+
+export type GetMessagesApiV1TripsTripIdAssistantMessagesGetResponse = GetMessagesApiV1TripsTripIdAssistantMessagesGetResponses[keyof GetMessagesApiV1TripsTripIdAssistantMessagesGetResponses];
 
 export type ListCandidatesApiV1TripsTripIdCandidatesGetData = {
     body?: never;

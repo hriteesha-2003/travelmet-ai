@@ -64,6 +64,7 @@ OWNED: frozenset[Operation] = frozenset(
         ("POST", f"{API}/versions/{{version_id}}/restore"),
         ("PATCH", f"{API}/trips/{{trip_id}}"),
         ("DELETE", f"{API}/trips/{{trip_id}}"),
+        ("GET", f"{API}/trips/{{trip_id}}/assistant/messages"),  # T-301
     }
 )
 

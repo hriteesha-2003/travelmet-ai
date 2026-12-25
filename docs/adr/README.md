@@ -65,6 +65,7 @@ To add one, copy the shape of the latest, number it next, and list it here:
 | [0053](0053-request-changes.md) | Request changes |
 | [0054](0054-own-cost-estimates.md) | The traveller's own cost estimates for Map-only places |
 | [0055](0055-long-trips-behind-an-evaluation-gate.md) | 8–14 day trips behind an evaluation gate |
+| [0056](0056-assistant-conversations.md) | Assistant conversations |
 
 ## The final decisions of §25
 

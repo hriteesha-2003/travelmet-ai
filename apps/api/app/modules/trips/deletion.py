@@ -19,6 +19,7 @@ from bson import ObjectId
 from fastapi import Depends
 
 from app.core.db import Database, DbDep
+from app.modules.assistant import repository as conversations
 from app.modules.auth import resets_repository as resets
 from app.modules.auth import sessions_repository as sessions
 from app.modules.itinerary import repository as versions
@@ -29,7 +30,12 @@ from app.modules.trips import repository as trips
 from app.modules.users import account_repository as accounts
 from app.modules.users import preferences_repository as preferences
 
-BY_TRIP: tuple[str, ...] = (versions.COLLECTION, versions.CANDIDATES, jobs.COLLECTION)
+BY_TRIP: tuple[str, ...] = (
+    versions.COLLECTION,
+    versions.CANDIDATES,
+    jobs.COLLECTION,
+    conversations.COLLECTION,  # TRIP-06: the trip's assistant chat (T-301)
+)
 BY_JOB: dict[str, str] = {job_events.COLLECTION: "job_id", **accounts.BY_JOB}
 USER_LEVEL: tuple[str, ...] = (preferences.COLLECTION, resets.COLLECTION, sessions.COLLECTION)
 # Collections in BY_JOB that also carry `user_id`, so their deletes can name the user.

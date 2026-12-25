@@ -22,6 +22,8 @@ from app.core.security_headers import SecurityHeadersMiddleware
 from app.integrations import cache
 from app.integrations.base import Throttle, make_http_client
 from app.llm import calls as llm_calls
+from app.modules.assistant import repository as conversations_repository
+from app.modules.assistant import router as assistant
 from app.modules.auth import repository as users_repository
 from app.modules.auth import resets_repository, sessions_repository
 from app.modules.auth import router as auth
@@ -52,6 +54,7 @@ INDEXES: dict[str, list[IndexModel]] = {
     jobs_repository.COLLECTION: jobs_repository.INDEXES,
     job_events.COLLECTION: job_events.INDEXES,
     preferences_repository.COLLECTION: preferences_repository.INDEXES,  # P1 (T-105)
+    conversations_repository.COLLECTION: conversations_repository.INDEXES,  # P1 (T-301)
     **checkpointer.INDEXES,  # the planning graph's checkpoints (T-121); the worker writes them
 }
 
@@ -137,6 +140,7 @@ def create_app(
     api.include_router(jobs.router)
     api.include_router(versions.router)
     api.include_router(users.router)
+    api.include_router(assistant.router)
     app.include_router(api)
     # Plain /health as well, for container health checks and quick curl checks.
     app.include_router(health.router, include_in_schema=False)

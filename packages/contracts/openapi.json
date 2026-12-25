@@ -402,6 +402,41 @@
         "title": "CheapestPlan",
         "type": "object"
       },
+      "Conversation": {
+        "description": "GET /trips/{id}/assistant/messages: the trip's chat, oldest first.",
+        "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/Message"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "trip_id": {
+            "title": "Trip Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "trip_id",
+          "messages",
+          "updated_at"
+        ],
+        "title": "Conversation",
+        "type": "object"
+      },
       "CostAssumptions": {
         "additionalProperties": false,
         "description": "TRIP-09 (T-214): the traveller's own estimates for a destination we have no\nprices for (Map-only), in minor units of the trip's budget currency. Stored and\nshown as `user_input` (\"Your estimate\"); each may be left out.",
@@ -1847,6 +1882,41 @@
           "password"
         ],
         "title": "LoginRequest",
+        "type": "object"
+      },
+      "Message": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 4000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "text",
+          "created_at"
+        ],
+        "title": "Message",
         "type": "object"
       },
       "Money": {
@@ -5299,6 +5369,54 @@
         "summary": "Update Trip",
         "tags": [
           "trips"
+        ]
+      }
+    },
+    "/api/v1/trips/{trip_id}/assistant/messages": {
+      "get": {
+        "description": "The trip's assistant chat, oldest first (ASST-06). 404 `trip_not_found` if the\ntrip doesn't exist or isn't yours.",
+        "operationId": "get_messages_api_v1_trips__trip_id__assistant_messages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Messages",
+        "tags": [
+          "assistant"
         ]
       }
     },

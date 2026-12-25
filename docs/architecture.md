@@ -221,6 +221,7 @@ and sends a User-Agent with `CONTACT_EMAIL` (DATA-12).
 | `llm_calls` | One record per model call: model, tokens, latency, outcome. No prompt or answer text. Kept 90 days |
 | `user_preferences` | One document per user: styles, interests, budget band, stay tier, transport, pace, accessibility flags |
 | `password_resets` | Hashes of reset links: single use, deleted after 30 minutes |
+| `conversations` | The trip assistant's chat, one document per trip and user, the newest 200 messages. Deleted with the trip or account, or 180 days after the last message (ADR 0056) |
 | `destinations` | The seeded curated datasets and shared defaults |
 | `cache` | Answers from the public services, with expiry |
 
