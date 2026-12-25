@@ -4,9 +4,11 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { setAccessToken } from "@/lib/api/client";
-import type { Conversation, Feedback, Rate } from "@/lib/api/generated";
+import type { Conversation, Feedback, Rate, UserPublic } from "@/lib/api/generated";
 import { ASHA, DEMO, renderApp, type Reply } from "@/test/app";
 import { goldenVersion, jaipurTrip } from "@/test/fixtures";
+
+import { targetKey } from "./feedback";
 
 const AT = "2027-01-03T10:00:00Z";
 const STOP = { type: "activity", id: "act_01", version_id: "v1" } as const;
@@ -23,12 +25,20 @@ const saved = (body: Rate, over: Partial<Feedback> = {}): Feedback => ({
   ...over,
 });
 
-type Route = (init: RequestInit) => Reply;
+type Route = (init: RequestInit) => Reply | Promise<Reply>;
 
-/** Like fakeApi, but a route can answer from the request: POST /feedback echoes the rating. */
-function api(routes: Record<string, Route>, user = ASHA): { calls: string[]; posted: Rate[] } {
+/**
+ * Like fakeApi, with ratings kept as the API keeps them: POST /feedback saves one per
+ * target (replacing the last) and GET /feedback lists them, newest first.
+ */
+function api(
+  routes: Record<string, Route>,
+  { user = ASHA, given = [], hold }: { user?: UserPublic; given?: Feedback[]; hold?: Promise<void> } = {},
+): { calls: string[]; posted: Rate[] } {
   const calls: string[] = [];
   const posted: Rate[] = [];
+  let stored = [...given];
+  let reads = 0;
   const all: Record<string, Route> = {
     "POST /auth/refresh": () => ({
       status: 200,
@@ -37,11 +47,18 @@ function api(routes: Record<string, Route>, user = ASHA): { calls: string[]; pos
     "GET /health": () => ({ status: 200, body: { status: "ok", database: "ok" } }),
     "GET /trips/t1": () => ({ status: 200, body: jaipurTrip() }),
     "GET /versions/v1": () => ({ status: 200, body: goldenVersion("jaipur_proposed", { status: "approved" }) }),
-    "GET /feedback": () => ({ status: 200, body: { items: [] } }),
+    // With `hold`, the first read answers late, with the ratings as they were when it was asked.
+    "GET /feedback": async () => {
+      const asked = stored;
+      if (hold && reads++ === 0) await hold;
+      return { status: 200, body: { items: asked } };
+    },
     "POST /feedback": (init) => {
       const body = JSON.parse(String(init.body)) as Rate;
       posted.push(body);
-      return { status: 200, body: saved(body) };
+      const rating = saved(body);
+      stored = [rating, ...stored.filter((r) => targetKey(r.target) !== targetKey(body.target))];
+      return { status: 200, body: rating };
     },
     ...routes,
   };
@@ -52,7 +69,7 @@ function api(routes: Record<string, Route>, user = ASHA): { calls: string[]; pos
       calls.push(key);
       const route = all[key] ?? all[key.split("?")[0]!];
       const reply = route
-        ? route(init)
+        ? await route(init)
         : { status: 404, body: { error: { code: "not_found", message: "Not found.", details: {}, request_id: "r1" } } };
       return new Response(JSON.stringify(reply.body), {
         status: reply.status,
@@ -117,7 +134,7 @@ describe("FeedbackThumbs (T-306, PERS-01)", () => {
 
   it("shows the ratings already given, and a pressed thumb sends nothing again", async () => {
     const before = saved({ target: STOP, rating: "down", reason: "too_far" });
-    const { posted } = api({ "GET /feedback": () => ({ status: 200, body: { items: [before] } }) });
+    const { posted } = api({}, { given: [before] });
     renderApp("/trips/t1");
     const group = await stopRating();
     const down = within(group).getByRole("button", { name: "Thumbs down for Amber Fort" });
@@ -131,6 +148,23 @@ describe("FeedbackThumbs (T-306, PERS-01)", () => {
 
     fireEvent.click(down);
     expect(posted).toEqual([]);
+  });
+
+  it("keeps a rating made before the ratings already given have loaded", async () => {
+    let release = () => {};
+    const hold = new Promise<void>((resolve) => (release = resolve));
+    const { posted } = api({}, { hold });
+    renderApp("/trips/t1");
+    const group = await screen.findByRole("group", { name: "Rate Amber Fort" });
+    const up = within(group).getByRole("button", { name: "Thumbs up for Amber Fort" });
+
+    fireEvent.click(up); // the first read of the ratings hasn't answered yet
+    await waitFor(() => expect(up).toHaveAttribute("aria-pressed", "true"));
+    release(); // its old, empty answer arrives now: it must not undo the rating
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(up).toHaveAttribute("aria-pressed", "true");
+    expect(posted).toEqual([{ target: STOP, rating: "up", reason: null }]);
   });
 
   it("rates the whole plan", async () => {
@@ -199,7 +233,7 @@ describe("FeedbackThumbs (T-306, PERS-01)", () => {
   });
 
   it("offers the demo no thumbs, and asks for no ratings", async () => {
-    const { calls } = api({}, DEMO);
+    const { calls } = api({}, { user: DEMO });
     renderApp("/trips/t1");
     await screen.findByText("City Palace");
     expect(screen.queryByRole("group", { name: /^Rate / })).not.toBeInTheDocument();

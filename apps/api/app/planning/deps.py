@@ -89,6 +89,14 @@ class Wiki(Protocol):
     async def about(self, qid: str) -> About | None: ...
 
 
+class Ratings(Protocol):
+    """The user's ratings (app/modules/feedback/repository.py), for PERS-02's signals."""
+
+    async def find(
+        self, *, user_id: str, trip_id: str | None, target_type: str | None, limit: int
+    ) -> list[Document]: ...
+
+
 class Routing(Protocol):
     async def matrix(self, points: list[Point]) -> Matrix: ...
     async def route(self, points: list[Point]) -> Route: ...
@@ -109,6 +117,9 @@ class Services:
     clock: Clock
     default_radius_m: int  # PLACES_RADIUS_M: the search radius outside curated areas
     wiki: Wiki | None = None  # T-207: descriptions and photos; none in tests by default
+    # T-307: the user's ratings, for what they've taught us (PERS-02). None plans without
+    # them: evaluation runs and most tests.
+    feedback: Ratings | None = None
 
 
 @dataclass(frozen=True)

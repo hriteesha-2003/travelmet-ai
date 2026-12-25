@@ -12,6 +12,8 @@ from langgraph.runtime import Runtime
 from pydantic import ValidationError
 
 from app.modules.destinations.coverage import RULES
+from app.modules.feedback.schemas import MAX_LISTED
+from app.modules.feedback.signals import signals_from
 from app.modules.itinerary.schemas import ItineraryVersion
 from app.modules.trips.options import Pace
 from app.modules.trips.schemas import Trip
@@ -176,7 +178,20 @@ async def read_context(deps: PlanDeps) -> PlanContext:
         cost_assumptions=(
             trip.cost_assumptions.model_dump() if trip.cost_assumptions is not None else None
         ),
+        **(await read_signals(deps)),
     )
+
+
+async def read_signals(deps: PlanDeps) -> dict[str, list[str]]:
+    """PERS-02 (T-307): the kinds of place the user's stop ratings agree on."""
+    ratings = deps.services.feedback
+    if ratings is None:
+        return {}
+    found = await ratings.find(
+        user_id=deps.job.user_id, trip_id=None, target_type="activity", limit=MAX_LISTED
+    )
+    signals = signals_from(found)
+    return {"more_of": signals.more_of, "less_of": signals.less_of}
 
 
 async def _trip(deps: PlanDeps) -> Trip:

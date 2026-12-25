@@ -159,8 +159,8 @@ flowchart LR
 
 | Node | Does | LLM? |
 | --- | --- | --- |
-| `load_context` | Reads the trip, the destination and its dataset | no |
-| `research_places` | Gets candidate places from OpenStreetMap (Overpass, one batched query, cached 7 days), each with a typical visit time and a score from interest match and distance. Too few places fails the job `places_unavailable` | no |
+| `load_context` | Reads the trip, the destination and its dataset, and the kinds of place the traveller's ratings agree on | no |
+| `research_places` | Gets candidate places from OpenStreetMap (Overpass, one batched query, cached 7 days), each with a typical visit time and a score from interest match and distance, nudged by what the traveller's ratings agree on (ADR 0062). Too few places fails the job `places_unavailable` | no |
 | `fetch_weather` ∥ `estimate_costs` | Forecast or 10-year typical weather (Open-Meteo); the curated prices for the stay tier, converted with Frankfurter's rate. Neither fails the job: a missing value stays unavailable | no |
 | `cluster_days` | Groups the candidates into nearby areas, one per day, by road distance. It uses an OSRM matrix, or the labelled straight-line estimate, and k-medoids | no |
 | `planner` | **The one LLM step.** It arranges the given candidates into days and slots, with a "why" line for each stop | **yes** |

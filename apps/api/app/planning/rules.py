@@ -67,6 +67,10 @@ def leg_mode(transport: Transport, distance_m: float) -> LegMode:
 # falls from 1 at the centre to 0 at the edge of the search radius.
 INTEREST_WEIGHT = 0.7
 NEAR_WEIGHT = 0.3
+# PERS-02 (T-307): a kind of place the traveller's ratings agree they like scores this
+# much higher, one they agree they don't this much lower (app/modules/feedback/signals.py).
+# Enough to reorder places of similar merit, not to put an unwanted kind first.
+SIGNAL_WEIGHT = 0.15
 
 # Which trip interests each kind of place serves (kinds from app/integrations/places.py).
 # None serves "nightlife": the places query fetches no bars or clubs.

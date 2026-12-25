@@ -26,6 +26,7 @@ from app.planning.rules import (
     FOOD_PER_DAY,
     INTEREST_WEIGHT,
     NEAR_WEIGHT,
+    SIGNAL_WEIGHT,
     interests_of,
 )
 from app.planning.state import Candidate, Candidates, PlanContext, PlanState
@@ -157,6 +158,11 @@ def _candidate(
     wanted = set(context.interests)
     match = len(wanted.intersection(interests)) / len(wanted) if wanted else 0.0
     closeness = max(0.0, 1.0 - distance / radius_m)
+    learned = (
+        SIGNAL_WEIGHT if place.kind in context.more_of
+        else -SIGNAL_WEIGHT if place.kind in context.less_of
+        else 0.0
+    )  # fmt: skip
     return Candidate(
         id=place.id,
         name=place.name,
@@ -171,6 +177,6 @@ def _candidate(
             value=durations.minutes.get(place.kind, durations.default), source=duration_source
         ),
         distance_m=round(distance),
-        score=round(INTEREST_WEIGHT * match + NEAR_WEIGHT * closeness, 4),
+        score=round(INTEREST_WEIGHT * match + NEAR_WEIGHT * closeness + learned, 4),
         source=place.source,
     )

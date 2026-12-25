@@ -61,17 +61,25 @@ export function useRatings(tripId: string) {
   });
 }
 
-/** `POST /feedback`: the whole rating, replacing any earlier one of the same target. */
+/**
+ * `POST /feedback`: the whole rating, replacing any earlier one of the same target. A
+ * tap doesn't wait for the ratings already given to load. A read of them still under
+ * way is cancelled, so its older answer can't overwrite the new rating. The list is
+ * read again afterwards.
+ */
 export function useRate(tripId: string) {
   const queryClient = useQueryClient();
+  const key = feedbackKey(tripId);
   return useMutation({
     mutationFn: (body: Rate) => apiFetch<Feedback>("/feedback", { method: "POST", body: JSON.stringify(body) }),
+    onMutate: () => queryClient.cancelQueries({ queryKey: key }),
     onSuccess: (saved) => {
-      queryClient.setQueryData<FeedbackList>(feedbackKey(tripId), (list) => {
-        const key = targetKey(saved.target);
-        const others = (list?.items ?? []).filter((item) => targetKey(item.target) !== key);
+      queryClient.setQueryData<FeedbackList>(key, (list) => {
+        const target = targetKey(saved.target);
+        const others = (list?.items ?? []).filter((item) => targetKey(item.target) !== target);
         return { items: [saved, ...others] };
       });
+      void queryClient.invalidateQueries({ queryKey: key });
     },
   });
 }

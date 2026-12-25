@@ -81,6 +81,9 @@ class PlanContext(_State):
     costs_available: bool  # §8.7: Map-only trips are planned without prices
     # TRIP-09: the traveller's estimates (minor units of `currency`), when they gave any.
     cost_assumptions: dict[str, int | None] | None = None
+    # PERS-02 (T-307): kinds of place the traveller's ratings agree on, 2+ places each.
+    more_of: list[str] = Field(default_factory=list)
+    less_of: list[str] = Field(default_factory=list)
 
 
 class Candidate(_State):
@@ -97,7 +100,7 @@ class Candidate(_State):
     interest_tags: list[Interest]
     visit_min: Fact[int]  # typical minutes on site
     distance_m: int  # from the search centre, in a straight line
-    score: float  # interest match and closeness (app/planning/rules.py)
+    score: float  # interest match, closeness and learned signals (app/planning/rules.py)
     source: SourceRef  # OpenStreetMap
 
 

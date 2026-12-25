@@ -49,7 +49,7 @@ export function FeedbackThumbs({
         type="button"
         aria-pressed={pressed}
         aria-label={`Thumbs ${rating} for ${subject}`}
-        disabled={rate.isPending || ratings.isPending}
+        disabled={rate.isPending}
         onClick={() => !pressed && send(rating)}
         className={cn(
           THUMB,

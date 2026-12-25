@@ -30,6 +30,7 @@ from app.llm.calls import LlmClient, MongoCallLog
 from app.llm.factory import make_llm_provider
 from app.modules.assistant.repository import ConversationRepository
 from app.modules.destinations.repository import DestinationRepository
+from app.modules.feedback.repository import FeedbackRepository
 from app.modules.itinerary.repository import VersionRepository
 from app.modules.jobs.events import EventStore, RedisDoorbell
 from app.modules.jobs.repository import JobRepository
@@ -71,6 +72,7 @@ async def startup(ctx: dict[str, Any]) -> None:
         clock=system_clock,
         default_radius_m=settings.places_radius_m,
         wiki=WikiSource(client=http, cache=cache, settings=settings),
+        feedback=FeedbackRepository(db),  # T-307: learned signals (PERS-02)
     )
     jobs = JobRepository(db)
     # Rings go out on the worker's own Redis connection; only the API listens.

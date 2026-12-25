@@ -354,22 +354,23 @@ const SCREENS = [
     steps,
   })),
   {
-    // T-306 (PERS-01): a stop rated, its reasons offered.
+    // T-306 (PERS-01): a stop rated, its reasons offered (one chosen).
     name: "S8 a stop rated",
     path: "/trips/t1",
     api: {
       ...signedIn,
       "GET /trips/t1": ok(trip()),
       "GET /versions/v1": ok(version("jaipur_proposed", { status: "approved" })),
-      "GET /feedback": ok({ items: [] }),
-      "POST /feedback": ok({
-        id: "f1", target: { type: "activity", id: "act_01", version_id: "v1" }, trip_id: "t1",
-        rating: "down", reason: null, place: null,
-        created_at: "2027-01-03T10:00:00Z", updated_at: "2027-01-03T10:00:00Z",
+      "GET /feedback": ok({
+        items: [{
+          id: "f1", target: { type: "activity", id: "act_01", version_id: "v1" }, trip_id: "t1",
+          rating: "down", reason: "too_far", place: null,
+          created_at: "2027-01-03T10:00:00Z", updated_at: "2027-01-03T10:00:00Z",
+        }],
       }),
     },
     ready: "City Palace",
-    steps: [{ click: "Thumbs down for Amber Fort" }, { wait: "Wrong information" }],
+    steps: [{ wait: "Wrong information" }],
   },
   {
     name: "S8 editing a stop",

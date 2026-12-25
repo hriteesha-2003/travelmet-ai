@@ -125,7 +125,10 @@ function PlanRating() {
         <h2 id="plan-rating" className="text-h3 text-ink-900">
           How is this plan?
         </h2>
-        <p className="text-small text-ink-600">Rate the whole plan, or any stop in it.</p>
+        <p className="text-small text-ink-600">
+          Rate the whole plan, or any stop in it. Once two places of one kind get the same rating, new plans offer
+          that kind a little more, or a little less.
+        </p>
       </div>
       <FeedbackThumbs
         tripId={scope.tripId}
