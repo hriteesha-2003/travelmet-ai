@@ -226,6 +226,7 @@ and sends a User-Agent with `CONTACT_EMAIL` (DATA-12).
 | `user_preferences` | One document per user: styles, interests, budget band, stay tier, transport, pace, accessibility flags |
 | `password_resets` | Hashes of reset links: single use, deleted after 30 minutes |
 | `conversations` | The trip assistant's chat, one document per trip and user, the newest 200 messages. Deleted with the trip or account, or 180 days after the last message (ADR 0056) |
+| `feedback` | Thumbs up or down on a stop, a plan or an assistant reply, with an optional reason from a fixed list: one per user per target. A stop's rating keeps what the place was. The user's, not the trip's: kept when a trip is deleted, removed with the account (ADR 0061) |
 | `destinations` | The seeded curated datasets and shared defaults |
 | `cache` | Answers from the public services, with expiry |
 

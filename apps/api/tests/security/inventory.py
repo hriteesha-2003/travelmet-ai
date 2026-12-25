@@ -39,6 +39,11 @@ SIGNED_IN: frozenset[Operation] = frozenset(
         ("GET", f"{API}/users/me/profile"),
         ("PUT", f"{API}/users/me/profile"),
         ("DELETE", f"{API}/users/me"),
+        # T-306: the caller's own ratings. What a rating names is in the body; another
+        # user's stop, plan or reply answers as a missing one (tests/unit/test_feedback.py,
+        # tests/integration/test_cross_user_mongodb.py).
+        ("POST", f"{API}/feedback"),
+        ("GET", f"{API}/feedback"),
     }
 )
 
@@ -137,4 +142,5 @@ DEMO_REFUSED: dict[Operation, str] = {
     ("POST", f"{API}/trips/{{trip_id}}/assistant/proposals/{{proposal_id}}/apply"): (
         "tests.unit.test_assistant_proposals:test_the_demo_cannot_apply_a_proposal"
     ),
+    ("POST", f"{API}/feedback"): "tests.unit.test_feedback:test_the_demo_cannot_rate",
 }

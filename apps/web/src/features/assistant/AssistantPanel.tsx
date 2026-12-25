@@ -13,6 +13,7 @@ import {
   DrawerTrigger,
 } from "@/design-system/primitives/drawer";
 import { Textarea } from "@/design-system/primitives/textarea";
+import { FeedbackThumbs } from "@/features/feedback/FeedbackThumbs";
 import { useVersion } from "@/features/itinerary/useVersion";
 import { tripDates } from "@/features/trips/trip-format";
 import type { Message, Proposal, Trip, VersionRead } from "@/lib/api/generated";
@@ -129,8 +130,16 @@ function Said({ message, tripId, demo }: { message: Message; tripId: string; dem
       ) : (
         <>
           <p className="whitespace-pre-line break-words">{message.text}</p>
-          <div>
+          <div className="flex flex-wrap items-start justify-between gap-2">
             <SourcePill kind="ai" text="AI-written" />
+            {!demo && (
+              <FeedbackThumbs
+                tripId={tripId}
+                target={{ type: "assistant_reply", id: message.id, trip_id: tripId }}
+                subject="this answer"
+                className="items-end"
+              />
+            )}
           </div>
         </>
       )}

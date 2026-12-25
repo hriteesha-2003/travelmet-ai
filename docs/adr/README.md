@@ -70,6 +70,7 @@ To add one, copy the shape of the latest, number it next, and list it here:
 | [0058](0058-asking-the-assistant.md) | Asking the assistant: a job, streamed events and the chat limit |
 | [0059](0059-assistant-change-proposals.md) | Change proposals and Apply |
 | [0060](0060-assistant-panel.md) | The assistant panel (S10) |
+| [0061](0061-feedback.md) | Ratings (thumbs and reasons) |
 
 ## The final decisions of §25
 

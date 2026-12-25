@@ -8,7 +8,7 @@ fails. The rules are in the blueprint, §16. The tests come from T-135 (M1) and 
 
 | Check | Where |
 | --- | --- |
-| Another user's resource answers 404, on every user-owned route | `tests/security/inventory.py` lists every route. The cross-user tests run against MongoDB in CI |
+| Another user's resource answers 404, on every user-owned route | `tests/security/inventory.py` lists every route. The cross-user tests run against MongoDB in CI. A rating names its target in the body, not the path: `test_feedback.py`, and a cross-user test of its own |
 | Reusing a refresh token ends the whole session | `test_sessions.py`, and against MongoDB |
 | CORS accepts only `WEB_ORIGINS`; in production only https origins | `test_cors.py` |
 | What the Planner receives: exactly the allowed fields, no personal data | `test_planning_planner.py` |

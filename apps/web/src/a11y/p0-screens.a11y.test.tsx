@@ -367,6 +367,31 @@ describe("P0 screens have no axe violations (T-406, NFR-007)", { timeout: 20_000
     await expectNoViolations();
   });
 
+  it("S8 a stop rated, its reasons showing (T-306)", async () => {
+    fakeApi({
+      ...signedIn,
+      "GET /trips/t1": ok(jaipurTrip()),
+      "GET /versions/v1": ok(goldenVersion("jaipur_proposed", { status: "approved" })),
+      "GET /feedback": ok({
+        items: [
+          {
+            id: "f1",
+            target: { type: "activity", id: "act_01", version_id: "v1" },
+            trip_id: "t1",
+            rating: "down",
+            reason: "too_far",
+            place: null,
+            created_at: AT,
+            updated_at: AT,
+          },
+        ],
+      }),
+    });
+    renderApp("/trips/t1");
+    await screen.findByRole("button", { name: "Too far" });
+    await expectNoViolations();
+  });
+
   it("S8 editing a stop, the remove confirmation showing", async () => {
     await openTrip();
     fireEvent.click(screen.getAllByRole("button", { name: /^Edit / })[0]!);

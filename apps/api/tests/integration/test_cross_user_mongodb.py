@@ -27,6 +27,7 @@ from app.main import create_app
 from app.modules.assistant import repository as conversations_repository
 from app.modules.auth.tokens import create_access_token
 from app.modules.demo.recordings import Recording, documents
+from app.modules.feedback import repository as feedback_repository
 from app.modules.itinerary import repository as versions_repository
 from app.modules.jobs import repository as jobs_repository
 from app.modules.jobs.queue import get_assistant_queue, get_job_queue
@@ -46,6 +47,7 @@ COLLECTIONS = (
     versions_repository.COLLECTION,
     jobs_repository.COLLECTION,
     conversations_repository.COLLECTION,
+    feedback_repository.COLLECTION,
 )
 (LIST,) = inventory.OWNER_LISTS
 WRITES = sorted(op for op in inventory.OWNED if op[0] != "GET")
@@ -75,13 +77,13 @@ class World:
         job["_id"] = ObjectId()
 
         # T-304: a reply of Alice's assistant that proposes a change to her plan.
-        proposal_id = str(ObjectId())
+        proposal_id, reply_id = str(ObjectId()), str(ObjectId())
         chat = {
             "user_id": ALICE,
             "trip_id": str(trip["_id"]),
             "updated_at": now,
             "messages": [{
-                "id": str(ObjectId()), "role": "assistant", "text": "Here's a change.",
+                "id": reply_id, "role": "assistant", "text": "Here's a change.",
                 "created_at": now,
                 "proposal": {
                     "id": proposal_id, "version_id": str(version["_id"]), "revision": 0,
@@ -105,6 +107,7 @@ class World:
             "job_id": str(job["_id"]),
             "activity_id": version["days"][0]["slots"][0]["id"],
             "proposal_id": proposal_id,
+            "message_id": reply_id,
         }
 
     def call(self, op: Operation, who: str, ids: dict[str, str]) -> Any:
@@ -188,3 +191,35 @@ def test_another_users_lists_leave_her_trip_out(world: World) -> None:
     assert [world.trips_listed(BOB, g) for g in GROUPS] == [[], [], []]
     hers = [trip for g in GROUPS for trip in world.trips_listed(ALICE, g)]
     assert hers == [world.ids["trip_id"]]
+
+
+def rating_targets(ids: dict[str, str]) -> list[dict[str, str]]:
+    """T-306: what POST /feedback names in its body, not its path (PERS-01)."""
+    return [
+        {"type": "activity", "id": ids["activity_id"], "version_id": ids["version_id"]},
+        {"type": "itinerary", "id": ids["version_id"]},
+        {"type": "assistant_reply", "id": ids["message_id"], "trip_id": ids["trip_id"]},
+    ]
+
+
+def test_another_users_stop_plan_and_reply_cannot_be_rated(world: World) -> None:
+    url = f"{inventory.API}/feedback"
+
+    def rate(who: str, target: dict[str, str]) -> Any:
+        body = {"target": target, "rating": "down"}
+        return world.client.post(url, json=body, headers=world.headers[who])
+
+    before = world.snapshot()
+    missing = {k: str(ObjectId()) for k in world.ids} | {"activity_id": world.ids["activity_id"]}
+    for theirs, absent in zip(rating_targets(world.ids), rating_targets(missing), strict=True):
+        refused = rate(BOB, theirs)
+        assert refused.status_code == 404, refused.text
+        assert the_error(refused) == the_error(rate(BOB, absent))
+    assert world.snapshot() == before
+
+    for target in rating_targets(world.ids):  # Alice's own, so each 404 above was about Bob
+        assert rate(ALICE, target).status_code == 200
+    listed = world.client.get(url, headers=world.headers[BOB])
+    assert listed.status_code == 200 and listed.json() == {"items": []}
+    hers = world.client.get(url, headers=world.headers[ALICE]).json()["items"]
+    assert len(hers) == 3

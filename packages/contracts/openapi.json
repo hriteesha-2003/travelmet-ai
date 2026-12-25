@@ -103,6 +103,38 @@
         "title": "Activity",
         "type": "object"
       },
+      "ActivityTarget": {
+        "additionalProperties": false,
+        "description": "A stop in one version of a plan: stop ids are unique only within a version.",
+        "properties": {
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_\\-]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "activity",
+            "title": "Type",
+            "type": "string"
+          },
+          "version_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_\\-]+$",
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "version_id"
+        ],
+        "title": "ActivityTarget",
+        "type": "object"
+      },
       "BandAmounts": {
         "description": "Each budget band as an amount: the band × the cheapest plan, rounded up to a whole\nunit of the currency. Minor units.",
         "properties": {
@@ -1018,6 +1050,118 @@
         "title": "Fact[str]",
         "type": "object"
       },
+      "Feedback": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RatedPlace"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rating": {
+            "enum": [
+              "up",
+              "down"
+            ],
+            "title": "Rating",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "my_interest",
+                  "good_value",
+                  "helpful",
+                  "not_my_interest",
+                  "too_expensive",
+                  "too_far",
+                  "too_rushed",
+                  "wrong_information",
+                  "not_helpful"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "target": {
+            "discriminator": {
+              "mapping": {
+                "activity": "#/components/schemas/ActivityTarget",
+                "assistant_reply": "#/components/schemas/ReplyTarget",
+                "itinerary": "#/components/schemas/ItineraryTarget"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ActivityTarget"
+              },
+              {
+                "$ref": "#/components/schemas/ItineraryTarget"
+              },
+              {
+                "$ref": "#/components/schemas/ReplyTarget"
+              }
+            ],
+            "title": "Target"
+          },
+          "trip_id": {
+            "title": "Trip Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "target",
+          "trip_id",
+          "rating",
+          "reason",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "Feedback",
+        "type": "object"
+      },
+      "FeedbackList": {
+        "description": "The newest ratings first, at most MAX_LISTED.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Feedback"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "FeedbackList",
+        "type": "object"
+      },
       "Fx": {
         "additionalProperties": false,
         "description": "The rate used to convert local prices to the trip currency, with its date (DATA-06).",
@@ -1375,6 +1519,30 @@
           "unknown_items"
         ],
         "title": "ItineraryBudget",
+        "type": "object"
+      },
+      "ItineraryTarget": {
+        "additionalProperties": false,
+        "description": "A whole plan: one version of it.",
+        "properties": {
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_\\-]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "itinerary",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "title": "ItineraryTarget",
         "type": "object"
       },
       "Job": {
@@ -2160,6 +2328,18 @@
             "title": "Id",
             "type": "string"
           },
+          "kind": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
           "lat": {
             "maximum": 90.0,
             "minimum": -90.0,
@@ -2652,6 +2832,108 @@
         "title": "Prose",
         "type": "object"
       },
+      "Rate": {
+        "additionalProperties": false,
+        "description": "`POST /feedback`: the whole rating. Rating the same thing again replaces it.",
+        "properties": {
+          "rating": {
+            "enum": [
+              "up",
+              "down"
+            ],
+            "title": "Rating",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "my_interest",
+                  "good_value",
+                  "helpful",
+                  "not_my_interest",
+                  "too_expensive",
+                  "too_far",
+                  "too_rushed",
+                  "wrong_information",
+                  "not_helpful"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "target": {
+            "discriminator": {
+              "mapping": {
+                "activity": "#/components/schemas/ActivityTarget",
+                "assistant_reply": "#/components/schemas/ReplyTarget",
+                "itinerary": "#/components/schemas/ItineraryTarget"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ActivityTarget"
+              },
+              {
+                "$ref": "#/components/schemas/ItineraryTarget"
+              },
+              {
+                "$ref": "#/components/schemas/ReplyTarget"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "target",
+          "rating"
+        ],
+        "title": "Rate",
+        "type": "object"
+      },
+      "RatedPlace": {
+        "description": "What a rated stop was, kept with the rating: the plan may change or be deleted.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind"
+        ],
+        "title": "RatedPlace",
+        "type": "object"
+      },
       "RegenerateRequest": {
         "additionalProperties": false,
         "description": "`POST /trips/{id}/regenerate` (§12.2): `day` with `target`, the day number\n(T-205), or `trip` with a `modifier` (T-206). Replacing one activity is\n`PATCH /versions/{vid}/activities/{aid}` (T-204).",
@@ -2780,6 +3062,38 @@
           "place_id"
         ],
         "title": "ReplaceActivity",
+        "type": "object"
+      },
+      "ReplyTarget": {
+        "additionalProperties": false,
+        "description": "One of the assistant's replies, in the trip's chat.",
+        "properties": {
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_\\-]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "trip_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_\\-]+$",
+            "title": "Trip Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "assistant_reply",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "trip_id"
+        ],
+        "title": "ReplyTarget",
         "type": "object"
       },
       "ResetPasswordRequest": {
@@ -5076,6 +5390,128 @@
         "summary": "Supported Destinations",
         "tags": [
           "destinations"
+        ]
+      }
+    },
+    "/api/v1/feedback": {
+      "get": {
+        "description": "Your ratings, newest first (at most 500): of one trip with `trip_id`, of one\nkind of target with `type`.",
+        "operationId": "list_feedback_api_v1_feedback_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "trip_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Trip Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "activity",
+                    "itinerary",
+                    "assistant_reply"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Feedback",
+        "tags": [
+          "feedback"
+        ]
+      },
+      "post": {
+        "description": "Thumbs up or down on a stop, a plan or an assistant reply, with an optional\nreason from its own set (PERS-01). Rating the same thing again replaces the rating.\n\n404 `version_not_found`, `activity_not_found` or `message_not_found` when the\ntarget doesn't exist or isn't yours. 403 `demo_read_only` for the demo account.",
+        "operationId": "rate_api_v1_feedback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Rate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feedback"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rate",
+        "tags": [
+          "feedback"
         ]
       }
     },

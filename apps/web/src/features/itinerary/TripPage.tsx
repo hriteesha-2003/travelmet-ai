@@ -1,5 +1,5 @@
 import { ArrowLeft, History, Pencil } from "lucide-react";
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 
 import { CoverageBanner } from "@/design-system/honest-data/CoverageBanner";
@@ -7,6 +7,7 @@ import { buttonVariants } from "@/design-system/primitives/button";
 import { EmptyState, ErrorState } from "@/design-system/primitives/states";
 import { AssistantPanel } from "@/features/assistant/AssistantPanel";
 import { useIsDemo } from "@/features/auth/auth-context";
+import { RatingContext } from "@/features/feedback/feedback";
 import { useSupportedDestinations } from "@/features/destinations/useSupportedDestinations";
 import { PlanTripButton } from "@/features/planning/PlanTripButton";
 import { planningPath } from "@/features/planning/usePlanning";
@@ -74,8 +75,12 @@ function TripNotice({ trip, demo }: { trip: Trip; demo: boolean }) {
 /** The workspace, with the stop controls where the plan can be changed (T-202). */
 function EditableWorkspace({ trip, version, demo }: { trip: Trip; version: VersionRead; demo: boolean }) {
   const editing = useActivityEditing(trip, version, canEdit(trip, version, demo));
+  // PERS-01 (T-306): any plan shown can be rated, edited or not; the demo writes nothing.
+  const rating = useMemo(() => (demo ? null : { tripId: trip.id, versionId: version.id }), [demo, trip.id, version.id]);
   return (
-    <ItineraryWorkspace trip={trip} version={version} status={<VersionPill version={version} />} editing={editing} />
+    <RatingContext.Provider value={rating}>
+      <ItineraryWorkspace trip={trip} version={version} status={<VersionPill version={version} />} editing={editing} />
+    </RatingContext.Provider>
   );
 }
 
@@ -117,7 +122,9 @@ export function TripPage() {
         <EmptyState
           title="No plan yet"
           description={`Your trip to ${trip.data.destination.name} has no itinerary yet.`}
-          action={plannable ? <PlanTripButton tripId={trip.data.id} destination={trip.data.destination.name} /> : undefined}
+          action={
+            plannable ? <PlanTripButton tripId={trip.data.id} destination={trip.data.destination.name} /> : undefined
+          }
         />
       </>
     );
@@ -154,7 +161,9 @@ export function TripPage() {
           {trip.data && !demo && <DeleteTrip trip={trip.data} />}
         </div>
       </header>
-      <main id="main" className="outline-none mx-auto max-w-3xl px-6 xl:max-w-7xl py-10">{body}</main>
+      <main id="main" className="outline-none mx-auto max-w-3xl px-6 xl:max-w-7xl py-10">
+        {body}
+      </main>
     </div>
   );
 }

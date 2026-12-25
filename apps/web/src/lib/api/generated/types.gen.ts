@@ -42,6 +42,26 @@ export type Activity = {
 };
 
 /**
+ * ActivityTarget
+ *
+ * A stop in one version of a plan: stop ids are unique only within a version.
+ */
+export type ActivityTarget = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Type
+     */
+    type: 'activity';
+    /**
+     * Version Id
+     */
+    version_id: string;
+};
+
+/**
  * BandAmounts
  *
  * Each budget band as an amount: the band × the cheapest plan, rounded up to a whole
@@ -492,6 +512,59 @@ export type FactStr = {
 };
 
 /**
+ * Feedback
+ */
+export type Feedback = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    place?: RatedPlace | null;
+    /**
+     * Rating
+     */
+    rating: 'up' | 'down';
+    /**
+     * Reason
+     */
+    reason: 'my_interest' | 'good_value' | 'helpful' | 'not_my_interest' | 'too_expensive' | 'too_far' | 'too_rushed' | 'wrong_information' | 'not_helpful' | null;
+    /**
+     * Target
+     */
+    target: ({
+        type: 'activity';
+    } & ActivityTarget) | ({
+        type: 'itinerary';
+    } & ItineraryTarget) | ({
+        type: 'assistant_reply';
+    } & ReplyTarget);
+    /**
+     * Trip Id
+     */
+    trip_id: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * FeedbackList
+ *
+ * The newest ratings first, at most MAX_LISTED.
+ */
+export type FeedbackList = {
+    /**
+     * Items
+     */
+    items: Array<Feedback>;
+};
+
+/**
  * Fx
  *
  * The rate used to convert local prices to the trip currency, with its date (DATA-06).
@@ -641,6 +714,22 @@ export type ItineraryBudget = {
      * Utilisation
      */
     utilisation: number | null;
+};
+
+/**
+ * ItineraryTarget
+ *
+ * A whole plan: one version of it.
+ */
+export type ItineraryTarget = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Type
+     */
+    type: 'itinerary';
 };
 
 /**
@@ -1087,6 +1176,10 @@ export type Place = {
      */
     id: string;
     /**
+     * Kind
+     */
+    kind?: string | null;
+    /**
      * Lat
      */
     lat: number;
@@ -1303,6 +1396,52 @@ export type Prose = {
 };
 
 /**
+ * Rate
+ *
+ * `POST /feedback`: the whole rating. Rating the same thing again replaces it.
+ */
+export type Rate = {
+    /**
+     * Rating
+     */
+    rating: 'up' | 'down';
+    /**
+     * Reason
+     */
+    reason?: 'my_interest' | 'good_value' | 'helpful' | 'not_my_interest' | 'too_expensive' | 'too_far' | 'too_rushed' | 'wrong_information' | 'not_helpful' | null;
+    /**
+     * Target
+     */
+    target: ({
+        type: 'activity';
+    } & ActivityTarget) | ({
+        type: 'itinerary';
+    } & ItineraryTarget) | ({
+        type: 'assistant_reply';
+    } & ReplyTarget);
+};
+
+/**
+ * RatedPlace
+ *
+ * What a rated stop was, kept with the rating: the plan may change or be deleted.
+ */
+export type RatedPlace = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Kind
+     */
+    kind: string | null;
+    /**
+     * Name
+     */
+    name: string | null;
+};
+
+/**
  * RegenerateRequest
  *
  * `POST /trips/{id}/regenerate` (§12.2): `day` with `target`, the day number
@@ -1370,6 +1509,26 @@ export type ReplaceActivity = {
      * Revision
      */
     revision: number;
+};
+
+/**
+ * ReplyTarget
+ *
+ * One of the assistant's replies, in the trip's chat.
+ */
+export type ReplyTarget = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Trip Id
+     */
+    trip_id: string;
+    /**
+     * Type
+     */
+    type: 'assistant_reply';
 };
 
 /**
@@ -2520,6 +2679,65 @@ export type SupportedDestinationsApiV1DestinationsSupportedGetResponses = {
 };
 
 export type SupportedDestinationsApiV1DestinationsSupportedGetResponse = SupportedDestinationsApiV1DestinationsSupportedGetResponses[keyof SupportedDestinationsApiV1DestinationsSupportedGetResponses];
+
+export type ListFeedbackApiV1FeedbackGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Trip Id
+         */
+        trip_id?: string | null;
+        /**
+         * Type
+         */
+        type?: 'activity' | 'itinerary' | 'assistant_reply' | null;
+    };
+    url: '/api/v1/feedback';
+};
+
+export type ListFeedbackApiV1FeedbackGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListFeedbackApiV1FeedbackGetError = ListFeedbackApiV1FeedbackGetErrors[keyof ListFeedbackApiV1FeedbackGetErrors];
+
+export type ListFeedbackApiV1FeedbackGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: FeedbackList;
+};
+
+export type ListFeedbackApiV1FeedbackGetResponse = ListFeedbackApiV1FeedbackGetResponses[keyof ListFeedbackApiV1FeedbackGetResponses];
+
+export type RateApiV1FeedbackPostData = {
+    body: Rate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/feedback';
+};
+
+export type RateApiV1FeedbackPostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type RateApiV1FeedbackPostError = RateApiV1FeedbackPostErrors[keyof RateApiV1FeedbackPostErrors];
+
+export type RateApiV1FeedbackPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: Feedback;
+};
+
+export type RateApiV1FeedbackPostResponse = RateApiV1FeedbackPostResponses[keyof RateApiV1FeedbackPostResponses];
 
 export type HealthApiV1HealthGetData = {
     body?: never;

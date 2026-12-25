@@ -6,6 +6,8 @@ import { CoverageBanner } from "@/design-system/honest-data/CoverageBanner";
 import { IssueCallout } from "@/design-system/honest-data/IssueCallout";
 import { byConcern } from "@/design-system/honest-data/issues";
 import { BudgetView } from "@/features/budget/BudgetView";
+import { FeedbackThumbs } from "@/features/feedback/FeedbackThumbs";
+import { useRatingScope } from "@/features/feedback/feedback";
 import { tripDates } from "@/features/trips/trip-format";
 import type { Trip, VersionRead } from "@/lib/api/generated";
 import { cn } from "@/lib/utils";
@@ -110,6 +112,31 @@ function DayChips({ days }: { days: number[] }) {
   );
 }
 
+/** The whole plan's rating (PERS-01), after its days, where ratings are offered. */
+function PlanRating() {
+  const scope = useRatingScope();
+  if (!scope) return null;
+  return (
+    <section
+      aria-labelledby="plan-rating"
+      className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4 sm:flex-row sm:items-start sm:justify-between"
+    >
+      <div>
+        <h2 id="plan-rating" className="text-h3 text-ink-900">
+          How is this plan?
+        </h2>
+        <p className="text-small text-ink-600">Rate the whole plan, or any stop in it.</p>
+      </div>
+      <FeedbackThumbs
+        tripId={scope.tripId}
+        target={{ type: "itinerary", id: scope.versionId }}
+        subject="this plan"
+        className="sm:items-end"
+      />
+    </section>
+  );
+}
+
 /**
  * S8 Itinerary workspace (T-127): the header with destination, dates, travellers
  * and budget meter, the day chips, and each day, with the map (T-128) or the
@@ -157,6 +184,7 @@ export function ItineraryWorkspace({
       {version.days.map((day) => (
         <DaySection key={day.day} day={day} issues={issues.filter((issue) => issue.day === day.day)} />
       ))}
+      <PlanRating />
     </div>
   );
   const viewSwitch = <ViewSwitch view={shown} views={views} onChange={setView} />;

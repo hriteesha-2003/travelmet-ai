@@ -74,6 +74,10 @@ class Place(_Strict):
     name: Fact[str]
     lat: float = Field(ge=-90, le=90)
     lon: float = Field(ge=-180, le=180)
+    # What kind of place, from its OSM tags (museum, fort, restaurant…: the kinds in
+    # app/integrations/places.py). Kept so a rating can say what it was about (PERS-01,
+    # T-306). None in plans made before it was recorded.
+    kind: str | None = Field(default=None, max_length=40)
 
 
 class Why(Prose):

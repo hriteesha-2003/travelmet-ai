@@ -37,5 +37,8 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
+    // The whole suite on a busy machine, or a CI runner, is slower than one file alone:
+    // with src/test/setup.ts's 4 s for findBy/waitFor, a test needs more than 5 s.
+    testTimeout: 15_000,
   },
 });

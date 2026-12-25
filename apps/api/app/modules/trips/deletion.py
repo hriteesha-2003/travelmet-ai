@@ -5,7 +5,8 @@ trip owns lives in one place, so nothing can be left behind:
 - `BY_TRIP`: documents that carry the trip's id (its versions, candidate pool, jobs);
 - `BY_JOB`: documents keyed by one of the trip's jobs (their events, model calls and
   checkpoint threads);
-- `USER_LEVEL`: the user's own collections that no trip owns (preferences, sessions).
+- `USER_LEVEL`: the user's own collections that no trip owns (preferences, sessions,
+  ratings).
 `tests/unit/test_trip_deletion.py` fails when a collection of the user's is in none of
 these.
 
@@ -22,6 +23,7 @@ from app.core.db import Database, DbDep
 from app.modules.assistant import repository as conversations
 from app.modules.auth import resets_repository as resets
 from app.modules.auth import sessions_repository as sessions
+from app.modules.feedback import repository as feedback
 from app.modules.itinerary import repository as versions
 from app.modules.jobs import events as job_events
 from app.modules.jobs import repository as jobs
@@ -37,7 +39,14 @@ BY_TRIP: tuple[str, ...] = (
     conversations.COLLECTION,  # TRIP-06: the trip's assistant chat (T-301)
 )
 BY_JOB: dict[str, str] = {job_events.COLLECTION: "job_id", **accounts.BY_JOB}
-USER_LEVEL: tuple[str, ...] = (preferences.COLLECTION, resets.COLLECTION, sessions.COLLECTION)
+# Ratings are the user's, not the trip's (§16.9, T-306): they stay until the user
+# clears them (T-308) or deletes the account.
+USER_LEVEL: tuple[str, ...] = (
+    preferences.COLLECTION,
+    resets.COLLECTION,
+    sessions.COLLECTION,
+    feedback.COLLECTION,
+)
 # Collections in BY_JOB that also carry `user_id`, so their deletes can name the user.
 _HAS_USER_ID = frozenset(accounts.BY_USER_ID)
 

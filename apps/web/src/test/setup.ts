@@ -1,7 +1,12 @@
 // Runs before every test file (like Jest's setupFilesAfterEnv).
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach } from "vitest";
+
+// findBy* and waitFor give up after 1 s by default. A role query over a whole trip page
+// takes longer than that when the full suite runs at once (it failed that way twice), and
+// a CI runner is slower still. Waiting ends as soon as the element is there.
+configure({ asyncUtilTimeout: 4000 });
 
 afterEach(() => {
   cleanup();

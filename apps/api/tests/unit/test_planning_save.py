@@ -187,6 +187,11 @@ def test_each_stop_carries_its_facts_with_their_sources() -> None:
     assert leg.min.source.inputs == [leg.km.source]
     assert hawa.links[0].label == "OpenStreetMap"
     assert hawa.links[0].url == "https://www.openstreetmap.org/node/542886858"
+    # T-306: what kind of place, so a rating can say what it was about (PERS-01).
+    kinds = {c.id: c.kind for c in [*finished(world)["candidates"].attractions,
+                                    *finished(world)["candidates"].food]}  # fmt: skip
+    assert all(stop.place.kind == kinds[stop.place.id] for stop in day.slots)
+    assert hawa.place.kind is not None
 
 
 def test_the_budget_has_every_line_with_its_source() -> None:
@@ -402,6 +407,8 @@ def test_the_candidates_are_kept_for_the_trip_as_replacements() -> None:
         assert alt.why.source.type == "derived" and alt.why.tag in world.trip["interests"]
         assert (alt.fee is None) == (alt.category == "food")
         assert alt.place.name.source.type == "osm"
+    kinds = [c.kind for c in [*found.attractions, *found.food]]
+    assert [a.place.kind for a in pool.places] == kinds
 
 
 # --- T-207: descriptions and photos (DATA-03, DATA-11) -----------------------------------

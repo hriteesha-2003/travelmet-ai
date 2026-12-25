@@ -20,6 +20,7 @@ from app.modules.assistant import repository as conversations
 from app.modules.auth import repository as users
 from app.modules.auth import resets_repository as resets
 from app.modules.auth import sessions_repository as sessions
+from app.modules.feedback import repository as feedback
 from app.modules.itinerary import repository as versions
 from app.modules.jobs import events as job_events
 from app.modules.jobs import repository as jobs
@@ -39,6 +40,7 @@ BY_USER_ID: tuple[str, ...] = (
     resets.COLLECTION,
     sessions.COLLECTION,
     conversations.COLLECTION,  # T-301
+    feedback.COLLECTION,  # T-306
 )
 # Collections keyed by the user's jobs: the field that holds the job id. The model-call
 # log holds no personal data, but it is still the user's (AUTH-07 deletes all of it).

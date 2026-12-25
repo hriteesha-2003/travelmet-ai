@@ -6,6 +6,8 @@ import { toast } from "@/design-system/primitives/toast";
 
 import { RangeValue } from "@/design-system/honest-data/RangeValue";
 import { FactValue, SourceBadge } from "@/design-system/honest-data/SourceBadge";
+import { FeedbackThumbs } from "@/features/feedback/FeedbackThumbs";
+import { useRatingScope } from "@/features/feedback/feedback";
 import type { Activity } from "@/lib/api/generated";
 import { minutes } from "@/lib/format";
 
@@ -42,6 +44,7 @@ export function WhyChip({ tag }: { tag: Activity["why"]["tag"] }) {
 export function ActivityCard({ activity, sortable }: { activity: Activity; sortable?: SortableParts }) {
   const { place, why } = activity;
   const editing = useEditing();
+  const rating = useRatingScope();
   const [open, setOpen] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
   const refocus = useRef(false);
@@ -149,23 +152,35 @@ export function ActivityCard({ activity, sortable }: { activity: Activity; sorta
         </ul>
       )}
 
-      {editing &&
-        (open ? (
-          <ActivityEditor activity={activity} editing={editing} onDone={done} />
-        ) : (
-          <Button
-            ref={editButton}
-            type="button"
-            size="sm"
-            variant="secondary"
-            className="self-start"
-            aria-label={`Edit ${place.name.value ?? "this stop"}`}
-            onClick={() => setOpen(true)}
-          >
-            <Pencil aria-hidden="true" />
-            Edit stop
-          </Button>
-        ))}
+      {editing && open ? (
+        <ActivityEditor activity={activity} editing={editing} onDone={done} />
+      ) : (
+        (editing || rating) && (
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            {editing && (
+              <Button
+                ref={editButton}
+                type="button"
+                size="sm"
+                variant="secondary"
+                aria-label={`Edit ${place.name.value ?? "this stop"}`}
+                onClick={() => setOpen(true)}
+              >
+                <Pencil aria-hidden="true" />
+                Edit stop
+              </Button>
+            )}
+            {rating && (
+              <FeedbackThumbs
+                tripId={rating.tripId}
+                target={{ type: "activity", id: activity.id, version_id: rating.versionId }}
+                subject={place.name.value ?? "this stop"}
+                className="ml-auto items-end"
+              />
+            )}
+          </div>
+        )
+      )}
     </article>
   );
 }
