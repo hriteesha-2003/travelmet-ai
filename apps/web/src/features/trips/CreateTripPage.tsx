@@ -377,7 +377,7 @@ function CreateTripForm({ preferences, editing }: { preferences: PreferencesRead
   );
 
   return (
-    <div className="min-h-screen pb-28 lg:pb-0">
+    <div className="min-h-screen">
       <header className="flex items-center gap-4 border-b border-line bg-surface px-6 py-4">
         <Button variant="ghost" size="sm" asChild>
           <Link to={editing ? `/trips/${editing.id}` : "/dashboard"}>
@@ -709,8 +709,9 @@ function CreateTripForm({ preferences, editing }: { preferences: PreferencesRead
           </aside>
         </div>
 
-        {/* Phones and tablets: a bar at the bottom opens the summary as a sheet. */}
-        <div className="fixed inset-x-0 bottom-0 z-10 flex items-center gap-3 border-t border-line bg-surface px-4 py-3 lg:hidden">
+        {/* Phones and tablets: a bar at the bottom opens the summary as a sheet. Sticky,
+            not fixed, so the page's fade-and-rise can't carry it away (T-405). */}
+        <div className="sticky bottom-0 z-10 -mx-4 -mb-8 mt-8 flex items-center gap-3 border-t border-line bg-surface px-4 py-3 sm:-mx-6 sm:px-6 lg:hidden">
           <p className="min-w-0 flex-1 truncate text-small text-ink-900">
             {form.destination
               ? placeLabel(form.destination)

@@ -1,10 +1,13 @@
+import { m } from "motion/react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
+import { PANEL } from "@/design-system/motion/tokens";
 import { Button } from "@/design-system/primitives/button";
 import { toast } from "@/design-system/primitives/toast";
 import { safeNext } from "@/features/auth/next";
 import type { Preferences } from "@/lib/api/generated";
+import { useStill } from "@/lib/use-media";
 
 import { PreferenceControl } from "./PreferenceControl";
 import { answerText, QUESTIONS, STEPS } from "./questions";
@@ -29,6 +32,12 @@ export function OnboardingPage() {
   const heading = useRef<HTMLHeadingElement>(null);
   const review = step === STEPS.length;
   const field = STEPS[step];
+  // Each step slides in from the side it came from: Next from the right, Back from the
+  // left (T-405, §14's motion map). The first step and reduced motion simply appear.
+  const still = useStill();
+  const [moved, setMoved] = useState({ step, by: 0 });
+  if (moved.step !== step) setMoved({ step, by: step > moved.step ? 1 : -1 });
+  const enter = still || moved.by === 0 ? false : { opacity: 0, x: 24 * moved.by };
 
   // A new question is a new page for a screen reader: move focus to its heading.
   const first = useRef(true);
@@ -87,7 +96,7 @@ export function OnboardingPage() {
         </div>
 
         {field && (
-          <section className="flex flex-col gap-5">
+          <m.section key={step} initial={enter} animate={{ opacity: 1, x: 0 }} transition={PANEL} className="flex flex-col gap-5">
             <div className="flex flex-col gap-2">
               <h1 ref={heading} id={headingId} tabIndex={-1} className="font-display text-h1 text-ink-900 outline-none">
                 {QUESTIONS[field].title}
@@ -116,11 +125,11 @@ export function OnboardingPage() {
                 Next
               </Button>
             </div>
-          </section>
+          </m.section>
         )}
 
         {review && (
-          <section className="flex flex-col gap-5">
+          <m.section key="review" initial={enter} animate={{ opacity: 1, x: 0 }} transition={PANEL} className="flex flex-col gap-5">
             <div className="flex flex-col gap-2">
               <h1 ref={heading} tabIndex={-1} className="font-display text-h1 text-ink-900 outline-none">
                 Your preferences
@@ -161,7 +170,7 @@ export function OnboardingPage() {
                 Save preferences
               </Button>
             </div>
-          </section>
+          </m.section>
         )}
       </main>
     </div>

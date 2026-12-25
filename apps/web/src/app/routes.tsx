@@ -1,5 +1,6 @@
 import type { RouteObject } from "react-router";
 
+import { MotionRoot } from "@/design-system/motion/MotionRoot";
 import { ForgotPasswordPage } from "@/features/auth/ForgotPasswordPage";
 import { RedirectIfSignedIn, RequireAuth } from "@/features/auth/guards";
 import { LoginPage } from "@/features/auth/LoginPage";
@@ -21,8 +22,7 @@ import { DashboardPage } from "./DashboardPage";
 import { PageLoading } from "./PageLoading";
 import { SignedInLayout } from "./SignedInLayout";
 
-// Kept apart from router.tsx so tests can mount the same routes in a memory router.
-export const routes: RouteObject[] = [
+const pages: RouteObject[] = [
   { path: "/", element: <LandingPage /> },
   { path: "/about", element: <AboutPage /> },
   { path: "/privacy", element: <PrivacyPage /> },
@@ -101,3 +101,7 @@ export const routes: RouteObject[] = [
   // S14: anything else (T-406).
   { path: "*", element: <NotFoundPage /> },
 ];
+
+// Kept apart from router.tsx so tests can mount the same routes in a memory router.
+// Every page sits inside MotionRoot, which fades it in as it opens (T-405).
+export const routes: RouteObject[] = [{ element: <MotionRoot />, children: pages }];

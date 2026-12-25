@@ -1,5 +1,4 @@
-import { AlertTriangle, ArrowLeft, Check, Loader2, RotateCw, Square } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowLeft, RotateCw, Square } from "lucide-react";
 import { Link, useParams } from "react-router";
 
 import { Button, buttonVariants } from "@/design-system/primitives/button";
@@ -11,15 +10,9 @@ import { ApiError } from "@/lib/api/client";
 import type { Trip } from "@/lib/api/generated";
 
 import { ModelCalls } from "./ModelCalls";
+import { StageIcon } from "./StageIcon";
 import { canRetry, outcomeOfJob, type Outcome, type Stage } from "./stages";
 import { startError, useCancelPlanning, useJobProgress, useStartPlanning } from "./usePlanning";
-
-const ICON: Record<Stage["state"], ReactNode> = {
-  running: <Loader2 aria-hidden="true" className="size-4 animate-spin text-ink-600" />,
-  retrying: <RotateCw aria-hidden="true" className="size-4 text-ink-600" />,
-  done: <Check aria-hidden="true" className="size-4 text-moss-600" />,
-  failed: <AlertTriangle aria-hidden="true" className="size-4 text-coral-700" />,
-};
 
 const STATE_NAME: Record<Stage["state"], string> = {
   running: "In progress",
@@ -31,7 +24,9 @@ const STATE_NAME: Record<Stage["state"], string> = {
 function StageRow({ stage }: { stage: Stage }) {
   return (
     <li className="flex gap-3 py-2" data-node={stage.node} data-state={stage.state}>
-      <span className="mt-0.5">{ICON[stage.state]}</span>
+      <span className="mt-0.5">
+        <StageIcon state={stage.state} />
+      </span>
       <div className="min-w-0">
         <p className={stage.state === "done" ? "text-small text-ink-600" : "text-body text-ink-900"}>
           <span className="sr-only">{STATE_NAME[stage.state]}: </span>

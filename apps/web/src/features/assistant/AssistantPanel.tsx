@@ -1,5 +1,5 @@
 import { ArrowRight, Check, MessageCircle, SendHorizontal } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Link } from "react-router";
 
 import { SourcePill } from "@/design-system/honest-data/SourceBadge";
@@ -17,24 +17,13 @@ import { FeedbackThumbs } from "@/features/feedback/FeedbackThumbs";
 import { useVersion } from "@/features/itinerary/useVersion";
 import { tripDates } from "@/features/trips/trip-format";
 import type { Message, Proposal, Trip, VersionRead } from "@/lib/api/generated";
+import { useMedia } from "@/lib/use-media";
 import { cn } from "@/lib/utils";
 
 import { SIDE, suggestions } from "./suggestions";
 import { sendError, useApplyProposal, useAssistant, type Answering } from "./useAssistant";
 
 const MAX_QUESTION = 1000;
-
-function useMedia(query: string): boolean {
-  return useSyncExternalStore(
-    (onChange) => {
-      const media = window.matchMedia(query);
-      media.addEventListener("change", onChange);
-      return () => media.removeEventListener("change", onChange);
-    },
-    () => window.matchMedia(query).matches,
-    () => false,
-  );
-}
 
 /** The trip and the plan the assistant answers from (S10's context chip); `undefined` while it loads. */
 function ContextChip({ trip, version }: { trip: Trip; version: VersionRead | null | undefined }) {

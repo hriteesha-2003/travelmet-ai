@@ -1,7 +1,9 @@
 import { CalendarDays, List, Map as MapIcon, Users, Wallet } from "lucide-react";
+import { animate } from "motion/mini";
 import { Link } from "react-router";
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
+import { canAnimate, EASE } from "@/design-system/motion/tokens";
 import { Skeleton } from "@/design-system/primitives/skeleton";
 import { CoverageBanner } from "@/design-system/honest-data/CoverageBanner";
 import { IssueCallout } from "@/design-system/honest-data/IssueCallout";
@@ -11,6 +13,7 @@ import { FeedbackThumbs } from "@/features/feedback/FeedbackThumbs";
 import { useRatingScope } from "@/features/feedback/feedback";
 import { tripDates } from "@/features/trips/trip-format";
 import type { Trip, VersionRead } from "@/lib/api/generated";
+import { STILL } from "@/lib/use-media";
 import { cn } from "@/lib/utils";
 
 import { BudgetMeter } from "./BudgetMeter";
@@ -18,6 +21,7 @@ import { dayAnchor, dayColour } from "./day";
 import { DaySection } from "./DaySection";
 import { ChangeWholePlan } from "./ChangeWholePlan";
 import { type Editing, EditingContext } from "./editing";
+import { Arrivals } from "./MovingStop";
 import { ReorderProvider } from "./Reorder";
 
 // Leaflet is the biggest thing on the page: it loads in its own chunk, with the map.
@@ -81,15 +85,26 @@ function MapSkeleton() {
   );
 }
 
-/** Scrolls a stop's card into view and moves focus to it, so a marker click lands somewhere. */
+const RING_OFF = "0 0 0 0px rgba(15, 118, 110, 0)";
+const RING_ON = "0 0 0 6px rgba(15, 118, 110, 0.35)";
+
+/**
+ * Scrolls a stop's card into view and moves focus to it, so a marker click lands
+ * somewhere. A ring then comes and goes around the card, so the eye finds the stop the
+ * pin stands for (T-405, §14's motion map). With reduced motion the focus ring alone shows it.
+ */
 function showCard(root: HTMLElement | null, activityId: string) {
   const card = [...(root?.querySelectorAll<HTMLElement>("[data-activity]") ?? [])].find(
     (el) => el.dataset.activity === activityId,
   );
   if (!card) return;
-  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const still = window.matchMedia(STILL).matches;
   card.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "center" });
   card.focus({ preventScroll: true });
+  if (still || !canAnimate()) return;
+  const ring = animate(card, { boxShadow: [RING_OFF, RING_ON, RING_OFF] }, { duration: 1.2, ease: EASE });
+  const clear = () => card.style.removeProperty("box-shadow");
+  void ring.then(clear, clear);
 }
 
 /** Sticky day chips (S8): jump to a day; the dot is the day's map colour. */
@@ -187,12 +202,14 @@ export function ItineraryWorkspace({
   const issues = [...(version.issues ?? [])].sort(byConcern);
   const tripIssues = issues.filter((issue) => issue.day == null);
   const dayList = (
-    <div className="flex flex-col gap-10">
-      {version.days.map((day) => (
-        <DaySection key={day.day} day={day} issues={issues.filter((issue) => issue.day === day.day)} />
-      ))}
-      <PlanRating />
-    </div>
+    <Arrivals>
+      <div className="flex flex-col gap-10">
+        {version.days.map((day) => (
+          <DaySection key={day.day} day={day} issues={issues.filter((issue) => issue.day === day.day)} />
+        ))}
+        <PlanRating />
+      </div>
+    </Arrivals>
   );
   const viewSwitch = <ViewSwitch view={shown} views={views} onChange={setView} />;
 

@@ -8,6 +8,7 @@ import { isApproximate } from "@/design-system/honest-data/source";
 import { FactValue } from "@/design-system/honest-data/SourceBadge";
 import type { VersionRead } from "@/lib/api/generated";
 import { km, minutes } from "@/lib/format";
+import { useStill } from "@/lib/use-media";
 import { cn } from "@/lib/utils";
 
 import { dayBorder, dayColour, dayStroke } from "../day";
@@ -35,12 +36,13 @@ function stopIcon(stop: MapStop, day: number): L.DivIcon {
   return L.divIcon({ html: pin, className: "travel-stop", iconSize: [28, 28], iconAnchor: [14, 14] });
 }
 
-/** Re-fits the view when the day filter changes; the same box never refits. */
-function FitTo({ boundsKey }: { boundsKey: string }) {
+/** Re-fits the view when the day filter changes; the same box never refits. Without
+ * motion under reduced motion (T-405). */
+function FitTo({ boundsKey, still }: { boundsKey: string; still: boolean }) {
   const map = useMap();
   useEffect(() => {
-    map.fitBounds(JSON.parse(boundsKey) as L.LatLngBoundsLiteral, { padding: [32, 32], maxZoom: 15 });
-  }, [map, boundsKey]);
+    map.fitBounds(JSON.parse(boundsKey) as L.LatLngBoundsLiteral, { padding: [32, 32], maxZoom: 15, animate: !still });
+  }, [map, boundsKey, still]);
   return null;
 }
 
@@ -145,6 +147,7 @@ export default function MapPanel({
   const shown = only === null ? days : days.filter((d) => d.day === only);
   const bounds = boundsOf(shown) ?? boundsOf(days);
   const approximate = shown.some((d) => d.line?.approximate);
+  const still = useStill();
 
   return (
     <section aria-label="Map" className="flex flex-col gap-3">
@@ -170,9 +173,17 @@ export default function MapPanel({
 
       {bounds ? (
         <div className="h-[60vh] min-h-80 overflow-hidden rounded-card border border-line xl:h-[calc(100vh-12rem)]">
-          <MapContainer bounds={bounds} scrollWheelZoom={false} className="size-full">
+          <MapContainer
+            bounds={bounds}
+            scrollWheelZoom={false}
+            // Leaflet's own motion, off under reduced motion like everything else (T-405).
+            zoomAnimation={!still}
+            fadeAnimation={!still}
+            markerZoomAnimation={!still}
+            className="size-full"
+          >
             <TileLayer url={TILE_URL} attribution={ATTRIBUTION} />
-            <FitTo boundsKey={JSON.stringify(bounds)} />
+            <FitTo boundsKey={JSON.stringify(bounds)} still={still} />
             {shown.map((day) => (
               <DayLayer key={day.day} day={day} onSelectStop={onSelectStop} />
             ))}

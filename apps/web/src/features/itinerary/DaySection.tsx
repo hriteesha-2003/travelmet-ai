@@ -1,4 +1,4 @@
-import { Fragment, useId } from "react";
+import { useId } from "react";
 
 import { SourceBadge } from "@/design-system/honest-data/SourceBadge";
 import { IssueCallout } from "@/design-system/honest-data/IssueCallout";
@@ -7,6 +7,7 @@ import { dayDate } from "@/lib/format";
 
 import { ActivityCard } from "./ActivityCard";
 import { useEditing } from "./editing";
+import { MovingStop } from "./MovingStop";
 import { RegenerateDay } from "./RegenerateDay";
 import { DayDropZone } from "./Reorder";
 import { useSortableCard } from "./useSortableCard";
@@ -41,10 +42,10 @@ function TimeSlotGroup({ label, stops }: { label: string; stops: Stop[] }) {
       ) : (
         <div className="flex flex-col">
           {stops.map(({ activity, legFrom }) => (
-            <Fragment key={activity.id}>
+            <MovingStop key={activity.id}>
               {activity.leg_from_previous && <TravelLeg leg={activity.leg_from_previous} from={legFrom} />}
               {editing ? <SortableActivity activity={activity} /> : <ActivityCard activity={activity} />}
-            </Fragment>
+            </MovingStop>
           ))}
         </div>
       )}
