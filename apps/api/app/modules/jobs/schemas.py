@@ -82,7 +82,8 @@ class LlmCallRead(BaseModel):
     ended. Never the prompt or the answer (§16.6)."""
 
     node: str  # the graph node, e.g. "planner"
-    kind: Literal["generate", "repair"]  # "repair": the one schema-repair retry (§17)
+    # "repair": the one schema-repair retry (§17); "stream": an assistant answer (T-302)
+    kind: Literal["generate", "repair", "stream"]
     attempt: int  # Planner attempt, 1 to 3 (§10.5)
     provider: str
     model: str

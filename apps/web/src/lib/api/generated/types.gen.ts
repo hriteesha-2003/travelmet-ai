@@ -840,7 +840,7 @@ export type LlmCallRead = {
     /**
      * Kind
      */
-    kind: 'generate' | 'repair';
+    kind: 'generate' | 'repair' | 'stream';
     /**
      * Latency Ms
      */

@@ -5,6 +5,7 @@ Give it the answers to return, in order; each is a string (the model's raw text)
 sent. Graph and node tests (T-121 onward) use this instead of a real model.
 """
 
+import re
 from dataclasses import dataclass
 
 from app.llm.base import (
@@ -14,6 +15,7 @@ from app.llm.base import (
     LlmError,
     LlmResponse,
     Message,
+    OnDelta,
     Usage,
 )
 
@@ -62,6 +64,21 @@ class FakeProvider:
         messages: list[Message],
         output_schema: JsonSchema,
         options: GenerateOptions | None = None,
+    ) -> LlmResponse:
+        return self._answer(messages, output_schema, options)
+
+    async def stream_text(
+        self, messages: list[Message], options: GenerateOptions | None, on_delta: OnDelta
+    ) -> LlmResponse:
+        """The next reply, sent to `on_delta` a word at a time (its spaces kept), then
+        whole. A text request is recorded with an empty schema."""
+        response = self._answer(messages, {}, options)
+        for piece in re.findall(r"\S+\s*|\s+", response.content):
+            await on_delta(piece)
+        return response
+
+    def _answer(
+        self, messages: list[Message], output_schema: JsonSchema, options: GenerateOptions | None
     ) -> LlmResponse:
         self.requests.append(FakeRequest(list(messages), output_schema, options))
         if not self._replies:

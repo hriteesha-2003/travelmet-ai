@@ -39,8 +39,9 @@ _SET_ASIDE = re.compile("\x00([a-j]+)\x00")  # where a kept date or time waits
 _SPACES = re.compile(r" {2,}")
 
 
-def scrub_notes(notes: str | None) -> str | None:
-    """The notes as a model may see them; None when nothing is left."""
+def scrub_notes(notes: str | None, limit: int = MAX_NOTES) -> str | None:
+    """The notes as a model may see them; None when nothing is left. The assistant
+    scrubs the traveller's messages the same way, with its own `limit` (T-302)."""
     if not notes:
         return None
     text = _EMAIL.sub(EMAIL_REMOVED, _CONTROL.sub(" ", notes))
@@ -52,7 +53,7 @@ def scrub_notes(notes: str | None) -> str | None:
 
     text = _PHONE.sub(_phone, _KEPT.sub(set_aside, text))
     text = _SET_ASIDE.sub(lambda m: kept[int("".join(str(ord(c) - 97) for c in m[1]))], text)
-    return _SPACES.sub(" ", text).strip()[:MAX_NOTES].rstrip() or None
+    return _SPACES.sub(" ", text).strip()[:limit].rstrip() or None
 
 
 def _phone(match: re.Match[str]) -> str:

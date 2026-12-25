@@ -23,7 +23,16 @@ from pymongo import ASCENDING, IndexModel
 
 from app.core.clock import Clock, system_clock
 from app.core.db import Database, DbDep
-from app.llm.base import GenerateOptions, JsonSchema, LlmError, LlmProvider, LlmResponse, Message
+from app.llm.base import (
+    GenerateOptions,
+    JsonSchema,
+    LlmError,
+    LlmProvider,
+    LlmResponse,
+    Message,
+    OnDelta,
+    TextStreaming,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +47,8 @@ INDEXES = [
     ),
 ]
 
-CallKind = Literal["generate", "repair"]  # "repair": T-118's one schema-repair retry
+# "repair": T-118's one schema-repair retry; "stream": a streamed text answer (T-302)
+CallKind = Literal["generate", "repair", "stream"]
 
 
 @dataclass(frozen=True)
@@ -150,6 +160,37 @@ class LlmClient:
         await self._record(
             context,
             outcome,
+            latency_ms=response.usage.latency_ms,
+            model=response.usage.model,
+            input_tokens=response.usage.input_tokens,
+            output_tokens=response.usage.output_tokens,
+        )
+        return response
+
+    async def stream_text(
+        self,
+        messages: list[Message],
+        options: GenerateOptions | None = None,
+        *,
+        context: CallContext,
+        on_delta: OnDelta,
+    ) -> LlmResponse:
+        """Stream a plain-text answer to `on_delta` and record the call, as above."""
+        if not isinstance(self._provider, TextStreaming):
+            raise LlmError(
+                "llm_bad_request", "This model provider can't stream text.", self._provider.name
+            )
+        try:
+            response = await self._provider.stream_text(messages, options, on_delta)
+        except LlmError as error:
+            await self._record(context, error.code, latency_ms=error.latency_ms)
+            raise
+        except Exception:
+            await self._record(context, "internal_error", latency_ms=0.0)
+            raise
+        await self._record(
+            context,
+            default_outcome(response),
             latency_ms=response.usage.latency_ms,
             model=response.usage.model,
             input_tokens=response.usage.input_tokens,

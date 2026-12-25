@@ -2,7 +2,10 @@
 
 One method, `generate_structured(messages, output_schema, options)`, implemented by
 Ollama, an OpenAI-compatible API and a scripted fake for tests. Node logic only ever
-sees this interface, so the provider is a configuration choice (PLAN-12).
+sees this interface, so the provider is a configuration choice (PLAN-12). The trip
+assistant's answers are plain text, streamed as they are written (ASST-02, T-302):
+`stream_text(messages, options, on_delta)`, a second protocol (`TextStreaming`) the
+same three implement.
 
 A provider is transport only: it sends the messages with the JSON schema the output
 must follow and returns the model's raw text plus usage. Parsing that text into a
@@ -16,8 +19,9 @@ Failures raise `LlmError` with a stable code. Unlike data adapters, which return
 import asyncio
 import logging
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from typing import Any, Literal, Protocol
+from typing import Any, Literal, Protocol, runtime_checkable
 
 import httpx
 
@@ -101,6 +105,21 @@ class LlmProvider(Protocol):
         output_schema: JsonSchema,
         options: GenerateOptions | None = None,
     ) -> LlmResponse: ...
+
+
+# Called with each piece of a streamed answer, in order, as it arrives.
+OnDelta = Callable[[str], Awaitable[None]]
+
+
+@runtime_checkable
+class TextStreaming(Protocol):
+    """A provider that can stream a plain-text answer (the assistant's, T-302)."""
+
+    async def stream_text(
+        self, messages: list[Message], options: GenerateOptions | None, on_delta: OnDelta
+    ) -> LlmResponse:
+        """Send `on_delta` each piece of the answer; then the whole of it, with usage."""
+        ...
 
 
 def finish_reason(reason: object) -> FinishReason:
@@ -194,6 +213,85 @@ async def post_json(
             status,
         )
     raise AssertionError("unreachable")  # the loop always returns or raises
+
+
+async def stream_lines(
+    transport: Transport,
+    url: str,
+    body: dict[str, Any],
+    *,
+    provider: str,
+    on_line: Callable[[str], Awaitable[bool]],
+    headers: dict[str, str] | None = None,
+) -> float:
+    """POST a JSON body and pass each non-empty line of the streamed answer to
+    `on_line`, until it returns False or the stream ends; the latency in ms.
+
+    Retries like `post_json`, but only before the answer starts: once a line has been
+    read, part of the answer may already be on screen, so a failure is raised, never
+    retried (it would repeat the text)."""
+    attempts = transport.retries + 1
+    for attempt in range(1, attempts + 1):
+        if attempt > 1:
+            await asyncio.sleep(transport.backoff_s * 2 ** (attempt - 2))
+        started = time.perf_counter()
+
+        def elapsed(start: float = started) -> float:
+            return round((time.perf_counter() - start) * 1000, 1)
+
+        try:
+            async with transport.client.stream(
+                "POST", url, json=body, headers=headers, timeout=transport.timeout_s
+            ) as response:
+                if response.status_code != 200:
+                    await response.aread()
+                    status = response.status_code
+                    _log_attempt(provider, attempt, str(status), elapsed())
+                    if status in RETRYABLE_STATUS and attempt < attempts:
+                        continue
+                    raise LlmError(
+                        _status_code(status),
+                        f"{provider} answered {status}: {_error_text(response)}",
+                        provider,
+                        elapsed(),
+                        status,
+                    )
+                try:
+                    async for line in response.aiter_lines():
+                        if line.strip() and not await on_line(line):
+                            break
+                except httpx.TimeoutException:
+                    raise LlmError(
+                        "llm_timeout",
+                        f"{provider} stopped answering part-way.",
+                        provider,
+                        elapsed(),
+                    ) from None
+                except httpx.HTTPError:
+                    raise LlmError(
+                        "llm_unavailable", f"{provider} cut the answer off.", provider, elapsed()
+                    ) from None
+                return elapsed()
+        except httpx.TimeoutException:
+            raise LlmError(
+                "llm_timeout",
+                f"{provider} did not answer within {transport.timeout_s:g} s.",
+                provider,
+                elapsed(),
+            ) from None
+        except httpx.HTTPError as exc:
+            _log_attempt(provider, attempt, type(exc).__name__, elapsed())
+            if attempt == attempts:
+                raise LlmError(
+                    "llm_unavailable", f"{provider} could not be reached.", provider, elapsed()
+                ) from None
+    raise AssertionError("unreachable")  # the loop always returns or raises
+
+
+def _status_code(status: int) -> LlmErrorCode:
+    if status == 429:
+        return "llm_rate_limited"
+    return "llm_unavailable" if status >= 500 else "llm_bad_request"
 
 
 def _log_attempt(provider: str, attempt: int, outcome: str, duration_ms: float) -> None:
