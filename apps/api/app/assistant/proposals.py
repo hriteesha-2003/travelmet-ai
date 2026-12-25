@@ -69,6 +69,11 @@ class ProposedChange(BaseModel):
 
 
 class ChangeList(BaseModel):
+    """The draft. Nothing beside the changes, so an injected `"apply": true` or a link
+    fails the draft as an unknown field would (T-310)."""
+
+    model_config = ConfigDict(extra="forbid")
+
     changes: list[ProposedChange] = Field(default_factory=list, max_length=MAX_CHANGES)
 
 

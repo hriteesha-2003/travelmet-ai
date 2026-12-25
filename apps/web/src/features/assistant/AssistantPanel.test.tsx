@@ -278,6 +278,27 @@ describe("AssistantPanel", () => {
     expect(within(change).queryByRole("button", { name: "Apply" })).not.toBeInTheDocument();
   });
 
+  it("shows what the model and place names say as plain text, never as markup or links", async () => {
+    // T-310 (§16.5): an injected reply or OSM name can't load an image, run a script or link out.
+    const injected = "<img src=x onerror=alert(1)> ![map](https://evil.example/leak.png) [go](https://evil.example)";
+    const named = "Remove <script>alert(1)</script> from day 1";
+    screenWidth(true);
+    tripPage({
+      "GET /trips/t1/assistant/messages": chat(
+        question(),
+        reply({
+          text: injected,
+          notices: [],
+          proposal: { ...PROPOSAL, changes: PROPOSAL.changes.map((change) => ({ ...change, summary: named })) },
+        }),
+      ),
+    });
+    const panel = await openAssistant();
+    expect(await within(panel).findByText(injected)).toBeInTheDocument();
+    expect(within(panel).getByText(named)).toBeInTheDocument();
+    expect(panel.querySelector("img, script, iframe, a[href*='evil']")).toBeNull();
+  });
+
   it("lets the demo read the chat, but not ask or apply", async () => {
     screenWidth(true);
     tripPage({ "GET /trips/t1/assistant/messages": chat(question(), reply()) }, DEMO);
