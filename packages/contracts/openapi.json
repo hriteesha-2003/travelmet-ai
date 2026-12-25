@@ -3291,6 +3291,82 @@
         "title": "SessionResponse",
         "type": "object"
       },
+      "Signal": {
+        "description": "One kind of place the ratings agree on (or not yet).",
+        "properties": {
+          "direction": {
+            "anyOf": [
+              {
+                "enum": [
+                  "more",
+                  "less"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction"
+          },
+          "down": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Down",
+            "type": "array"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "up": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Up",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "direction",
+          "up",
+          "down"
+        ],
+        "title": "Signal",
+        "type": "object"
+      },
+      "SignalsRead": {
+        "description": "`GET /users/me/signals` (PERS-03): what new plans use, and what they don't yet.",
+        "properties": {
+          "forming": {
+            "items": {
+              "$ref": "#/components/schemas/Signal"
+            },
+            "title": "Forming",
+            "type": "array"
+          },
+          "learned": {
+            "items": {
+              "$ref": "#/components/schemas/Signal"
+            },
+            "title": "Learned",
+            "type": "array"
+          },
+          "min_places": {
+            "title": "Min Places",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "learned",
+          "forming",
+          "min_places"
+        ],
+        "title": "SignalsRead",
+        "type": "object"
+      },
       "SourceRef": {
         "additionalProperties": false,
         "properties": {
@@ -6644,6 +6720,71 @@
         "summary": "Put Profile",
         "tags": [
           "users"
+        ]
+      }
+    },
+    "/api/v1/users/me/signals": {
+      "delete": {
+        "description": "Forget what was learned (PERS-03): deletes your stop ratings, so new plans no\nlonger use them. Ratings of plans and replies stay. 403 `demo_read_only`.",
+        "operationId": "clear_signals_api_v1_users_me_signals_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Clear Signals",
+        "tags": [
+          "feedback"
+        ]
+      },
+      "get": {
+        "description": "What your stop ratings have taught new plans (PERS-02, PERS-03): kinds of place\ntwo or more places agree on, and the ones not learned yet.",
+        "operationId": "get_signals_api_v1_users_me_signals_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignalsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Signals",
+        "tags": [
+          "feedback"
         ]
       }
     },

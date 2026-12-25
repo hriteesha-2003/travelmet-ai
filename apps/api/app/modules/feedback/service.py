@@ -27,6 +27,7 @@ from app.modules.feedback.schemas import (
     Rate,
     TargetType,
 )
+from app.modules.feedback.signals import SignalsRead, signals_from
 
 
 class Versions(Protocol):
@@ -43,6 +44,8 @@ class Ratings(Protocol):
     async def find(
         self, *, user_id: str, trip_id: str | None, target_type: str | None, limit: int
     ) -> list[Document]: ...
+
+    async def delete_for(self, *, user_id: str, target_type: str) -> int: ...
 
 
 def _stop(version: Document, activity_id: str) -> Document | None:
@@ -108,3 +111,19 @@ async def list_ratings(
         user_id=user_id, trip_id=trip_id, target_type=target_type, limit=MAX_LISTED
     )
     return FeedbackList(items=[Feedback.model_validate(doc) for doc in found])
+
+
+async def learned(ratings: Ratings, *, user_id: str) -> SignalsRead:
+    """PERS-03 (T-308): the signals new plans use, from the newest stop ratings, as
+    planning reads them (app/planning/nodes/context.py)."""
+    found = await ratings.find(
+        user_id=user_id, trip_id=None, target_type="activity", limit=MAX_LISTED
+    )
+    return signals_from(found).read()
+
+
+async def clear_learned(ratings: Ratings, *, user_id: str, role: Role) -> int:
+    """PERS-03: forget what was learned, by deleting what it was learned from: the
+    user's stop ratings. Plan and reply ratings stay; they teach nothing."""
+    ensure_can_write(role)
+    return await ratings.delete_for(user_id=user_id, target_type="activity")

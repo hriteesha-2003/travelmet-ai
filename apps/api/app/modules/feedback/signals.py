@@ -37,6 +37,13 @@ class Signal(BaseModel):
 class Signals(BaseModel):
     kinds: list[Signal]
 
+    def read(self) -> "SignalsRead":
+        return SignalsRead(
+            learned=[s for s in self.kinds if s.direction is not None],
+            forming=[s for s in self.kinds if s.direction is None],
+            min_places=SIGNAL_MIN_PLACES,
+        )
+
     @property
     def more_of(self) -> list[str]:
         return sorted(s.kind for s in self.kinds if s.direction == "more")
@@ -87,3 +94,11 @@ def signals_from(ratings: list[dict[str, Any]]) -> Signals:
 def _at(rating: dict[str, Any]) -> datetime:
     at: datetime = rating["updated_at"]
     return at
+
+
+class SignalsRead(BaseModel):
+    """`GET /users/me/signals` (PERS-03): what new plans use, and what they don't yet."""
+
+    learned: list[Signal]  # applied to new plans
+    forming: list[Signal]  # one place so far, or ratings that disagree: not applied
+    min_places: int  # places of a kind that must agree before it is learned

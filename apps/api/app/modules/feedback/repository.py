@@ -78,6 +78,13 @@ class FeedbackRepository:
         cursor = self._feedback.find(query).sort("updated_at", DESCENDING).limit(limit)
         return [_read(doc) async for doc in cursor]
 
+    async def delete_for(self, *, user_id: str, target_type: str) -> int:
+        """Delete the user's ratings of one kind of target. How many there were."""
+        result = await self._feedback.delete_many(
+            {**owner_filter(user_id=user_id), "target.type": target_type}
+        )
+        return int(result.deleted_count)
+
 
 def get_feedback_repo(db: DbDep) -> FeedbackRepository:
     return FeedbackRepository(db)

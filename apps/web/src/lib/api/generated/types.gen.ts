@@ -1647,6 +1647,50 @@ export type SessionResponse = {
 };
 
 /**
+ * Signal
+ *
+ * One kind of place the ratings agree on (or not yet).
+ */
+export type Signal = {
+    /**
+     * Direction
+     */
+    direction: 'more' | 'less' | null;
+    /**
+     * Down
+     */
+    down: Array<string>;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Up
+     */
+    up: Array<string>;
+};
+
+/**
+ * SignalsRead
+ *
+ * `GET /users/me/signals` (PERS-03): what new plans use, and what they don't yet.
+ */
+export type SignalsRead = {
+    /**
+     * Forming
+     */
+    forming: Array<Signal>;
+    /**
+     * Learned
+     */
+    learned: Array<Signal>;
+    /**
+     * Min Places
+     */
+    min_places: number;
+};
+
+/**
  * SourceRef
  */
 export type SourceRef = {
@@ -3418,6 +3462,56 @@ export type PutProfileApiV1UsersMeProfilePutResponses = {
 };
 
 export type PutProfileApiV1UsersMeProfilePutResponse = PutProfileApiV1UsersMeProfilePutResponses[keyof PutProfileApiV1UsersMeProfilePutResponses];
+
+export type ClearSignalsApiV1UsersMeSignalsDeleteData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/users/me/signals';
+};
+
+export type ClearSignalsApiV1UsersMeSignalsDeleteErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type ClearSignalsApiV1UsersMeSignalsDeleteError = ClearSignalsApiV1UsersMeSignalsDeleteErrors[keyof ClearSignalsApiV1UsersMeSignalsDeleteErrors];
+
+export type ClearSignalsApiV1UsersMeSignalsDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type ClearSignalsApiV1UsersMeSignalsDeleteResponse = ClearSignalsApiV1UsersMeSignalsDeleteResponses[keyof ClearSignalsApiV1UsersMeSignalsDeleteResponses];
+
+export type GetSignalsApiV1UsersMeSignalsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/users/me/signals';
+};
+
+export type GetSignalsApiV1UsersMeSignalsGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetSignalsApiV1UsersMeSignalsGetError = GetSignalsApiV1UsersMeSignalsGetErrors[keyof GetSignalsApiV1UsersMeSignalsGetErrors];
+
+export type GetSignalsApiV1UsersMeSignalsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: SignalsRead;
+};
+
+export type GetSignalsApiV1UsersMeSignalsGetResponse = GetSignalsApiV1UsersMeSignalsGetResponses[keyof GetSignalsApiV1UsersMeSignalsGetResponses];
 
 export type GetVersionApiV1VersionsVersionIdGetData = {
     body?: never;

@@ -44,6 +44,8 @@ SIGNED_IN: frozenset[Operation] = frozenset(
         # tests/integration/test_cross_user_mongodb.py).
         ("POST", f"{API}/feedback"),
         ("GET", f"{API}/feedback"),
+        ("GET", f"{API}/users/me/signals"),  # T-308
+        ("DELETE", f"{API}/users/me/signals"),
     }
 )
 
@@ -143,4 +145,7 @@ DEMO_REFUSED: dict[Operation, str] = {
         "tests.unit.test_assistant_proposals:test_the_demo_cannot_apply_a_proposal"
     ),
     ("POST", f"{API}/feedback"): "tests.unit.test_feedback:test_the_demo_cannot_rate",
+    ("DELETE", f"{API}/users/me/signals"): (
+        "tests.unit.test_learned:test_the_demo_cannot_clear_what_was_learned"
+    ),
 }

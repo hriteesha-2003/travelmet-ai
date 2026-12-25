@@ -452,6 +452,24 @@ const SCREENS = [
     steps: [{ click: "Ask the assistant" }, { wait }],
   })),
   {
+    // T-308 (PERS-03): what new plans use from the traveller's ratings, and clearing it.
+    name: "What we've learned, clear dialog",
+    path: "/learned",
+    api: {
+      ...signedIn,
+      "GET /users/me/signals": ok({
+        learned: [
+          { kind: "palace", direction: "less", up: [], down: ["Hawa Mahal", "City Palace"] },
+          { kind: "place_of_worship", direction: "more", up: ["Birla Mandir", "Galtaji Temple", "Moti Dungri Ganesh Temple"], down: [] },
+        ],
+        forming: [{ kind: "marketplace", direction: null, up: ["Johari Bazaar"], down: ["Bapu Bazaar"] }],
+        min_places: 2,
+      }),
+    },
+    ready: "Used in new plans",
+    steps: [{ click: "Clear what we've learned" }, { wait: "Plans already made don't change" }],
+  },
+  {
     name: "S14 rate limited",
     path: "/trips/t2",
     api: {

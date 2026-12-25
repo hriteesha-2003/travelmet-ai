@@ -1,4 +1,5 @@
 import { CalendarDays, List, Map as MapIcon, Users, Wallet } from "lucide-react";
+import { Link } from "react-router";
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { Skeleton } from "@/design-system/primitives/skeleton";
@@ -127,7 +128,10 @@ function PlanRating() {
         </h2>
         <p className="text-small text-ink-600">
           Rate the whole plan, or any stop in it. Once two places of one kind get the same rating, new plans offer
-          that kind a little more, or a little less.
+          that kind a little more, or a little less.{" "}
+          <Link to="/learned" className="text-primary underline-offset-4 hover:underline">
+            What we've learned
+          </Link>
         </p>
       </div>
       <FeedbackThumbs

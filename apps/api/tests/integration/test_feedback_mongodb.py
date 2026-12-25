@@ -67,6 +67,13 @@ async def exercise(db: Database) -> None:
     names = set(await collection.index_information())
     assert {"user_target_type", "user_target", "user_trip"} <= names
 
+    # T-308: clearing what was learned deletes only the user's stop ratings.
+    assert await repo.delete_for(user_id="bob", target_type="activity") == 0
+    assert await repo.delete_for(user_id="alice", target_type="activity") == 2
+    left = await repo.find(user_id="alice", trip_id=None, target_type=None, limit=50)
+    assert sorted(r["target"]["type"] for r in left) == ["assistant_reply", "itinerary"]
+    assert len(await repo.find(user_id="bob", trip_id=None, target_type=None, limit=50)) == 1
+
 
 def test_ratings_are_one_per_target_and_owner() -> None:
     async def run() -> None:

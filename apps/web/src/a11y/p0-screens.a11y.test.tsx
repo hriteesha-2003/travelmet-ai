@@ -561,6 +561,21 @@ describe("P0 screens have no axe violations (T-406, NFR-007)", { timeout: 20_000
     await expectNoViolations();
   });
 
+  it("What we've learned, the clear dialog open (T-308)", async () => {
+    fakeApi({
+      ...signedIn,
+      "GET /users/me/signals": ok({
+        learned: [{ kind: "palace", direction: "less", up: [], down: ["Hawa Mahal", "City Palace"] }],
+        forming: [{ kind: "fort", direction: null, up: ["Amber Fort"], down: [] }],
+        min_places: 2,
+      }),
+    });
+    renderApp("/learned");
+    fireEvent.click(await screen.findByRole("button", { name: "Clear what we've learned" }));
+    await screen.findByRole("dialog", { name: "Clear what we've learned?" });
+    await expectNoViolations();
+  });
+
   it("S14 rate limited: a plan refused past the hourly limit", async () => {
     fakeApi({
       ...signedIn,

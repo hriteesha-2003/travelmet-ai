@@ -35,6 +35,14 @@ export function ProfilePage() {
         <Section title="Travel history" description="Trips whose last day has passed.">
           <TripGroupList group="past" />
         </Section>
+        <Section
+          title="What we've learned"
+          description="Kinds of place your ratings of stops have taught new plans to offer more or less of."
+        >
+          <Link to="/learned" className="text-small text-primary underline-offset-4 hover:underline">
+            See what we've learned
+          </Link>
+        </Section>
         <PasswordSection />
         <DeleteSection />
       </main>

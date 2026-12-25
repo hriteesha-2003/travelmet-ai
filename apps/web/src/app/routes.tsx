@@ -6,6 +6,7 @@ import { LoginPage } from "@/features/auth/LoginPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
 import { ResetPasswordPage } from "@/features/auth/ResetPasswordPage";
 import { ReadOnlyInDemo } from "@/features/demo/ReadOnlyInDemo";
+import { LearnedPage } from "@/features/feedback/LearnedPage";
 import { TripPage } from "@/features/itinerary/TripPage";
 import { AboutPage, NotFoundPage, PrivacyPage, TermsPage } from "@/features/landing/InfoPages";
 import { LandingPage } from "@/features/landing/LandingPage";
@@ -83,6 +84,7 @@ export const routes: RouteObject[] = [
           { path: "/trips/:tripId/planning/:jobId", element: <PlanningPage /> },
           { path: "/trips/:tripId/review", element: <TripReviewPage /> },
           { path: "/trips/:tripId/versions", element: <VersionHistoryPage /> }, // S12 (T-209)
+          { path: "/learned", element: <LearnedPage /> }, // PERS-03 (T-308)
         ],
       },
     ],
