@@ -19,6 +19,12 @@ PLAT-09, T-303).
 
 The worker writes the answer (app/workers/assistant.py): `assistant.delta` events as
 it is written, then the reply in the chat and `job.succeeded`.
+
+`POST /trips/{id}/assistant/proposals/{pid}/apply` (ASST-04, T-304) makes a change
+the assistant proposed: through the plan's own edit functions and `apply_change`
+("assistant": always a new version, §11.3), so it is checked exactly as a change made
+by hand. Only the trip's owner can, only on the version and revision it was proposed
+for (409 `proposal_stale` otherwise), and only once (409 `proposal_applied`).
 """
 
 import logging
@@ -28,14 +34,19 @@ from typing import Any, Protocol
 
 from bson import ObjectId
 
+from app.assistant.proposals import chained
 from app.core.db import Document
 from app.core.errors import AppError, DependencyDown, service_unavailable
 from app.core.ownership import not_found
 from app.core.rate_limit import RateLimiter
 from app.core.rate_limit import rate_limited as limit_error
-from app.modules.assistant.schemas import Conversation, Message, MessageAccepted
-from app.modules.auth.permissions import ensure_can_generate
+from app.modules.assistant.schemas import Conversation, Message, MessageAccepted, Proposal
+from app.modules.auth.permissions import ensure_can_generate, ensure_can_write
 from app.modules.auth.tokens import Role
+from app.modules.destinations.repository import DestinationRepository
+from app.modules.itinerary.changes import apply_change
+from app.modules.itinerary.repository import VersionRepository
+from app.modules.itinerary.schemas import VersionRead
 from app.modules.jobs.events import EventStore
 from app.modules.jobs.queue import AssistantQueue
 from app.modules.jobs.repository import ActiveJobExists, JobRepository
@@ -61,6 +72,10 @@ class ConversationStore(Conversations, Protocol):
     ) -> None: ...
 
     async def remove(self, *, user_id: str, trip_id: str, message_id: str) -> None: ...
+
+    async def mark_applied(
+        self, *, user_id: str, trip_id: str, proposal_id: str, version_id: str, now: datetime
+    ) -> bool: ...
 
 
 def assistant_off() -> AppError:
@@ -168,3 +183,75 @@ async def send(
         await give_back()
         raise service_unavailable() from None
     return MessageAccepted(job_id=job_id, message=question)
+
+
+def proposal_stale() -> AppError:
+    return AppError(
+        409,
+        "proposal_stale",
+        "The plan has changed since this was suggested. Ask the assistant again.",
+    )
+
+
+async def apply_proposal(
+    trips: TripRepository,
+    versions: VersionRepository,
+    conversations: ConversationStore,
+    destinations: DestinationRepository,
+    *,
+    user_id: str,
+    role: Role,
+    trip_id: str,
+    proposal_id: str,
+    now: datetime,
+) -> VersionRead:
+    """Make a proposed change: a new version, checked as an edit by hand is."""
+    ensure_can_write(role)
+    trip = await trips.get(user_id=user_id, trip_id=trip_id)
+    if trip is None:
+        raise not_found("trip")
+    chat = await conversations.get(user_id=user_id, trip_id=trip_id) or {}
+    found = next(
+        (m["proposal"] for m in chat.get("messages", [])
+         if (m.get("proposal") or {}).get("id") == proposal_id),
+        None,
+    )  # fmt: skip
+    if found is None:
+        raise not_found("proposal")
+    proposal = Proposal.model_validate(found)
+    if proposal.status == "applied":
+        raise AppError(
+            409,
+            "proposal_applied",
+            "This change is already in the plan.",
+            details={"version_id": proposal.applied_version_id},
+        )
+    source = await versions.get(user_id=user_id, version_id=proposal.version_id)
+    if (
+        source is None
+        or trip.get("current_version_id") != proposal.version_id
+        or source.get("revision", 0) != proposal.revision
+    ):
+        raise proposal_stale()
+    slug = (trip.get("destination") or {}).get("slug")
+    dataset = await destinations.dataset(slug) if slug else None
+    try:
+        made = await apply_change(
+            versions,
+            trips,
+            user_id=user_id,
+            role=role,
+            version_id=proposal.version_id,
+            change="assistant",
+            content=chained(proposal.changes, proposal.revision, trip, dataset, now),
+            now=now,
+        )
+    except AppError as error:
+        if error.code == "version_not_current":  # another change landed first
+            raise proposal_stale() from None
+        raise
+    if not await conversations.mark_applied(
+        user_id=user_id, trip_id=trip_id, proposal_id=proposal_id, version_id=made.id, now=now
+    ):
+        logger.warning("proposal_applied_twice", extra={"user_id": user_id, "trip_id": trip_id})
+    return made

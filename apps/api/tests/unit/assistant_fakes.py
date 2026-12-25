@@ -33,6 +33,18 @@ class FakeChat:
         if doc:
             doc["messages"] = [m for m in doc["messages"] if m["id"] != message_id]
 
+    async def mark_applied(
+        self, *, user_id: str, trip_id: str, proposal_id: str, version_id: str, now: datetime
+    ) -> bool:
+        doc = self.docs.get((user_id, trip_id))
+        for message in doc["messages"] if doc else []:
+            proposal = message.get("proposal") or {}
+            if proposal.get("id") == proposal_id and proposal.get("status") == "proposed":
+                message["proposal"] = {**proposal, "status": "applied",
+                                       "applied_version_id": version_id}  # fmt: skip
+                return True
+        return False
+
     def messages(self, user_id: str, trip_id: str) -> list[dict[str, Any]]:
         doc = self.docs.get((user_id, trip_id))
         return list(doc["messages"]) if doc else []

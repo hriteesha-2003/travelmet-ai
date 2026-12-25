@@ -10,8 +10,9 @@ T-303).
 3. Run the graph (app/assistant/graph.py) within the job timeout. The answer is
    written as `assistant.delta` events, a few words at a time (`DeltaWriter`), so the
    browser shows it as it is written (ASST-02). Lookups write `node.progress`.
-4. Save the reply in the chat with the lookups it used and what was unavailable, end
-   the job `succeeded` with the reply's id, then write `job.succeeded` with the reply.
+4. Save the reply in the chat with the lookups it used, what was unavailable and the
+   change it proposes (T-304), end the job `succeeded` with the reply's id, then write
+   `job.succeeded` with the reply.
 
 A failure saves a reply that says, in our words, that no answer could be written
 (`failed: true`), ends the job `failed` and writes `job.failed`. Nothing here changes
@@ -183,6 +184,7 @@ async def run_answer(deps: AssistantJobDeps, *, job_id: str, user_id: str) -> di
         job_id=job_id,
         tools=[ToolUse(name=t.name, status=t.status) for t in reply.tools],
         notices=reply.notices,
+        proposal=reply.proposal,
     )
     await deps.conversations.append(
         user_id=user_id, trip_id=job["trip_id"], messages=[message.model_dump()], now=now

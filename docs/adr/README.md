@@ -68,6 +68,7 @@ To add one, copy the shape of the latest, number it next, and list it here:
 | [0056](0056-assistant-conversations.md) | Assistant conversations |
 | [0057](0057-assistant-graph-and-read-only-tools.md) | The assistant's graph and read-only tools |
 | [0058](0058-asking-the-assistant.md) | Asking the assistant: a job, streamed events and the chat limit |
+| [0059](0059-assistant-change-proposals.md) | Change proposals and Apply |
 
 ## The final decisions of §25
 

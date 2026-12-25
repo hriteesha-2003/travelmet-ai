@@ -56,6 +56,26 @@ async def exercise(db: Database) -> None:
     still = await repo.get(user_id="bob", trip_id="t1")
     assert still is not None and [m["id"] for m in still["messages"]] == ["m1"]
 
+    # T-304: a proposal is marked applied once, in its own message, for its owner only.
+    proposal = {"id": "p1", "status": "proposed", "applied_version_id": None}
+    offer = {**message(9), "role": "assistant", "proposal": proposal}
+    await repo.append(user_id="alice", trip_id="t3", messages=[message(8), offer], now=NOW)
+
+    async def mark(user_id: str) -> bool:
+        return await repo.mark_applied(
+            user_id=user_id, trip_id="t3", proposal_id="p1", version_id="v2", now=NOW
+        )
+
+    assert not await mark("bob")
+    assert await mark("alice")
+    assert not await mark("alice")  # once
+    applied = await repo.get(user_id="alice", trip_id="t3")
+    assert applied is not None
+    assert applied["messages"][1]["proposal"] == {
+        "id": "p1", "status": "applied", "applied_version_id": "v2"
+    }  # fmt: skip
+    assert "proposal" not in applied["messages"][0]
+
 
 def test_conversations_are_one_per_trip_and_user_and_capped() -> None:
     async def run() -> None:

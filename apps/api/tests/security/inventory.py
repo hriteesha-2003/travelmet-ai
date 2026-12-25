@@ -66,6 +66,7 @@ OWNED: frozenset[Operation] = frozenset(
         ("DELETE", f"{API}/trips/{{trip_id}}"),
         ("GET", f"{API}/trips/{{trip_id}}/assistant/messages"),  # T-301
         ("POST", f"{API}/trips/{{trip_id}}/assistant/messages"),  # T-303
+        ("POST", f"{API}/trips/{{trip_id}}/assistant/proposals/{{proposal_id}}/apply"),  # T-304
     }
 )
 
@@ -132,5 +133,8 @@ DEMO_REFUSED: dict[Operation, str] = {
     ("DELETE", f"{API}/users/me"): "tests.unit.test_account:test_the_demo_cannot_be_deleted",
     ("POST", f"{API}/trips/{{trip_id}}/assistant/messages"): (
         "tests.unit.test_assistant_chat:test_the_demo_cannot_ask_the_assistant"
+    ),
+    ("POST", f"{API}/trips/{{trip_id}}/assistant/proposals/{{proposal_id}}/apply"): (
+        "tests.unit.test_assistant_proposals:test_the_demo_cannot_apply_a_proposal"
     ),
 }

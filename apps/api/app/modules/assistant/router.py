@@ -9,6 +9,9 @@ from app.modules.assistant import service
 from app.modules.assistant.repository import ConversationRepoDep
 from app.modules.assistant.schemas import Conversation, MessageAccepted, SendMessage
 from app.modules.auth.dependencies import CurrentUserDep
+from app.modules.destinations.repository import DestinationRepoDep
+from app.modules.itinerary.repository import VersionRepoDep
+from app.modules.itinerary.schemas import VersionRead
 from app.modules.jobs.events import EventStoreDep
 from app.modules.jobs.queue import AssistantQueueDep
 from app.modules.jobs.repository import JobRepoDep
@@ -64,4 +67,34 @@ async def send_message(
         now=clock(),
         live_demo=settings.demo_live_generation,
         daily_cap=settings.llm_daily_generation_cap,
+    )
+
+
+@router.post("/trips/{trip_id}/assistant/proposals/{proposal_id}/apply")
+async def apply_proposal(
+    trip_id: str,
+    proposal_id: str,
+    user: CurrentUserDep,
+    trips: TripRepoDep,
+    versions: VersionRepoDep,
+    conversations: ConversationRepoDep,
+    destinations: DestinationRepoDep,
+    clock: ClockDep,
+) -> VersionRead:
+    """Make a change the assistant proposed (ASST-04): a new version of the plan, made
+    and checked by the same functions as an edit by hand (§11.3). The version to review.
+
+    404 `trip_not_found`, 404 `proposal_not_found`, 409 `proposal_stale` when the plan
+    has changed since, 409 `proposal_applied` (details.version_id), 409 `job_running`
+    while a plan is being made, 403 `demo_read_only`."""
+    return await service.apply_proposal(
+        trips,
+        versions,
+        conversations,
+        destinations,
+        user_id=user.id,
+        role=user.role,
+        trip_id=trip_id,
+        proposal_id=proposal_id,
+        now=clock(),
     )

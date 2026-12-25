@@ -37,7 +37,8 @@ from app.planning.rules import MAX_PLACE_NAME, MAX_TAG_TEXT
 
 logger = logging.getLogger(__name__)
 
-ToolName = Literal["itinerary", "budget", "weather", "nearby_places"]
+# `propose_change` isn't a lookup: it asks the assistant to draft a change (T-304).
+ToolName = Literal["itinerary", "budget", "weather", "nearby_places", "propose_change"]
 Status = Literal["ok", "unavailable"]
 TOOL_NAMES: tuple[ToolName, ...] = get_args(ToolName)
 Kind = Literal["food", "attraction"]
@@ -50,6 +51,7 @@ LABEL: dict[ToolName, str] = {
     "budget": "The budget",
     "weather": "The weather",
     "nearby_places": "Nearby places",
+    "propose_change": "The change",
 }
 
 
@@ -213,7 +215,9 @@ class Tools:
                 return budget(call, context)
             if call.name == "weather":
                 return await self._weather(call, context)
-            return await self._nearby(call, context)
+            if call.name == "nearby_places":
+                return await self._nearby(call, context)
+            raise ValueError(f"{call.name} is not a lookup")  # propose_change: the graph's
         except Exception:
             logger.exception("assistant_tool_failed", extra={"tool": call.name})
             return unavailable(call, "tool_error", f"{LABEL[call.name]} is unavailable right now.")
@@ -287,6 +291,11 @@ class Tools:
         data = {"near": (near or place.name)[:MAX_PLACE_NAME], "places": rows}
         sources = (result.places[0].source,) if result.places else ()
         return ToolResult(call=call, status="ok", data=data, sources=sources)
+
+    async def dataset_for(self, context: AssistantContext) -> Dataset | None:
+        """The trip's curated dataset, for working out a change's budget (T-304)."""
+        slug = context.trip.destination.slug
+        return await self.datasets.dataset(slug) if slug else None
 
     async def _area(self, context: AssistantContext) -> tuple[float, float, int]:
         """Where planning searched (app/planning/nodes/context.py), so the answer comes

@@ -1933,6 +1933,16 @@
             "title": "Notices",
             "type": "array"
           },
+          "proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Proposal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "role": {
             "enum": [
               "user",
@@ -2473,6 +2483,147 @@
           "name"
         ],
         "title": "ProfileUpdate",
+        "type": "object"
+      },
+      "Proposal": {
+        "additionalProperties": false,
+        "description": "A change the assistant suggests. Nothing changes until the traveller presses\nApply: `POST /trips/{id}/assistant/proposals/{proposal_id}/apply`.",
+        "properties": {
+          "applied_version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied Version Id"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ProposedEdit"
+            },
+            "minItems": 1,
+            "title": "Changes",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "status": {
+            "default": "proposed",
+            "enum": [
+              "proposed",
+              "applied"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "typical_after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Typical After"
+          },
+          "typical_before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Typical Before"
+          },
+          "version_id": {
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "version_id",
+          "revision",
+          "changes"
+        ],
+        "title": "Proposal",
+        "type": "object"
+      },
+      "ProposedEdit": {
+        "additionalProperties": false,
+        "description": "One change of a proposal, in the plan's own edit terms (ASST-04, T-304).",
+        "properties": {
+          "action": {
+            "enum": [
+              "remove",
+              "move",
+              "retime",
+              "pin",
+              "unpin"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "activity_id": {
+            "title": "Activity Id",
+            "type": "string"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "activity_id",
+          "action",
+          "summary"
+        ],
+        "title": "ProposedEdit",
         "type": "object"
       },
       "Prose": {
@@ -3025,7 +3176,8 @@
               "itinerary",
               "budget",
               "weather",
-              "nearby_places"
+              "nearby_places",
+              "propose_change"
             ],
             "title": "Name",
             "type": "string"
@@ -5580,6 +5732,63 @@
           }
         ],
         "summary": "Send Message",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/api/v1/trips/{trip_id}/assistant/proposals/{proposal_id}/apply": {
+      "post": {
+        "description": "Make a change the assistant proposed (ASST-04): a new version of the plan, made\nand checked by the same functions as an edit by hand (§11.3). The version to review.\n\n404 `trip_not_found`, 404 `proposal_not_found`, 409 `proposal_stale` when the plan\nhas changed since, 409 `proposal_applied` (details.version_id), 409 `job_running`\nwhile a plan is being made, 403 `demo_read_only`.",
+        "operationId": "apply_proposal_api_v1_trips__trip_id__assistant_proposals__proposal_id__apply_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Apply Proposal",
         "tags": [
           "assistant"
         ]

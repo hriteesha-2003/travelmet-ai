@@ -23,8 +23,41 @@ class ToolUse(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    name: Literal["itinerary", "budget", "weather", "nearby_places"]
+    name: Literal["itinerary", "budget", "weather", "nearby_places", "propose_change"]
     status: Literal["ok", "unavailable"]
+
+
+ChangeAction = Literal["remove", "move", "retime", "pin", "unpin"]
+
+
+class ProposedEdit(BaseModel):
+    """One change of a proposal, in the plan's own edit terms (ASST-04, T-304)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    activity_id: str
+    action: ChangeAction
+    day: int | None = None  # move: to this day
+    position: int | None = None  # move: 1 is the day's first stop; none, the last
+    start: str | None = None  # retime: "HH:MM"
+    summary: str  # ours, from the plan: "Remove Hawa Mahal from day 2"
+
+
+class Proposal(BaseModel):
+    """A change the assistant suggests. Nothing changes until the traveller presses
+    Apply: `POST /trips/{id}/assistant/proposals/{proposal_id}/apply`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    version_id: str  # the version it changes, at `revision`
+    revision: int
+    changes: list[ProposedEdit] = Field(min_length=1)
+    # The budget's typical total before and after, worked out in code (BUD-04).
+    typical_before: str | None = None
+    typical_after: str | None = None
+    status: Literal["proposed", "applied"] = "proposed"
+    applied_version_id: str | None = None
 
 
 class Message(BaseModel):
@@ -41,6 +74,7 @@ class Message(BaseModel):
     notices: list[str] = Field(default_factory=list)
     # No answer could be written: `text` says why, in our words, not the model's.
     failed: bool = False
+    proposal: Proposal | None = None  # a change the reply suggests (T-304)
 
 
 class SendMessage(BaseModel):

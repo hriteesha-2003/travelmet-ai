@@ -8,6 +8,7 @@ in our words; the trip never changes.
 """
 
 import asyncio
+import copy
 import json
 from pathlib import Path
 from typing import Any, cast
@@ -270,3 +271,23 @@ def test_a_finished_job_is_skipped() -> None:
     job_id = setup.asked(status="succeeded")
     assert setup.run(job_id) == {"outcome": "skipped"}
     assert setup.events.of(job_id) == []
+
+
+def test_a_proposed_change_is_saved_on_the_reply_and_changes_nothing() -> None:
+    """T-304: the reply carries the change; only Apply makes it."""
+    setup = Setup(
+        json.dumps({"tools": [{"name": "propose_change"}]}),
+        json.dumps({"changes": [{"action": "remove", "stop": "act_04"}]}),
+        "I'd take Hawa Mahal out of day 2. Press Apply to make the change.",
+    )
+    plan = copy.deepcopy(cast(Versions, setup.deps.versions).doc)
+    job_id = setup.asked("Take Hawa Mahal out, it's too crowded")
+    setup.run(job_id)
+
+    (reply,) = setup.replies()
+    proposal = reply["proposal"]
+    assert proposal["status"] == "proposed" and proposal["version_id"] == "v1"
+    assert [c["summary"] for c in proposal["changes"]] == ["Remove Hawa Mahal from day 2"]
+    assert {"name": "propose_change", "status": "ok"} in reply["tools"]
+    assert cast(Versions, setup.deps.versions).doc == plan  # nothing written to the plan
+    assert setup.trips.docs[setup.trip_id]["status"] == "in_review"

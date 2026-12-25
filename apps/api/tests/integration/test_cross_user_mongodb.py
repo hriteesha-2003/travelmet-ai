@@ -24,11 +24,12 @@ from app.core.config import Settings
 from app.core.db import Database
 from app.core.rate_limit import MemoryRateLimiter, get_rate_limiter
 from app.main import create_app
+from app.modules.assistant import repository as conversations_repository
 from app.modules.auth.tokens import create_access_token
 from app.modules.demo.recordings import Recording, documents
 from app.modules.itinerary import repository as versions_repository
 from app.modules.jobs import repository as jobs_repository
-from app.modules.jobs.queue import get_job_queue
+from app.modules.jobs.queue import get_assistant_queue, get_job_queue
 from app.modules.trips import repository as trips_repository
 from tests.integration.test_jobs_mongodb import job_doc
 from tests.security import inventory
@@ -44,6 +45,7 @@ COLLECTIONS = (
     trips_repository.COLLECTION,
     versions_repository.COLLECTION,
     jobs_repository.COLLECTION,
+    conversations_repository.COLLECTION,
 )
 (LIST,) = inventory.OWNER_LISTS
 WRITES = sorted(op for op in inventory.OWNED if op[0] != "GET")
@@ -72,10 +74,29 @@ class World:
         job = job_doc(str(trip["_id"]), user_id=ALICE, status="succeeded")
         job["_id"] = ObjectId()
 
+        # T-304: a reply of Alice's assistant that proposes a change to her plan.
+        proposal_id = str(ObjectId())
+        chat = {
+            "user_id": ALICE,
+            "trip_id": str(trip["_id"]),
+            "updated_at": now,
+            "messages": [{
+                "id": str(ObjectId()), "role": "assistant", "text": "Here's a change.",
+                "created_at": now,
+                "proposal": {
+                    "id": proposal_id, "version_id": str(version["_id"]), "revision": 0,
+                    "changes": [{"activity_id": version["days"][0]["slots"][0]["id"],
+                                 "action": "pin", "summary": "Pin it"}],
+                    "status": "proposed",
+                },
+            }],
+        }  # fmt: skip
+
         async def insert() -> None:
             await db[trips_repository.COLLECTION].insert_one(trip)
             await db[versions_repository.COLLECTION].insert_one(version)
             await db[jobs_repository.COLLECTION].insert_one(job)
+            await db[conversations_repository.COLLECTION].insert_one(chat)
 
         run(client, insert)
         self.ids = {
@@ -83,6 +104,7 @@ class World:
             "version_id": str(version["_id"]),
             "job_id": str(job["_id"]),
             "activity_id": version["days"][0]["slots"][0]["id"],
+            "proposal_id": proposal_id,
         }
 
     def call(self, op: Operation, who: str, ids: dict[str, str]) -> Any:
@@ -120,6 +142,7 @@ def world() -> Iterator[World]:
     queue = FakeQueue()
     app = create_app(settings)
     app.dependency_overrides[get_job_queue] = lambda: queue
+    app.dependency_overrides[get_assistant_queue] = lambda: queue
     app.dependency_overrides[get_rate_limiter] = lambda: MemoryRateLimiter()
     with TestClient(app) as client:
         db: Database = app.state.db
@@ -158,6 +181,7 @@ def test_another_users_writes_change_nothing(world: World) -> None:
         assert world.call(op, BOB, world.ids).status_code == 404
     assert world.snapshot() == before
     assert world.queue.enqueued == [] and world.queue.reviews == []
+    assert world.queue.answers == []
 
 
 def test_another_users_lists_leave_her_trip_out(world: World) -> None:

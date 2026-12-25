@@ -57,6 +57,29 @@ class ConversationRepository:
             {"$pull": {"messages": {"id": message_id}}},
         )
 
+    async def mark_applied(
+        self, *, user_id: str, trip_id: str, proposal_id: str, version_id: str, now: datetime
+    ) -> bool:
+        """Record that a proposal was applied, as `version_id` (T-304). False if it
+        was already, so one proposal is applied once."""
+        outcome = await self._conversations.update_one(
+            {
+                "user_id": user_id,
+                "trip_id": trip_id,
+                "messages": {
+                    "$elemMatch": {"proposal.id": proposal_id, "proposal.status": "proposed"}
+                },
+            },  # fmt: skip
+            {
+                "$set": {
+                    "messages.$.proposal.status": "applied",
+                    "messages.$.proposal.applied_version_id": version_id,
+                    "updated_at": now,
+                }
+            },
+        )
+        return outcome.modified_count == 1
+
 
 def get_conversation_repo(db: DbDep) -> ConversationRepository:
     return ConversationRepository(db)

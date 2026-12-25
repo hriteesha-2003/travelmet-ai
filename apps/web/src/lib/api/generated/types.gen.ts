@@ -963,6 +963,7 @@ export type Message = {
      * Notices
      */
     notices?: Array<string>;
+    proposal?: Proposal | null;
     /**
      * Role
      */
@@ -1210,6 +1211,79 @@ export type ProfileUpdate = {
      * Name
      */
     name: string;
+};
+
+/**
+ * Proposal
+ *
+ * A change the assistant suggests. Nothing changes until the traveller presses
+ * Apply: `POST /trips/{id}/assistant/proposals/{proposal_id}/apply`.
+ */
+export type Proposal = {
+    /**
+     * Applied Version Id
+     */
+    applied_version_id?: string | null;
+    /**
+     * Changes
+     */
+    changes: Array<ProposedEdit>;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Revision
+     */
+    revision: number;
+    /**
+     * Status
+     */
+    status?: 'proposed' | 'applied';
+    /**
+     * Typical After
+     */
+    typical_after?: string | null;
+    /**
+     * Typical Before
+     */
+    typical_before?: string | null;
+    /**
+     * Version Id
+     */
+    version_id: string;
+};
+
+/**
+ * ProposedEdit
+ *
+ * One change of a proposal, in the plan's own edit terms (ASST-04, T-304).
+ */
+export type ProposedEdit = {
+    /**
+     * Action
+     */
+    action: 'remove' | 'move' | 'retime' | 'pin' | 'unpin';
+    /**
+     * Activity Id
+     */
+    activity_id: string;
+    /**
+     * Day
+     */
+    day?: number | null;
+    /**
+     * Position
+     */
+    position?: number | null;
+    /**
+     * Start
+     */
+    start?: string | null;
+    /**
+     * Summary
+     */
+    summary: string;
 };
 
 /**
@@ -1501,7 +1575,7 @@ export type ToolUse = {
     /**
      * Name
      */
-    name: 'itinerary' | 'budget' | 'weather' | 'nearby_places';
+    name: 'itinerary' | 'budget' | 'weather' | 'nearby_places' | 'propose_change';
     /**
      * Status
      */
@@ -2842,6 +2916,40 @@ export type SendMessageApiV1TripsTripIdAssistantMessagesPostResponses = {
 };
 
 export type SendMessageApiV1TripsTripIdAssistantMessagesPostResponse = SendMessageApiV1TripsTripIdAssistantMessagesPostResponses[keyof SendMessageApiV1TripsTripIdAssistantMessagesPostResponses];
+
+export type ApplyProposalApiV1TripsTripIdAssistantProposalsProposalIdApplyPostData = {
+    body?: never;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+        /**
+         * Proposal Id
+         */
+        proposal_id: string;
+    };
+    query?: never;
+    url: '/api/v1/trips/{trip_id}/assistant/proposals/{proposal_id}/apply';
+};
+
+export type ApplyProposalApiV1TripsTripIdAssistantProposalsProposalIdApplyPostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type ApplyProposalApiV1TripsTripIdAssistantProposalsProposalIdApplyPostError = ApplyProposalApiV1TripsTripIdAssistantProposalsProposalIdApplyPostErrors[keyof ApplyProposalApiV1TripsTripIdAssistantProposalsProposalIdApplyPostErrors];
+
+export type ApplyProposalApiV1TripsTripIdAssistantProposalsProposalIdApplyPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: VersionRead;
+};
+
+export type ApplyProposalApiV1TripsTripIdAssistantProposalsProposalIdApplyPostResponse = ApplyProposalApiV1TripsTripIdAssistantProposalsProposalIdApplyPostResponses[keyof ApplyProposalApiV1TripsTripIdAssistantProposalsProposalIdApplyPostResponses];
 
 export type ListCandidatesApiV1TripsTripIdCandidatesGetData = {
     body?: never;
