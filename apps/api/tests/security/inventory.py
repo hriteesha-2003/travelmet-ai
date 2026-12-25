@@ -65,6 +65,7 @@ OWNED: frozenset[Operation] = frozenset(
         ("PATCH", f"{API}/trips/{{trip_id}}"),
         ("DELETE", f"{API}/trips/{{trip_id}}"),
         ("GET", f"{API}/trips/{{trip_id}}/assistant/messages"),  # T-301
+        ("POST", f"{API}/trips/{{trip_id}}/assistant/messages"),  # T-303
     }
 )
 
@@ -77,6 +78,7 @@ BODIES: dict[Operation, dict[str, object]] = {
     },
     ("POST", f"{API}/trips/{{trip_id}}/regenerate"): {"scope": "day", "target": 1},
     ("PATCH", f"{API}/trips/{{trip_id}}"): {"days": 4},
+    ("POST", f"{API}/trips/{{trip_id}}/assistant/messages"): {"text": "Is it open on Monday?"},
 }
 
 # The query an OWNED operation needs, with the same {placeholders} as paths.
@@ -128,4 +130,7 @@ DEMO_REFUSED: dict[Operation, str] = {
         "tests.unit.test_account:test_the_demo_cannot_rename_itself"
     ),
     ("DELETE", f"{API}/users/me"): "tests.unit.test_account:test_the_demo_cannot_be_deleted",
+    ("POST", f"{API}/trips/{{trip_id}}/assistant/messages"): (
+        "tests.unit.test_assistant_chat:test_the_demo_cannot_ask_the_assistant"
+    ),
 }

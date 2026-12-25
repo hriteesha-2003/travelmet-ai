@@ -215,7 +215,7 @@ def test_second_request_is_409_with_the_active_job(client: TestClient, trips: Fa
     second = generate(client, trip_id)
     assert second.status_code == 409
     assert error_code(second) == "job_active"
-    assert second.json()["error"]["details"] == {"job_id": first}
+    assert second.json()["error"]["details"] == {"job_id": first, "type": "generate"}
 
 
 def test_another_trip_can_be_planned_meanwhile(client: TestClient, trips: FakeTrips) -> None:

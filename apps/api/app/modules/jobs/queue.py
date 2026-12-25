@@ -21,6 +21,7 @@ from app.core.errors import DependencyDown
 
 GENERATE_FUNCTION = "generate_trip"  # registered in app/workers/settings.py
 REVIEW_FUNCTION = "resume_review"
+ASSISTANT_FUNCTION = "answer_question"  # T-303
 _ALIVE = {JobStatus.queued, JobStatus.deferred, JobStatus.in_progress}
 
 
@@ -32,6 +33,12 @@ class JobQueue(Protocol):
     async def is_alive(self, job_id: str) -> bool: ...
 
 
+class AssistantQueue(JobQueue, Protocol):
+    """The queue as the assistant's endpoint uses it (T-303)."""
+
+    async def enqueue_assistant(self, *, job_id: str, user_id: str) -> None: ...
+
+
 class ArqJobQueue:
     def __init__(self, redis: ArqRedis) -> None:
         self._redis = redis
@@ -41,6 +48,9 @@ class ArqJobQueue:
 
     async def enqueue_review(self, *, job_id: str, user_id: str) -> None:
         await self._enqueue(REVIEW_FUNCTION, job_id, user_id)
+
+    async def enqueue_assistant(self, *, job_id: str, user_id: str) -> None:
+        await self._enqueue(ASSISTANT_FUNCTION, job_id, user_id)
 
     async def _enqueue(self, function: str, job_id: str, user_id: str) -> None:
         try:
@@ -63,3 +73,10 @@ def get_job_queue(request: Request) -> JobQueue:
 
 
 JobQueueDep = Annotated[JobQueue, Depends(get_job_queue)]
+
+
+def get_assistant_queue(request: Request) -> AssistantQueue:
+    return ArqJobQueue(request.app.state.redis)
+
+
+AssistantQueueDep = Annotated[AssistantQueue, Depends(get_assistant_queue)]

@@ -14,7 +14,7 @@ fails. The rules are in the blueprint, §16. The tests come from T-135 (M1) and 
 | What the Planner receives: exactly the allowed fields, no personal data | `test_planning_planner.py` |
 | Injected text in OpenStreetMap names can't add a place, a price or a link | `test_injection_osm_names.py` |
 | The demo account can't write | Every write route names its test in `inventory.DEMO_REFUSED`. A new write route fails CI until it has one |
-| Rate limits answer `429` with `Retry-After` | `test_generation_api.py`, `test_destinations.py`, and against Redis |
+| Rate limits answer `429` with `Retry-After` | `test_generation_api.py`, `test_destinations.py`, `test_assistant_chat.py`, and against Redis |
 | Logs hold no passwords, tokens, emails or note text | `test_log_scrub.py`, `test_register.py`, `test_sessions.py`, `test_llm.py` |
 | Security headers, on the web app and the API | `security-headers.test.ts`, the layout check, CI's `web-image` job, `test_security_headers.py` |
 | Known advisories in dependencies | `pip-audit` and `npm audit`, in CI |

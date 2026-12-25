@@ -64,11 +64,17 @@ class JobRepository:
         )
 
     async def active_for_trips(self, *, user_id: str, trip_ids: list[str]) -> dict[str, str]:
-        """Each trip's queued or running job id, for the trips that have one."""
+        """Each trip's queued or running planning job id, for the trips that have one.
+        An assistant answer (T-303) isn't planning, so it isn't listed."""
         if not trip_ids:
             return {}
         cursor = self._jobs.find(
-            {"user_id": user_id, "trip_id": {"$in": trip_ids}, "status": _ACTIVE},
+            {
+                "user_id": user_id,
+                "trip_id": {"$in": trip_ids},
+                "status": _ACTIVE,
+                "type": {"$ne": "assistant"},
+            },
             projection={"trip_id": 1},
         )
         return {doc["trip_id"]: str(doc["_id"]) async for doc in cursor}

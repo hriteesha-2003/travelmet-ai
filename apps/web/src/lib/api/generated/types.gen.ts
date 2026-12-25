@@ -688,7 +688,7 @@ export type Job = {
     /**
      * Type
      */
-    type: 'generate' | 'resume_review' | 'regenerate';
+    type: 'generate' | 'resume_review' | 'regenerate' | 'assistant';
     /**
      * Updated At
      */
@@ -756,7 +756,7 @@ export type JobEvent = {
     /**
      * Type
      */
-    type: 'job.queued' | 'job.started' | 'node.started' | 'node.progress' | 'node.retrying' | 'node.completed' | 'node.failed' | 'job.awaiting_review' | 'job.succeeded' | 'job.failed' | 'job.cancelled';
+    type: 'job.queued' | 'job.started' | 'node.started' | 'node.progress' | 'node.retrying' | 'node.completed' | 'node.failed' | 'job.awaiting_review' | 'job.succeeded' | 'job.failed' | 'job.cancelled' | 'assistant.delta';
 };
 
 /**
@@ -784,6 +784,10 @@ export type JobResult = {
      * Decision
      */
     decision?: 'approve' | 'reject' | null;
+    /**
+     * Message Id
+     */
+    message_id?: string | null;
     /**
      * Version Id
      */
@@ -944,9 +948,21 @@ export type Message = {
      */
     created_at: string;
     /**
+     * Failed
+     */
+    failed?: boolean;
+    /**
      * Id
      */
     id: string;
+    /**
+     * Job Id
+     */
+    job_id?: string | null;
+    /**
+     * Notices
+     */
+    notices?: Array<string>;
     /**
      * Role
      */
@@ -955,6 +971,25 @@ export type Message = {
      * Text
      */
     text: string;
+    /**
+     * Tools
+     */
+    tools?: Array<ToolUse>;
+};
+
+/**
+ * MessageAccepted
+ *
+ * `202`: the question as saved, and the job writing the answer. Follow
+ * `GET /jobs/{job_id}/events`: `assistant.delta` events carry the answer piece by
+ * piece in `data.text`, then `job.succeeded` (or `job.failed`) ends it.
+ */
+export type MessageAccepted = {
+    /**
+     * Job Id
+     */
+    job_id: string;
+    message: Message;
 };
 
 /**
@@ -1345,6 +1380,18 @@ export type ReviewRequest = {
 };
 
 /**
+ * SendMessage
+ *
+ * `POST /trips/{id}/assistant/messages`.
+ */
+export type SendMessage = {
+    /**
+     * Text
+     */
+    text: string;
+};
+
+/**
  * SessionResponse
  *
  * Returned by login and refresh. The refresh token is not here: it travels
@@ -1443,6 +1490,22 @@ export type TimeZone = {
      * Value
      */
     value: string | null;
+};
+
+/**
+ * ToolUse
+ *
+ * A lookup the answer was written from (ASST-03).
+ */
+export type ToolUse = {
+    /**
+     * Name
+     */
+    name: 'itinerary' | 'budget' | 'weather' | 'nearby_places';
+    /**
+     * Status
+     */
+    status: 'ok' | 'unavailable';
 };
 
 /**
@@ -2749,6 +2812,36 @@ export type GetMessagesApiV1TripsTripIdAssistantMessagesGetResponses = {
 };
 
 export type GetMessagesApiV1TripsTripIdAssistantMessagesGetResponse = GetMessagesApiV1TripsTripIdAssistantMessagesGetResponses[keyof GetMessagesApiV1TripsTripIdAssistantMessagesGetResponses];
+
+export type SendMessageApiV1TripsTripIdAssistantMessagesPostData = {
+    body: SendMessage;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+    };
+    query?: never;
+    url: '/api/v1/trips/{trip_id}/assistant/messages';
+};
+
+export type SendMessageApiV1TripsTripIdAssistantMessagesPostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type SendMessageApiV1TripsTripIdAssistantMessagesPostError = SendMessageApiV1TripsTripIdAssistantMessagesPostErrors[keyof SendMessageApiV1TripsTripIdAssistantMessagesPostErrors];
+
+export type SendMessageApiV1TripsTripIdAssistantMessagesPostResponses = {
+    /**
+     * Successful Response
+     */
+    202: MessageAccepted;
+};
+
+export type SendMessageApiV1TripsTripIdAssistantMessagesPostResponse = SendMessageApiV1TripsTripIdAssistantMessagesPostResponses[keyof SendMessageApiV1TripsTripIdAssistantMessagesPostResponses];
 
 export type ListCandidatesApiV1TripsTripIdCandidatesGetData = {
     body?: never;

@@ -1467,7 +1467,8 @@
             "enum": [
               "generate",
               "resume_review",
-              "regenerate"
+              "regenerate",
+              "assistant"
             ],
             "title": "Type",
             "type": "string"
@@ -1575,7 +1576,8 @@
               "job.awaiting_review",
               "job.succeeded",
               "job.failed",
-              "job.cancelled"
+              "job.cancelled",
+              "assistant.delta"
             ],
             "title": "Type",
             "type": "string"
@@ -1635,6 +1637,17 @@
               }
             ],
             "title": "Decision"
+          },
+          "message_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message Id"
           },
           "version_id": {
             "anyOf": [
@@ -1893,9 +1906,32 @@
             "title": "Created At",
             "type": "string"
           },
+          "failed": {
+            "default": false,
+            "title": "Failed",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "notices": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notices",
+            "type": "array"
           },
           "role": {
             "enum": [
@@ -1909,6 +1945,13 @@
             "maxLength": 4000,
             "title": "Text",
             "type": "string"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/ToolUse"
+            },
+            "title": "Tools",
+            "type": "array"
           }
         },
         "required": [
@@ -1918,6 +1961,24 @@
           "created_at"
         ],
         "title": "Message",
+        "type": "object"
+      },
+      "MessageAccepted": {
+        "description": "`202`: the question as saved, and the job writing the answer. Follow\n`GET /jobs/{job_id}/events`: `assistant.delta` events carry the answer piece by\npiece in `data.text`, then `job.succeeded` (or `job.failed`) ends it.",
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "message": {
+            "$ref": "#/components/schemas/Message"
+          }
+        },
+        "required": [
+          "job_id",
+          "message"
+        ],
+        "title": "MessageAccepted",
         "type": "object"
       },
       "Money": {
@@ -2719,6 +2780,23 @@
         "title": "ReviewRequest",
         "type": "object"
       },
+      "SendMessage": {
+        "additionalProperties": false,
+        "description": "`POST /trips/{id}/assistant/messages`.",
+        "properties": {
+          "text": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "SendMessage",
+        "type": "object"
+      },
       "SessionResponse": {
         "description": "Returned by login and refresh. The refresh token is not here: it travels\nonly in the httpOnly cookie, out of reach of page JavaScript.",
         "properties": {
@@ -2936,6 +3014,36 @@
           "source"
         ],
         "title": "TimeZone",
+        "type": "object"
+      },
+      "ToolUse": {
+        "additionalProperties": false,
+        "description": "A lookup the answer was written from (ASST-03).",
+        "properties": {
+          "name": {
+            "enum": [
+              "itinerary",
+              "budget",
+              "weather",
+              "nearby_places"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "unavailable"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "status"
+        ],
+        "title": "ToolUse",
         "type": "object"
       },
       "Trip": {
@@ -5416,6 +5524,62 @@
           }
         ],
         "summary": "Get Messages",
+        "tags": [
+          "assistant"
+        ]
+      },
+      "post": {
+        "description": "Ask the trip assistant (ASST-01, ASST-02). Returns at once with the question as\nsaved and the job writing the answer: stream `GET /jobs/{job_id}/events` for\n`assistant.delta` pieces, then `job.succeeded` with the reply's message id.\n\n404 `trip_not_found`, 409 `job_active` (details: the job's id and type), 429\n`rate_limited` with `Retry-After` past CHAT_LIMIT questions an hour (PLAT-09),\n403 `demo_read_only`, 503 `assistant_off` when model calls are off on this server,\n503 `service_unavailable` if the job queue is down.",
+        "operationId": "send_message_api_v1_trips__trip_id__assistant_messages_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendMessage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Send Message",
         "tags": [
           "assistant"
         ]

@@ -47,7 +47,10 @@ class FakeJobs:
         return {
             d["trip_id"]: str(d["_id"])
             for d in self.docs.values()
-            if d["user_id"] == user_id and d["trip_id"] in trip_ids and d["status"] in ACTIVE_STATES
+            if d["user_id"] == user_id
+            and d["trip_id"] in trip_ids
+            and d["status"] in ACTIVE_STATES
+            and d.get("type") != "assistant"  # an answer isn't planning (T-303)
         }
 
     async def active_for_trip(self, *, user_id: str, trip_id: str) -> Document | None:
@@ -136,6 +139,7 @@ class FakeQueue:
     def __init__(self) -> None:
         self.enqueued: list[tuple[str, str]] = []  # generation jobs
         self.reviews: list[tuple[str, str]] = []  # resume_review jobs
+        self.answers: list[tuple[str, str]] = []  # assistant jobs (T-303)
         self.alive: set[str] = set()
         self.down = False  # enqueue and is_alive raise DependencyDown
 
@@ -149,6 +153,12 @@ class FakeQueue:
         if self.down:
             raise DependencyDown("queue down")
         self.reviews.append((job_id, user_id))
+        self.alive.add(job_id)
+
+    async def enqueue_assistant(self, *, job_id: str, user_id: str) -> None:
+        if self.down:
+            raise DependencyDown("queue down")
+        self.answers.append((job_id, user_id))
         self.alive.add(job_id)
 
     async def is_alive(self, job_id: str) -> bool:

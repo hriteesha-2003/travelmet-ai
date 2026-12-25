@@ -381,7 +381,10 @@ def test_a_second_review_while_one_runs_is_refused(
     first = review(client, version_id, decision="approve")
     second = review(client, version_id, decision="reject")
     assert (second.status_code, error_code(second)) == (409, "job_active")
-    assert second.json()["error"]["details"] == {"job_id": first.json()["job_id"]}
+    assert second.json()["error"]["details"] == {
+        "job_id": first.json()["job_id"],
+        "type": "resume_review",
+    }
 
 
 def test_with_the_queue_down_the_job_fails_and_nothing_changes(

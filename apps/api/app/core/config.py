@@ -60,6 +60,9 @@ class Settings(BaseSettings):
     # waits for a pause in typing, so a person typing normally stays well under it.
     autocomplete_limit: int = 60
     autocomplete_window_s: int = 60
+    # The trip assistant (T-303, PLAT-09): questions per user per window, every trip.
+    chat_limit: int = 30
+    chat_window_s: int = 3600
     # The demo account may start generations only when this is on (§16.2, §20).
     # Off by default: the public demo shows seeded trips and calls no LLM (AC-13).
     demo_live_generation: bool = False

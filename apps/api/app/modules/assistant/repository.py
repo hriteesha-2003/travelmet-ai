@@ -50,6 +50,13 @@ class ConversationRepository:
             upsert=True,
         )
 
+    async def remove(self, *, user_id: str, trip_id: str, message_id: str) -> None:
+        """Take one message back out: a question no worker will answer (queue down)."""
+        await self._conversations.update_one(
+            {"user_id": user_id, "trip_id": trip_id},
+            {"$pull": {"messages": {"id": message_id}}},
+        )
+
 
 def get_conversation_repo(db: DbDep) -> ConversationRepository:
     return ConversationRepository(db)

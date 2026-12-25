@@ -24,6 +24,7 @@ from pydantic import BaseModel, ConfigDict
 
 from app.assistant.context import AssistantContext
 from app.llm.base import Message
+from app.modules.assistant.schemas import MAX_QUESTION_CHARS
 from app.modules.trips.options import BudgetBand, Interest, Pace, StayTier, Style, Transport
 from app.modules.users.schemas import AccessFlag
 from app.planning.budget import format_money
@@ -31,7 +32,6 @@ from app.planning.privacy import scrub_notes
 
 MAX_TURNS = 8  # earlier messages sent with a question
 MAX_TURN_CHARS = 600  # each
-MAX_QUESTION_CHARS = 1000
 
 CHOOSE_PROMPT = """You are the trip assistant in Travelmet, a travel planner. A traveller \
 asks about their trip. Before anyone answers, decide which lookups would help:

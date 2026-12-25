@@ -8,7 +8,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.llm.metrics import LlmSummary
 from app.planning.workflow import Modifier
 
-JobType = Literal["generate", "resume_review", "regenerate"]  # P1 adds assistant
+# "assistant": one answer from the trip assistant (T-303); it never changes the trip.
+JobType = Literal["generate", "resume_review", "regenerate", "assistant"]
 JobState = Literal["queued", "running", "succeeded", "failed", "cancelled"]
 ACTIVE_STATES: tuple[JobState, ...] = ("queued", "running")
 
@@ -25,6 +26,7 @@ EventType = Literal[
     "job.succeeded",
     "job.failed",
     "job.cancelled",
+    "assistant.delta",  # the next piece of the assistant's answer, in data.text (T-303)
 ]
 # After one of these the job writes nothing more, and a stream ends.
 TERMINAL_EVENTS: frozenset[str] = frozenset(
@@ -58,6 +60,7 @@ class JobError(BaseModel):
 class JobResult(BaseModel):
     version_id: str | None
     decision: Literal["approve", "reject"] | None = None  # resume_review jobs (T-130)
+    message_id: str | None = None  # assistant jobs: the reply saved in the chat (T-303)
 
 
 class Job(BaseModel):

@@ -44,8 +44,8 @@ from app.modules.jobs.queue import JobQueue
 from app.modules.jobs.repository import ActiveJobExists, JobRepository
 from app.modules.jobs.service import (
     QUEUE_DOWN_ERROR,
+    busy,
     end_job,
-    job_active,
     settle_if_lost,
     start_regeneration,
 )
@@ -181,7 +181,7 @@ async def start_review(
     active = await jobs.active_for_trip(user_id=user_id, trip_id=trip_id)
     active = await settle_if_lost(jobs, trips, events, queue, active, now)
     if active is not None:
-        raise job_active(str(active["_id"]))
+        raise busy(active)
 
     oid = ObjectId()
     job_id = str(oid)
@@ -212,8 +212,7 @@ async def start_review(
     try:
         await jobs.insert(doc)
     except ActiveJobExists:  # another request for this trip won the race
-        raced = await jobs.active_for_trip(user_id=user_id, trip_id=trip_id)
-        raise job_active(str(raced["_id"]) if raced else "") from None
+        raise busy(await jobs.active_for_trip(user_id=user_id, trip_id=trip_id)) from None
     await events.append(
         user_id=user_id, job_id=job_id, type="job.queued", message=QUEUED[body.decision], now=now
     )

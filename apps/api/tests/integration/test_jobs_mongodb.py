@@ -110,6 +110,22 @@ def test_a_page_of_trips_finds_its_active_jobs() -> None:
     asyncio.run(with_db(active_jobs_of_trips))
 
 
+async def an_answer_is_not_planning(db: Database) -> None:
+    """T-303: an assistant job holds the trip's one active slot, but a trip being
+    answered about isn't listed as being planned."""
+    jobs = JobRepository(db)
+    answering = await jobs.insert({**job_doc("trip_a"), "type": "assistant"})
+    with pytest.raises(ActiveJobExists):
+        await jobs.insert(job_doc("trip_a"))  # no plan while it answers
+    assert await jobs.active_for_trips(user_id="u1", trip_ids=["trip_a"]) == {}
+    active = await jobs.active_for_trip(user_id="u1", trip_id="trip_a")
+    assert active is not None and str(active["_id"]) == answering
+
+
+def test_an_assistant_job_blocks_planning_but_is_not_planning() -> None:
+    asyncio.run(with_db(an_answer_is_not_planning))
+
+
 async def claim_and_finish(db: Database) -> None:
     jobs = JobRepository(db)
     job_id = await jobs.insert(job_doc("trip_c"))
@@ -227,7 +243,7 @@ def test_job_survives_api_restart_and_second_request_is_409() -> None:
             second = after.post(f"/api/v1/trips/{trip_id}/generate", headers=headers)
             assert second.status_code == 409
             assert second.json()["error"]["code"] == "job_active"
-            assert second.json()["error"]["details"] == {"job_id": job_id}
+            assert second.json()["error"]["details"] == {"job_id": job_id, "type": "generate"}
 
             trip = after.get(f"/api/v1/trips/{trip_id}", headers=headers)
             assert trip.json()["status"] == "planning"

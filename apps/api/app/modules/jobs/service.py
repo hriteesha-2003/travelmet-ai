@@ -65,6 +65,7 @@ logger = logging.getLogger(__name__)
 # A job younger than this is never called lost: it may be between "saved" and "queued".
 LOST_GRACE = timedelta(seconds=60)
 LOST_ERROR = {"code": "job_lost", "message": "Planning stopped unexpectedly. Try again."}
+LOST_ANSWER = {"code": "job_lost", "message": "The assistant stopped unexpectedly. Ask again."}
 CANCELLED = {"code": "job_cancelled", "message": "Planning cancelled"}  # §17
 # Jobs a user can stop (§13.4). Applying a review decision is short, and stopping it
 # part-way would leave the decision half-recorded.
@@ -76,10 +77,20 @@ RETRY_MS = 3000  # SSE `retry:`: the browser waits 3 s before reconnecting (§13
 LOST_CHECK_S = 15.0  # how often an open stream asks whether its job's worker is gone
 
 
-def job_active(job_id: str) -> AppError:
-    return AppError(
-        409, "job_active", "This trip is already being planned.", details={"job_id": job_id}
+def job_active(job_id: str, job_type: str = "generate") -> AppError:
+    """409 for a trip with a job under way: its id, so the UI can follow it, and its
+    type, since an assistant answer (T-303) is no plan to follow."""
+    message = (
+        "The assistant is still answering a question about this trip. Try again in a moment."
+        if job_type == "assistant"
+        else "This trip is already being planned."
     )
+    return AppError(409, "job_active", message, details={"job_id": job_id, "type": job_type})
+
+
+def busy(job: Document | None) -> AppError:
+    """`job_active` for the job found active (or for none: a race already settled)."""
+    return job_active(str(job["_id"]), str(job.get("type", "generate"))) if job else job_active("")
 
 
 def rate_limited(retry_after_s: int) -> AppError:
@@ -163,13 +174,14 @@ async def end_job(
         only_from=only_from,
     )
     if ended:
-        await trips.set_status(
-            user_id=job["user_id"],
-            trip_id=job["trip_id"],
-            status=job.get("trip_status_before", "draft"),
-            only_if="planning",
-            now=now,
-        )
+        if job.get("type") != "assistant":  # an answer never changed the trip (T-303)
+            await trips.set_status(
+                user_id=job["user_id"],
+                trip_id=job["trip_id"],
+                status=job.get("trip_status_before", "draft"),
+                only_if="planning",
+                now=now,
+            )
         await events.append(
             user_id=job["user_id"],
             job_id=str(job["_id"]),
@@ -201,7 +213,8 @@ async def settle_if_lost(
     except DependencyDown:
         return job
     logger.warning("job_lost", extra={"job_id": str(job["_id"]), "user_id": job["user_id"]})
-    await end_job(jobs, trips, events, job, error=LOST_ERROR, now=now)
+    lost = LOST_ANSWER if job.get("type") == "assistant" else LOST_ERROR
+    await end_job(jobs, trips, events, job, error=lost, now=now)
     return None
 
 
@@ -251,7 +264,7 @@ async def start_generation(
     active = await jobs.active_for_trip(user_id=user_id, trip_id=trip_id)
     active = await settle_if_lost(jobs, trips, events, queue, active, now)
     if active is not None:
-        raise job_active(str(active["_id"]))
+        raise busy(active)
 
     if daily_cap == 0:
         raise generation_off()
@@ -301,8 +314,7 @@ async def start_generation(
         await jobs.insert(doc)
     except ActiveJobExists:  # another request for this trip won the race
         await give_back()
-        raced = await jobs.active_for_trip(user_id=user_id, trip_id=trip_id)
-        raise job_active(str(raced["_id"]) if raced else "") from None
+        raise busy(await jobs.active_for_trip(user_id=user_id, trip_id=trip_id)) from None
     await trips.set_status(user_id=user_id, trip_id=trip_id, status="planning", now=now)
     # Before enqueueing, so it is always seq 1: a quick worker can't write job.started first.
     await events.append(
@@ -401,8 +413,13 @@ async def get_job(
     return to_job(doc, listed)
 
 
-def not_cancellable() -> AppError:
-    return AppError(409, "job_not_cancellable", "Recording a decision can't be cancelled.")
+def not_cancellable(job_type: str = "resume_review") -> AppError:
+    message = (
+        "An answer can't be stopped part-way."
+        if job_type == "assistant"
+        else "Recording a decision can't be cancelled."
+    )
+    return AppError(409, "job_not_cancellable", message)
 
 
 async def cancel_job(
@@ -430,7 +447,7 @@ async def cancel_job(
         raise not_found("job")
     if doc["status"] in ACTIVE_STATES:
         if doc["type"] not in CANCELLABLE:
-            raise not_cancellable()
+            raise not_cancellable(doc["type"])
         ended = await end_job(
             jobs, trips, events, doc, error=CANCELLED, now=now, status="cancelled",
             only_from=("queued",),

@@ -38,6 +38,7 @@ from app.planning.rules import MAX_PLACE_NAME, MAX_TAG_TEXT
 logger = logging.getLogger(__name__)
 
 ToolName = Literal["itinerary", "budget", "weather", "nearby_places"]
+Status = Literal["ok", "unavailable"]
 TOOL_NAMES: tuple[ToolName, ...] = get_args(ToolName)
 Kind = Literal["food", "attraction"]
 MAX_CALLS = 3  # lookups per question
@@ -140,7 +141,7 @@ def offered_by(context: AssistantContext) -> Offered:
 @dataclass(frozen=True)
 class ToolResult:
     call: ToolCall
-    status: Literal["ok", "unavailable"]
+    status: Status
     data: dict[str, Any]  # what the model is shown
     reason: str | None = None  # a stable code, when unavailable
     notice: str | None = None  # the sentence the traveller sees, when unavailable

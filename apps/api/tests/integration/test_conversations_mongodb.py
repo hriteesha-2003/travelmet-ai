@@ -48,6 +48,14 @@ async def exercise(db: Database) -> None:
     ttl = (await collection.index_information())["inactive_ttl"]
     assert ttl["expireAfterSeconds"] == 180 * 24 * 3600
 
+    # T-303: a question no worker will answer is taken back out, and only that one.
+    await repo.remove(user_id="alice", trip_id="t2", message_id="m2")
+    await repo.remove(user_id="bob", trip_id="t1", message_id="m0")  # not Bob's: no change
+    emptied = await repo.get(user_id="alice", trip_id="t2")
+    assert emptied is not None and emptied["messages"] == []
+    still = await repo.get(user_id="bob", trip_id="t1")
+    assert still is not None and [m["id"] for m in still["messages"]] == ["m1"]
+
 
 def test_conversations_are_one_per_trip_and_user_and_capped() -> None:
     async def run() -> None:

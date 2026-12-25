@@ -67,6 +67,7 @@ To add one, copy the shape of the latest, number it next, and list it here:
 | [0055](0055-long-trips-behind-an-evaluation-gate.md) | 8–14 day trips behind an evaluation gate |
 | [0056](0056-assistant-conversations.md) | Assistant conversations |
 | [0057](0057-assistant-graph-and-read-only-tools.md) | The assistant's graph and read-only tools |
+| [0058](0058-asking-the-assistant.md) | Asking the assistant: a job, streamed events and the chat limit |
 
 ## The final decisions of §25
 

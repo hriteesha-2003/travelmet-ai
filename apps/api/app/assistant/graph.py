@@ -31,8 +31,10 @@ from app.assistant.context import AssistantContext
 from app.assistant.prompt import answer_messages, choose_messages
 from app.assistant.tools import (
     LABEL,
+    Status,
     ToolCall,
     ToolChoice,
+    ToolName,
     ToolResult,
     Tools,
     choice_schema,
@@ -78,8 +80,8 @@ class AssistantState(TypedDict, total=False):
 
 @dataclass(frozen=True)
 class ToolUse:
-    name: str
-    status: str  # ok or unavailable
+    name: ToolName
+    status: Status
     reason: str | None = None
 
 

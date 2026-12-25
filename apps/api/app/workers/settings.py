@@ -4,14 +4,17 @@ Start a worker:   arq app.workers.settings.WorkerSettings
 Health check:     arq --check app.workers.settings.WorkerSettings
 
 Jobs: `ping` (queue check, T-002), `generate_trip` (one planning run, T-119), which
-runs the planning graph (T-121) with its checkpoints in MongoDB, and `resume_review`
-(the user's decision, T-130), which resumes that graph.
+runs the planning graph (T-121) with its checkpoints in MongoDB, `resume_review`
+(the user's decision, T-130), which resumes that graph, and `answer_question` (one
+answer from the trip assistant, T-303), which runs the assistant's graph.
 """
 
 from typing import Any, ClassVar
 
 from arq.connections import RedisSettings
 
+from app.assistant.graph import AssistantGraph
+from app.assistant.tools import Tools
 from app.core.clock import system_clock
 from app.core.config import get_settings
 from app.core.db import make_client
@@ -25,14 +28,17 @@ from app.integrations.weather import OpenMeteoWeather
 from app.integrations.wiki import WikiSource
 from app.llm.calls import LlmClient, MongoCallLog
 from app.llm.factory import make_llm_provider
+from app.modules.assistant.repository import ConversationRepository
 from app.modules.destinations.repository import DestinationRepository
 from app.modules.itinerary.repository import VersionRepository
 from app.modules.jobs.events import EventStore, RedisDoorbell
 from app.modules.jobs.repository import JobRepository
 from app.modules.trips.repository import TripRepository
+from app.modules.users.preferences_repository import PreferencesRepository
 from app.planning.checkpointer import MongoCheckpointer
 from app.planning.deps import Services
 from app.planning.graph import GraphWorkflow
+from app.workers.assistant import AssistantJobDeps, answer_question
 from app.workers.generation import GenerationDeps, generate_trip, resume_review
 from app.workers.jobs import ping
 
@@ -52,9 +58,10 @@ async def startup(ctx: dict[str, Any]) -> None:
     http = ctx["http"] = make_http_client(settings)
     cache = MongoCache(db)
     trips = TripRepository(db)
+    versions = VersionRepository(db)
     services = Services(
         trips=trips,
-        versions=VersionRepository(db),
+        versions=versions,
         destinations=DestinationRepository(db),
         places=OverpassPlaces(client=http, cache=cache, settings=settings),
         weather=OpenMeteoWeather(client=http, cache=cache, settings=settings),
@@ -65,12 +72,34 @@ async def startup(ctx: dict[str, Any]) -> None:
         default_radius_m=settings.places_radius_m,
         wiki=WikiSource(client=http, cache=cache, settings=settings),
     )
+    jobs = JobRepository(db)
+    # Rings go out on the worker's own Redis connection; only the API listens.
+    events = EventStore(db, RedisDoorbell(ctx["redis"]))
     ctx["generation"] = GenerationDeps(
-        jobs=JobRepository(db),
+        jobs=jobs,
         trips=trips,
-        # Rings go out on the worker's own Redis connection; only the API listens.
-        events=EventStore(db, RedisDoorbell(ctx["redis"])),
+        events=events,
         workflow=GraphWorkflow(services, MongoCheckpointer(db)),
+        clock=system_clock,
+        timeout_s=settings.job_timeout_s,
+    )
+    # The assistant looks things up with the planner's adapters, so their caches serve both.
+    ctx["assistant"] = AssistantJobDeps(
+        jobs=jobs,
+        trips=trips,
+        versions=versions,
+        preferences=PreferencesRepository(db),
+        conversations=ConversationRepository(db),
+        events=events,
+        graph=AssistantGraph(),
+        llm=services.llm,
+        tools=Tools(
+            places=services.places,
+            weather=services.weather,
+            datasets=services.destinations,
+            default_radius_m=settings.places_radius_m,
+            clock=system_clock,
+        ),
         clock=system_clock,
         timeout_s=settings.job_timeout_s,
     )
@@ -82,7 +111,7 @@ async def shutdown(ctx: dict[str, Any]) -> None:
 
 
 class WorkerSettings:
-    functions: ClassVar[list[Any]] = [ping, generate_trip, resume_review]
+    functions: ClassVar[list[Any]] = [ping, generate_trip, resume_review, answer_question]
     on_startup = startup
     on_shutdown = shutdown
     redis_settings = redis_settings()

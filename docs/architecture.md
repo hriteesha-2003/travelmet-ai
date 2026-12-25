@@ -133,6 +133,10 @@ sequenceDiagram
    - A `needs_review` version needs `acknowledge_issues: true` to be approved (ADR
      0017).
 
+The trip assistant runs the same way (ADR 0058): a question queues an `assistant` job,
+and its answer arrives as `assistant.delta` events on the same stream. An answer
+never changes the trip; a change goes through Apply.
+
 Status words follow §11.2:
 - **Trips:** `draft`, `planning`, `in_review`, `approved`.
 - **Versions:** `proposed`, `needs_review`, `approved`, `rejected`, `superseded`.

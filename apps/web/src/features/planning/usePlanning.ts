@@ -44,11 +44,14 @@ export function useJobProgress(jobId: string) {
   return { progress, job, error, polling };
 }
 
-/** The job a 409 `job_active` names: the trip is already being planned (§13.4). */
+/**
+ * The job a 409 `job_active` names: the trip is already being planned (§13.4). Not
+ * an assistant answer (T-303): that is no plan to follow, so its message is shown.
+ */
 function activeJobOf(error: unknown): string | null {
   if (!(error instanceof ApiError) || error.code !== "job_active") return null;
-  const jobId = error.details.job_id;
-  return typeof jobId === "string" ? jobId : null;
+  const { job_id: jobId, type } = error.details;
+  return type !== "assistant" && typeof jobId === "string" ? jobId : null;
 }
 
 /**
