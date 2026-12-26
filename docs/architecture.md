@@ -303,7 +303,7 @@ React with TypeScript, Tailwind and shadcn/ui on Radix. Routes are in
 - **Checks:**
   - axe on every P0 screen and contrast from the tokens (ADR 0030, and
     [accessibility.md](accessibility.md));
-  - no sideways scroll at 360 px in headless Chrome (ADR 0031).
+  - no sideways scroll at 360, 768 and 1280 px in headless Chrome (ADR 0031, AC-16).
 
 **Shared fixtures.** `packages/contracts/fixtures/itinerary/` holds golden plans.
 The API's schema tests validate them, and the web tests render them, so both sides

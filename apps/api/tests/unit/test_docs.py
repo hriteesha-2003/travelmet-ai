@@ -20,6 +20,7 @@ DOCS = [
     ROOT / "docs/security.md",
     ROOT / "docs/performance.md",
     ROOT / "docs/assumptions.md",
+    ROOT / "docs/acceptance.md",
     ROOT / "docs/walkthrough.md",
     ROOT / "docs/adr/README.md",
     ROOT / "data/demo/README.md",

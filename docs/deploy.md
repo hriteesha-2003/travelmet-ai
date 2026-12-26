@@ -73,7 +73,7 @@ user per minute.
 ## Release (§20.4)
 
 1. **CI green** on the commit you deploy: lint, types, unit and integration tests,
-   the robustness evaluation, the layout check at 360 px, and the axe checks.
+   the robustness evaluation, the layout check at 360, 768 and 1280 px, and the axe checks.
 2. **Release checklist**, by hand:
    - a local end-to-end run with Ollama;
    - the keyboard pass in `docs/accessibility.md`, with the result recorded there.
