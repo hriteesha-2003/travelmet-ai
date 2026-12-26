@@ -78,6 +78,7 @@ To add one, copy the shape of the latest, number it next, and list it here:
 | [0066](0066-landing-page-photos-and-first-load.md) | The full landing page, its photos and the first load |
 | [0067](0067-mumbai-and-bangkok-through-the-audit.md) | Mumbai and Bangkok, added through the audit |
 | [0068](0068-final-evaluation-against-the-m2-code.md) | The final evaluation, compared with the M2 code |
+| [0069](0069-wikimedia-rate-limits.md) | Staying within Wikimedia's rate limits |
 
 ## The final decisions of §25
 

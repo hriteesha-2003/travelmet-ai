@@ -35,7 +35,7 @@ host can't proxy at all, use the web image.
 | `REDIS_URL` | From Upstash (`rediss://…`). |
 | `WEB_ORIGINS` | The public web origin as JSON, e.g. `["https://travelmet.example.com"]`. It is used for CORS and the CSRF check on refresh and logout. In production, startup refuses any origin that isn't https. |
 | `COOKIE_SECURE` | `true`. Startup refuses `false` in production. |
-| `CONTACT_EMAIL` | The **operator's** contact address, sent in the User-Agent to Photon, Overpass, OSRM and the other public services (DATA-12). Choose it yourself. |
+| `CONTACT_EMAIL` | The **operator's** contact address, sent in the User-Agent to Photon, Overpass, OSRM and the other public services (DATA-12). Choose it yourself. Set it if planning is on: without a contact, Wikimedia answered 429 after about ten requests in a minute, so most stops lose their description and photo (ADR 0069). |
 | `LLM_DAILY_GENERATION_CAP` | `0`: planning off (§20.1). Set a number only with a hosted LLM that has a hard spend cap. Then also set `LLM_PROVIDER`, `LLM_MODEL`, `LLM_BASE_URL` and `LLM_API_KEY`, and run the worker. |
 | `DEMO_LIVE_GENERATION` | `false` (the default). The demo account stays read-only. |
 

@@ -12,12 +12,19 @@ with a `wikidata` tag:
   no photo. Never a guess (`allowed_licence`).
 
 It never raises: a failure, or nothing found, gives None, and the stop shows its OSM
-facts only (§8.3 fallback). Answers are cached for 30 days.
+facts only (§8.3 fallback). Complete answers are cached for 30 days; one that lost a
+part to a failure is used once and not kept.
+
+Wikimedia's limits (ADR 0069): at most 200 requests a minute, below 5 a second. After a
+429 nothing is sent to Wikimedia for a minute, and those stops go without.
 """
 
 import html
 import logging
 import re
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import quote
@@ -41,6 +48,8 @@ UPLOAD_HOST = "https://upload.wikimedia.org/"
 THUMB_HOST = "https://thumb.wikimedia.org/"
 TTL = timedelta(days=30)
 TIMEOUT_S, RETRIES, BACKOFF_S = 8.0, 1, 0.5
+MIN_INTERVAL_S = 0.3  # 200 a minute at most: Wikimedia's limit for an identified client
+PAUSE_S = 60.0  # after a 429: the limits are per minute; a retry must wait 5 s or more
 QID = re.compile(r"^Q[1-9][0-9]{0,11}$")
 MAX_TEXT = 600  # the excerpt is cut at a sentence end, never rewritten (§8.9)
 THUMB_WIDTH = 640
@@ -79,12 +88,28 @@ def _excerpt(text: str) -> str:
     return cut[: end + 1] if end > 0 else cut.rstrip() + "…"
 
 
+@dataclass
+class _Attempt:
+    """Whether any request for one item failed: its answer is then not cached."""
+
+    failed: bool = False
+
+
 class WikiSource:
-    def __init__(self, *, client: httpx.AsyncClient, cache: Cache, settings: Settings) -> None:
+    def __init__(
+        self,
+        *,
+        client: httpx.AsyncClient,
+        cache: Cache,
+        settings: Settings,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
         self._client = client
         self._cache = cache
         self._settings = settings
-        self._throttle = Throttle(0.2)
+        self._throttle = Throttle(MIN_INTERVAL_S)
+        self._clock = clock
+        self._paused_until = 0.0
 
     async def about(self, qid: str) -> About | None:
         if not QID.match(qid):
@@ -96,23 +121,31 @@ class WikiSource:
                 return About.model_validate(cached)
             except ValidationError:
                 logger.warning("wiki_cache_entry_invalid")
-        found = await self._fetch(qid)
+        if self._paused():
+            return None  # rate limited a moment ago: not asked, tried again next time
+        attempt = _Attempt()
+        found = await self._fetch(qid, attempt)
         if found is None:
             return None
-        await self._cache.set(key, provider=PROVIDER, value=found.model_dump(mode="json"), ttl=TTL)
+        if not attempt.failed:
+            value = found.model_dump(mode="json")
+            await self._cache.set(key, provider=PROVIDER, value=value, ttl=TTL)
         return found
 
-    async def _fetch(self, qid: str) -> About | None:
+    def _paused(self) -> bool:
+        return self._clock() < self._paused_until
+
+    async def _fetch(self, qid: str, attempt: _Attempt) -> About | None:
         params = [("action", "wbgetentities"), ("ids", qid), ("format", "json"),
                   ("props", "descriptions|claims|sitelinks"), ("languages", "en"),
                   ("sitefilter", "enwiki")]  # fmt: skip
-        raw = await self._get(WIKIDATA, params)
+        raw = await self._get(WIKIDATA, params, attempt)
         if raw is None:
             return None  # a failure: not cached, tried again next time
         entity = (raw.get("entities") or {}).get(qid) or {}
         now = datetime.now(UTC).replace(microsecond=0)
         title = ((entity.get("sitelinks") or {}).get("enwiki") or {}).get("title")
-        description = await self._summary(title, now) if title else None
+        description = await self._summary(title, now, attempt) if title else None
         if description is None:
             short = ((entity.get("descriptions") or {}).get("en") or {}).get("value")
             if short:
@@ -134,11 +167,11 @@ class WikiSource:
         if claims:
             value = ((claims[0].get("mainsnak") or {}).get("datavalue") or {}).get("value")
             filename = value if isinstance(value, str) else None
-        photo = await self._photo(filename, now) if filename else None
+        photo = await self._photo(filename, now, attempt) if filename else None
         return About(description=description, photo=photo)
 
-    async def _summary(self, title: str, now: datetime) -> Description | None:
-        raw = await self._get(SUMMARY + quote(title.replace(" ", "_"), safe=""), [])
+    async def _summary(self, title: str, now: datetime, attempt: _Attempt) -> Description | None:
+        raw = await self._get(SUMMARY + quote(title.replace(" ", "_"), safe=""), [], attempt)
         if raw is None or raw.get("type") not in ("standard", None):
             return None  # a disambiguation page or an error: no excerpt
         text = raw.get("extract")
@@ -172,11 +205,11 @@ class WikiSource:
             url = UPLOAD_HOST + url.removeprefix(THUMB_HOST)
         return url if url.startswith(UPLOAD_HOST) else None
 
-    async def _photo(self, filename: str, now: datetime) -> Photo | None:
+    async def _photo(self, filename: str, now: datetime, attempt: _Attempt) -> Photo | None:
         params = [("action", "query"), ("titles", f"File:{filename}"), ("prop", "imageinfo"),
                   ("iiprop", "url|extmetadata"), ("iiurlwidth", str(THUMB_WIDTH)),
                   ("format", "json")]  # fmt: skip
-        raw = await self._get(COMMONS, params)
+        raw = await self._get(COMMONS, params, attempt)
         pages = ((raw or {}).get("query") or {}).get("pages") or {}
         for page in pages.values():
             info = (page.get("imageinfo") or [{}])[0]
@@ -202,12 +235,21 @@ class WikiSource:
             )  # fmt: skip
         return None
 
-    async def _get(self, url: str, params: list[tuple[str, str]]) -> dict[str, Any] | None:
+    async def _get(
+        self, url: str, params: list[tuple[str, str]], attempt: _Attempt
+    ) -> dict[str, Any] | None:
+        if self._paused():
+            attempt.failed = True
+            return None
         raw = await get_json(self._client, url, provider=PROVIDER, params=params,
                              timeout_s=TIMEOUT_S, retries=RETRIES, backoff_s=BACKOFF_S,
-                             throttle=self._throttle)  # fmt: skip
+                             throttle=self._throttle, retry_rate_limited=False)  # fmt: skip
         if isinstance(raw, Unavailable) or not isinstance(raw, dict):
-            if isinstance(raw, Unavailable):
+            attempt.failed = True
+            if isinstance(raw, Unavailable) and raw.reason == "provider_rate_limited":
+                self._paused_until = self._clock() + PAUSE_S
+                logger.warning("wiki_rate_limited", extra={"pause_s": PAUSE_S})
+            elif isinstance(raw, Unavailable):
                 logger.info("wiki_unavailable", extra={"reason": raw.reason})
             return None
         return raw
