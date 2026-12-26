@@ -5,6 +5,11 @@ while decoding. The assistant's plain-text answers stream as NDJSON lines (T-302
 `think: false` turns off the reasoning preamble of thinking models
 such as qwen3, which would otherwise spend minutes of CPU time before the JSON
 (spike A-08). Docs: https://github.com/ollama/ollama/blob/main/docs/api.md
+
+Every request names its context window (`num_ctx`, LLM_CONTEXT_TOKENS). Without it
+Ollama uses its own default, 4096 tokens on a machine with no GPU, and a longer prompt
+is cut to fit with only a warning in the server's log: the model then plans from part
+of its instructions and part of the candidates (ADR 0070).
 """
 
 import json
@@ -30,10 +35,13 @@ NAME = "ollama"
 
 
 class OllamaProvider:
-    def __init__(self, transport: Transport, *, base_url: str, model: str) -> None:
+    def __init__(
+        self, transport: Transport, *, base_url: str, model: str, context_tokens: int | None = None
+    ) -> None:
         self._transport = transport
         self._url = f"{base_url.rstrip('/')}/api/chat"
         self._model = model
+        self._context_tokens = context_tokens
 
     @property
     def name(self) -> str:
@@ -120,6 +128,8 @@ class OllamaProvider:
             model_options["seed"] = opts.seed
         if opts.max_output_tokens is not None:
             model_options["num_predict"] = opts.max_output_tokens
+        if self._context_tokens is not None:
+            model_options["num_ctx"] = self._context_tokens
         return {
             "model": self._model,
             "messages": [{"role": m.role, "content": m.content} for m in messages],

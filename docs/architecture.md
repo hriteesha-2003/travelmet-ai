@@ -334,6 +334,16 @@ traveller would enter it, and the outcome it must reach.
   overwritten. The report is generated from the latest full run, compared with the
   one before it, and never edited by hand. **No baseline has been run yet**, so there
   are no quality numbers.
+- **The model server.** Start Ollama with a 16K-token default window, so code that
+  sends no `num_ctx` (the M2 code) gets the same window as code that does (ADR 0070),
+  and with one request at a time:
+
+  ```bash
+  OLLAMA_CONTEXT_LENGTH=16384 OLLAMA_NUM_PARALLEL=1 ollama serve
+  ```
+
+  Short of memory, add `OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0`, which
+  halves the cache. Use the same settings for every run a report compares.
 - **Two suites run only when asked for.** They run like the quality suite, but never
   in the default run:
   - **Long trips, E31–E33** (`eval/long-trips.yaml`, `--suite long`): 8–14 days

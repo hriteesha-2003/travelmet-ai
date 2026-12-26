@@ -46,6 +46,11 @@ class Settings(BaseSettings):
     # qwen3:8b ~325 s. The default dev model is still to be confirmed.
     llm_model: str = "qwen3:4b"
     llm_base_url: str = "http://localhost:11434"
+    # Ollama only: the context window asked for (`num_ctx`), the prompt and the reply
+    # together. Without it, Ollama's default (4096 tokens with no GPU) cut 4,445- and
+    # 6,258-token Planner prompts without an error (ADR 0070). Unset: the server's
+    # default (OLLAMA_CONTEXT_LENGTH).
+    llm_context_tokens: int | None = Field(default=16384, ge=2048)
     llm_timeout_s: float = 300.0
     llm_api_key: SecretStr | None = None  # hosted providers only; never logged
     # Connection errors, 429 and 5xx are retried (§13.3: 2 transport retries). A timeout

@@ -46,6 +46,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434}
       LLM_MODEL: ${LLM_MODEL:-qwen3:4b}
+      LLM_CONTEXT_TOKENS: ${LLM_CONTEXT_TOKENS:-16384}
       # Empty = a random key per start (sign-ins end when the container restarts).
       JWT_SECRET: ${JWT_SECRET:-}
     extra_hosts:
@@ -65,6 +66,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434}
       LLM_MODEL: ${LLM_MODEL:-qwen3:4b}
+      LLM_CONTEXT_TOKENS: ${LLM_CONTEXT_TOKENS:-16384}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     healthcheck:

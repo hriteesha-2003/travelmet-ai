@@ -303,6 +303,19 @@ def test_ollama_defaults_send_only_temperature(client: httpx.AsyncClient) -> Non
     assert json.loads(route.calls.last.request.content)["options"] == {"temperature": 0.2}
 
 
+@respx.mock
+def test_ollama_asks_for_the_configured_context_window(client: httpx.AsyncClient) -> None:
+    """ADR 0070: without `num_ctx`, Ollama's 4096-token default cuts a Planner prompt."""
+    route = respx.post(f"{OLLAMA}/api/chat").respond(json=ollama_ok(ANSWER, False))
+    provider = make_llm_provider(Settings(app_env="test", llm_base_url=OLLAMA), client)
+    run(provider.generate_structured(MESSAGES, SCHEMA))
+    assert json.loads(route.calls.last.request.content)["options"]["num_ctx"] == 16384
+
+    unset = Settings(app_env="test", llm_base_url=OLLAMA, llm_context_tokens=None)
+    run(make_llm_provider(unset, client).generate_structured(MESSAGES, SCHEMA))
+    assert "num_ctx" not in json.loads(route.calls.last.request.content)["options"]
+
+
 # --- OpenAI-compatible wire format -------------------------------------------------------
 
 

@@ -24,8 +24,9 @@ You need:
 - **Git.**
 - **Docker** with Compose: Docker Desktop on Windows or macOS, Docker Engine on Linux.
 - **[Ollama](https://ollama.com)** running on your machine, with a model pulled. The
-  default is `qwen3:4b`. About 8 GB of free memory is enough for a 4-bit 4–8B model;
-  a GPU or Apple Silicon makes it faster.
+  default is `qwen3:4b`. About 8 GB of free memory is enough for a 4-bit 4–8B model
+  with the 16K-token window the app asks for (`LLM_CONTEXT_TOKENS`, ADR 0070); a GPU
+  or Apple Silicon makes it faster.
 
 ```bash
 git clone <this repository> travelmet-ai
