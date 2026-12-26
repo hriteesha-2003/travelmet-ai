@@ -171,7 +171,7 @@ def quality(records: list[Record], api_calls: dict[str, list[int]] | None) -> li
             "share",
             0,
             "description fields shown",
-            "V1 itineraries show no place descriptions",
+            "evaluation runs plan without Wikipedia, so no stop has one to count",
         )
     )
     for provider, (attempts, successes) in sorted((api_calls or {}).items()):

@@ -2,7 +2,9 @@
 
 The report says what was measured, on what model and hardware, and what was not. It
 has a table per metric group, the failures with where to find each run's trace, and
-a comparison with the previous run. Weak results are printed as they are (§19.4).
+a comparison with an earlier run: the previous one, or a named one such as the M2
+baseline (T-414). The comparison covers only the cases both runs have, and says when
+something besides the code changed. Weak results are printed as they are (§19.4).
 """
 
 from __future__ import annotations
@@ -18,6 +20,28 @@ from app.llm.metrics import LlmSummary, summarise
 Results = dict[str, Any]
 RATED_PLANS = 10  # §19.3: the developer rates 10 sampled plans, 1–5
 SAMPLE_SEED = 19  # the same results always sample the same plans
+NOT_RUN = {"not_curated": "the destination isn't marked Curated yet (§8.8 step 5)"}
+
+# What must match for a change between two runs to be the code's (§19.4 step 2). The
+# prompt version is the code's own, so it may differ.
+SETTINGS = (
+    ("provider", "Provider"),
+    ("model", "Model"),
+    ("quantisation", "Quantisation"),
+    ("parameter_size", "Parameters"),
+    ("temperature", "Temperature"),
+    ("seed", "Seed"),
+    ("mode", "Data"),
+    ("fixtures", "Recordings"),
+)
+MACHINE = (
+    ("machine", "Machine"),
+    ("cpu", "CPU"),
+    ("cores", "Cores"),
+    ("memory", "Memory"),
+    ("gpu", "GPU"),
+)
+PROMPT = "Prompt version"
 
 
 def fmt(value: float | None, unit: str) -> str:
@@ -47,15 +71,11 @@ def render(
     source: str,
     previous: Results | None = None,
     previous_source: str | None = None,
+    previous_name: str = "the previous run",
 ) -> str:
     config, runs = results["config"], results.get("quality", [])
     robust = results.get("robustness", [])
     metrics = quality(runs, results.get("api_calls")) if runs else []
-    before = (
-        {m.key: m for m in quality(previous.get("quality", []), previous.get("api_calls"))}
-        if previous and previous.get("quality")
-        else {}
-    )
     out: list[str] = []
     add = out.append
     add("# Evaluation report")
@@ -73,6 +93,8 @@ def render(
         + (" (with uncommitted changes)" if results.get("dirty") else "")
     )
     add(f"- **Data:** {_mode(config)}")
+    if results.get("suite"):  # results files from before T-414 don't say
+        add(f"- **Asked for:** {_asked(results)}")
     quality_ids = sorted({r["case"] for r in runs})
     add(
         f"- **Quality suite:** {len(quality_ids)} cases, {len(runs)} runs"
@@ -84,6 +106,8 @@ def render(
         if robust
         else "- **Robustness suite:** not run"
     )
+    for reason, ids in _not_run(results).items():
+        add(f"- **Not run:** {', '.join(ids)}: {NOT_RUN.get(reason, reason)}")
     add("")
     add("## Configuration")
     add("")
@@ -95,16 +119,12 @@ def render(
     if metrics:
         add("## Quality metrics (§19.3)")
         add("")
-        add("| Metric | Value | Measured over | Previous | Change |")
-        add("| --- | --- | --- | --- | --- |")
+        add("| Metric | Value | Measured over |")
+        add("| --- | --- | --- |")
         for m in metrics:
-            old = before.get(m.key)
             over = f"{m.n} {m.over}" if m.n else m.over
             note = f" ({m.note})" if m.note else ""
-            add(
-                f"| {m.name}{note} | {fmt(m.value, m.unit)} | {over} | "
-                f"{fmt(old.value, old.unit) if old else '—'} | {change(m, old)} |"
-            )
+            add(f"| {m.name}{note} | {fmt(m.value, m.unit)} | {over} |")
         add("")
         add("Planning latency per node (seconds, over the runs that reached it):")
         add("")
@@ -142,6 +162,10 @@ def render(
             fired = "yes" if r["fired"] == r["faults"] else f"no ({', '.join(r['fired']) or '—'})"
             add(f"| {r['case']} | {r['scenario']} | {result} | {fired} |")
         add("")
+    if previous is not None:
+        out += compared(
+            results, previous, source=previous_source or "the earlier run", name=previous_name
+        )
     if runs:
         add("## Quality cases")
         add("")
@@ -186,9 +210,6 @@ def render(
     add("")
     for line in _not_measured(results, metrics):
         add(f"- {line}")
-    if previous is not None and previous_source:
-        add("")
-        add(f"Compared with [`{previous_source}`](../{previous_source}).")
     add("")
     return "\n".join(out)
 
@@ -197,6 +218,202 @@ def sample(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     planned = [r for r in runs if r.get("status")]
     picked = random.Random(SAMPLE_SEED).sample(planned, min(RATED_PLANS, len(planned)))
     return sorted(picked, key=lambda r: (r["case"], r["run"]))
+
+
+def compared(now: Results, then: Results, *, source: str, name: str) -> list[str]:
+    """This run beside an earlier one (§19.4 step 4; T-414: the M2 baseline). Only the
+    cases both have are compared, each side over its own runs of them."""
+    out = [f"## Compared with {name}", ""]
+    out.append(
+        f"The earlier run: [`{source}`](../{source}), commit `{then['commit']}`"
+        + (" (with uncommitted changes)" if then.get("dirty") else "")
+        + f", started {then['started_at']}. This run: commit `{now['commit']}`"
+        + (" (with uncommitted changes)" if now.get("dirty") else "")
+        + "."
+    )
+    out.append("")
+    out += _settings_compared(now["config"], then["config"])
+    renamed = sorted(
+        case
+        for case, scenario in (now.get("scenarios") or {}).items()
+        if (then.get("scenarios") or {}).get(case, scenario) != scenario
+    )
+    if renamed:
+        out += [
+            f"Cases whose scenario changed between the runs, so compare them with care: "
+            f"{', '.join(renamed)}.",
+            "",
+        ]
+    out += _quality_compared(now, then)
+    out += _robustness_compared(now, then)
+    return out
+
+
+def _settings_compared(now: dict[str, Any], then: dict[str, Any]) -> list[str]:
+    if not (now.get("model_used") and then.get("model_used")):
+        return [
+            "Model settings aren't compared: only a quality run uses the model. The "
+            "robustness suite is deterministic, so its results differ only by the code.",
+            "",
+        ]
+    differ = [
+        (label, then.get(key), now.get(key))
+        for key, label in (*SETTINGS, ("prompt_version", PROMPT))
+        if then.get(key) != now.get(key)
+    ]
+    then_hw, now_hw = then.get("hardware") or {}, now.get("hardware") or {}
+    differ += [
+        (label, then_hw.get(key), now_hw.get(key))
+        for key, label in MACHINE
+        if then_hw.get(key) != now_hw.get(key)
+    ]
+    if not differ:
+        return ["Same model, settings, machine, recordings and prompt.", ""]
+    out = ["| Setting | Before | This run |", "| --- | --- | --- |"]
+    out += [f"| {label} | {_setting(a)} | {_setting(b)} |" for label, a, b in differ]
+    out.append("")
+    others = [label for label, _, _ in differ if label != PROMPT]
+    out.append(
+        f"**Not like for like:** {', '.join(others)} changed as well as the code, so a "
+        "change below can't be put down to the code alone."
+        if others
+        else "Only the prompt changed, and it is part of the code: same model, settings, "
+        "machine and recordings."
+    )
+    out.append("")
+    return out
+
+
+def _quality_compared(now: Results, then: Results) -> list[str]:
+    now_runs, then_runs = now.get("quality", []), then.get("quality", [])
+    now_ids, then_ids = {r["case"] for r in now_runs}, {r["case"] for r in then_runs}
+    shared = sorted(now_ids & then_ids)
+    out = ["### Quality", ""]
+    if not shared:
+        why = (
+            "neither run planned with the model"
+            if not now_ids and not then_ids
+            else "the runs have no quality case in common"
+        )
+        return [*out, f"Not compared: {why}.", ""]
+    out.append(f"Over the {_count(len(shared), 'quality case')} both runs have: {_span(shared)}.")
+    if now_ids - then_ids:
+        out.append(f"Only in this run, so not compared: {_span(sorted(now_ids - then_ids))}.")
+    if then_ids - now_ids:
+        out.append(f"Only in the earlier run: {_span(sorted(then_ids - now_ids))}.")
+    out.append("")
+    before = {m.key: m for m in quality([r for r in then_runs if r["case"] in shared], None)}
+    after = quality([r for r in now_runs if r["case"] in shared], None)
+    out += [
+        "| Metric | Before | This run | Change | Measured over (before / this run) |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for m in after:
+        if m.key.startswith("api"):
+            continue  # how the services did on the day, not the code; see below
+        old = before.get(m.key)
+        out.append(
+            f"| {m.name} | {fmt(old.value, old.unit) if old else 'not measured'} | "
+            f"{fmt(m.value, m.unit)} | {change(m, old)} | {old.n if old else 0} / {m.n} {m.over} |"
+        )
+    out.append("")
+    if now.get("api_calls") or then.get("api_calls"):
+        out += [
+            "External API success rates aren't compared: they describe the services on the "
+            "day of each run, not the code.",
+            "",
+        ]
+    scenarios = now.get("scenarios") or {}
+    out += [
+        "Runs meeting the expected outcome:",
+        "",
+        "| Case | Scenario | Before | This run |",
+        "| --- | --- | --- | --- |",
+    ]
+    for case in shared:
+        a = [r for r in then_runs if r["case"] == case]
+        b = [r for r in now_runs if r["case"] == case]
+        out.append(
+            f"| {case} | {scenarios.get(case, '')} | {sum(r['passed'] for r in a)} of "
+            f"{len(a)} | {sum(r['passed'] for r in b)} of {len(b)} |"
+        )
+    out.append("")
+    return out
+
+
+def _robustness_compared(now: Results, then: Results) -> list[str]:
+    after = {r["case"]: r for r in now.get("robustness", [])}
+    before = {r["case"]: r for r in then.get("robustness", [])}
+    shared = sorted(after.keys() & before.keys())
+    out = ["### Robustness", ""]
+    if not shared:
+        why = (
+            "neither run had the robustness suite"
+            if not after and not before
+            else "the runs have no robustness case in common"
+        )
+        return [*out, f"Not compared: {why}.", ""]
+    then_m = robustness([before[c] for c in shared])
+    now_m = robustness([after[c] for c in shared])
+    out.append(
+        f"Recovery success over the {_count(len(shared), 'robustness case')} both ran: "
+        f"{fmt(then_m.value, 'share')} before, {fmt(now_m.value, 'share')} in this run "
+        f"({change(now_m, then_m)})."
+    )
+    changed = [c for c in shared if before[c]["passed"] != after[c]["passed"]]
+    if not changed:
+        out += ["No case changed its result.", ""]
+        return out
+    out += ["", "| Case | Scenario | Before | This run |", "| --- | --- | --- | --- |"]
+    for c in changed:
+        out.append(
+            f"| {c} | {after[c]['scenario']} | {_outcome(before[c])} | {_outcome(after[c])} |"
+        )
+    out.append("")
+    return out
+
+
+def _outcome(record: dict[str, Any]) -> str:
+    if record["passed"]:
+        return "passed"
+    if record["problems"]:
+        return "failed: " + "; ".join(record["problems"])
+    return "failed: the fault didn't happen"
+
+
+def _count(n: int, thing: str) -> str:
+    return f"{n} {thing}" + ("" if n == 1 else "s")
+
+
+def _setting(value: Any) -> str:
+    if value is None:
+        return "not reported"
+    if isinstance(value, dict):
+        return ", ".join(f"{k} {v}" for k, v in sorted(value.items())) or "none"
+    return str(value)
+
+
+def _span(ids: list[str]) -> str:
+    """E01–E18 when the ids run without a gap, else each one."""
+    numbers = [int(i[1:]) for i in ids]
+    if len(ids) > 2 and numbers == list(range(numbers[0], numbers[0] + len(ids))):
+        return f"{ids[0]}–{ids[-1]}"
+    return ", ".join(ids)
+
+
+def _asked(results: Results) -> str:
+    if results.get("cases"):
+        return "cases " + ", ".join(results["cases"])
+    if results["suite"] == "all":
+        return "the default run, the quality and robustness suites"
+    return f"the {results['suite']} suite"
+
+
+def _not_run(results: Results) -> dict[str, list[str]]:
+    held: dict[str, list[str]] = defaultdict(list)
+    for skipped in results.get("skipped", []):
+        held[skipped["reason"]].append(skipped["case"])
+    return held
 
 
 def _problem(record: dict[str, Any], every: bool = False) -> str:

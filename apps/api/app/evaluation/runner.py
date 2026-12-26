@@ -482,8 +482,8 @@ def _relevance(version: ItineraryVersion, state: PlanState, case: Case) -> dict[
 def _coverage(version: ItineraryVersion, state: PlanState) -> dict[str, list[int]]:
     """[known, shown] per category of displayed field (§19.3 "data-source coverage"):
     budget lines and meal prices (cost), sights' entry fees (fee), each day's weather,
-    each leg's distance and time (route). V1 itineraries show no place descriptions,
-    so that category has nothing to count."""
+    each leg's distance and time (route). Descriptions (T-207) aren't counted: the run
+    plans without Wikipedia, so no stop has one."""
     places = facts_of(state).places
     counts: dict[str, list[int]] = {k: [0, 0] for k in ("cost", "fee", "weather", "route")}
 

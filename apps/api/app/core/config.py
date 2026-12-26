@@ -15,8 +15,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.modules.trips.options import MAX_DAYS, P0_MAX_DAYS
 
+# A results file's name (app/evaluation/results.py): a full run, or one suite or chosen
+# cases, e.g. 2027-01-05-abc1234-long.json (T-414).
+_RESULTS_NAME = re.compile(
+    r"\d{4}-\d{2}-\d{2}-[0-9a-f]{7,40}(-(quality|robustness|long|added|cases))?\.json"
+)
 # An origin as browsers send it: scheme, host, optional port; no path, no trailing slash.
-_RESULTS_NAME = re.compile(r"\d{4}-\d{2}-\d{2}-[0-9a-f]{7,40}\.json")
 _ORIGIN = re.compile(r"https?://[A-Za-z0-9.-]+(:\d{1,5})?")
 
 
@@ -67,8 +71,9 @@ class Settings(BaseSettings):
     # Off by default: the public demo shows seeded trips and calls no LLM (AC-13).
     demo_live_generation: bool = False
     # TRIP-10 (T-215): 8–14 day trips. On only with LONG_TRIPS_EVALUATION, the results
-    # file (eval/results/<date>-<commit>.json) of the documented run that showed they
-    # plan well enough; CI checks the run and its report exist (ADR 0055).
+    # file (eval/results/<date>-<commit>-long.json for a run of that suite) of the
+    # documented run that showed they plan well enough; CI checks the run and its
+    # report exist (ADR 0055).
     long_trips_enabled: bool = False
     long_trips_evaluation: str | None = None
     # Jobs one worker runs at once. Low because a local CPU model serves one plan at a time.
@@ -177,7 +182,7 @@ class Settings(BaseSettings):
         ):
             raise ValueError(
                 "LONG_TRIPS_ENABLED needs LONG_TRIPS_EVALUATION: the documented evaluation "
-                "run's results file, e.g. 2027-01-05-abc1234.json (TRIP-10)"
+                "run's results file, e.g. 2027-01-05-abc1234-long.json (TRIP-10)"
             )
         return self
 

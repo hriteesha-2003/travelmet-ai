@@ -20,6 +20,10 @@ Run from apps/api. The quality suite uses the model the worker is configured wit
 Recording asks the live services (Overpass, Open-Meteo, Frankfurter, OSRM) and keeps
 every answer, so later runs are comparable (§19.4 step 1). Commit the fixtures with
 the results they produced.
+
+A full run writes eval/results/<date>-<commit>.json; a run of one suite or of chosen
+cases adds its name, e.g. <date>-<commit>-added.json. A results file is never
+overwritten: the run stops before it starts.
 """
 
 from __future__ import annotations
@@ -55,6 +59,7 @@ from app.evaluation.cases import (  # noqa: E402
 )
 from app.evaluation.fixtures import Fixture  # noqa: E402
 from app.evaluation.outcome import check  # noqa: E402
+from app.evaluation.results import RESULTS_DIR, SUITES, new_results_path  # noqa: E402
 from app.evaluation.runner import SEED, Environment, LiveAdapters, run_quality  # noqa: E402
 from app.integrations.base import make_http_client  # noqa: E402
 from app.integrations.cache import NoCache  # noqa: E402
@@ -69,15 +74,12 @@ from app.modules.destinations.schemas import SupportedDestination  # noqa: E402
 from app.planning.nodes.planner import OPTIONS  # noqa: E402
 from app.planning.prompt import SYSTEM_PROMPT  # noqa: E402
 
-RESULTS = EVAL_DIR / "results"
 FIXTURES = EVAL_DIR / "fixtures"
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument(
-        "--suite", choices=["all", "quality", "robustness", "long", "added"], default="all"
-    )
+    parser.add_argument("--suite", choices=SUITES, default="all")
     parser.add_argument("--cases", help="comma-separated ids, e.g. E01,E13")
     parser.add_argument("--runs", type=int, help=f"runs per quality case ({QUALITY_RUNS})")
     parser.add_argument("--record", action="store_true", help="ask the live services")
@@ -97,11 +99,18 @@ def main() -> int:
     settings = get_settings()
     commit, dirty = _commit()
     started = datetime.now(UTC).replace(microsecond=0)
+    try:
+        path = new_results_path(started, commit, args.suite, chosen_cases=bool(wanted))
+    except FileExistsError as taken:
+        print(taken, file=sys.stderr)
+        return 2
     results: dict[str, Any] = {
         "schema": 1,
         "started_at": started.isoformat(),
         "commit": commit,
         "dirty": dirty,
+        "suite": args.suite,  # T-414: which runs a report may compare
+        "cases": sorted(wanted) if wanted else None,
         "scenarios": {c.id: c.scenario for c in cases},
     }
     robust = [c for c in cases if c.suite == "robustness" and args.suite != "quality"]
@@ -124,8 +133,7 @@ def main() -> int:
     results["config"] = _config(settings, args, fixtures, model_used=bool(quality))
     results["finished_at"] = datetime.now(UTC).replace(microsecond=0).isoformat()
 
-    RESULTS.mkdir(parents=True, exist_ok=True)
-    path = RESULTS / f"{started.date().isoformat()}-{commit}.json"
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(results, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     met = sum(r["passed"] for r in [*results["robustness"], *results["quality"]])
     total = len(results["robustness"]) + len(results["quality"])

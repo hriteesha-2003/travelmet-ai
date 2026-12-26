@@ -243,7 +243,10 @@ def test_the_report_states_what_ran_on_what(recorded: tuple[Path, Any]) -> None:
     assert "replayed recordings (recorded: jaipur 2026-12-22T09:00:00+00:00)" in text
     assert "| E13 | Budget below minimum | 1 of 1 |  |" in text
     assert "Recovery success: **100.0%** of 1 case." in text
-    assert "Data-source coverage: description (V1 itineraries show no place descriptions)" in text
+    assert (
+        "Data-source coverage: description (evaluation runs plan without Wikipedia, so no "
+        "stop has one to count)" in text
+    )
     assert "| E13, run 1 | not rated yet |" in text
     assert "Cost: a local model; this run reports tokens and time only" in text
     assert "| Calls | 1 (ok 1) |" in text and "| Input tokens | 900 |" in text
@@ -257,20 +260,119 @@ def test_failures_are_listed_with_where_their_trace_is(recorded: tuple[Path, Any
     assert "- **E13, run 2:** status: proposed, expected x. Trace: the record for E13 run 2" in text
 
 
-def test_the_report_compares_with_the_previous_run(recorded: tuple[Path, Any]) -> None:
+# --- Comparing with an earlier run (§19.4 step 4; T-414: the M2 baseline) --------------
+
+
+def compare(now: dict[str, Any], then: dict[str, Any], **names: str) -> str:
+    return render(
+        now,
+        source="eval/results/new.json",
+        previous=then,
+        previous_source="eval/results/old.json",
+        **names,
+    )
+
+
+def test_the_report_compares_with_a_named_earlier_run(recorded: tuple[Path, Any]) -> None:
     _, record = recorded
     worse = {**record, "days": [{**d, "feasible": False} for d in record["days"]]}
-    text = render(
-        results([record]),
-        source="eval/results/new.json",
-        previous=results([worse]),
-        previous_source="eval/results/old.json",
-    )
+    m2 = {**results([worse]), "commit": "2e1735f"}
+    text = compare(results([record]), m2, previous_name="the M2 baseline")
+
+    assert "## Compared with the M2 baseline" in text
     assert (
-        "| Days passing every feasibility rule | 100.0% | 3 planned days | 0.0% | +100.0 pts |"
+        "The earlier run: [`eval/results/old.json`](../eval/results/old.json), commit "
+        "`2e1735f`, started 2027-01-10T08:00:00+00:00. This run: commit `abc1234`." in text
+    )
+    assert "Same model, settings, machine, recordings and prompt." in text
+    assert (
+        "| Days passing every feasibility rule | 0.0% | 100.0% | +100.0 pts | "
+        "3 / 3 planned days |" in text
+    )
+    assert "| E13 | Budget below minimum | 1 of 1 | 1 of 1 |" in text
+    assert "Recovery success over the 1 robustness case both ran: 100.0% before" in text
+    assert "No case changed its result." in text
+    # this run's own table stays this run's alone
+    assert "| Days passing every feasibility rule | 100.0% | 3 planned days |" in text
+
+
+def test_only_the_cases_both_runs_have_are_compared(recorded: tuple[Path, Any]) -> None:
+    _, record = recorded
+    infeasible = [{**d, "feasible": False} for d in record["days"]]
+    text = compare(
+        results([record, {**record, "case": "E31", "days": infeasible}]),
+        results([record, {**record, "case": "E05", "days": infeasible}]),
+    )
+    assert "## Compared with the previous run" in text
+    assert "Over the 1 quality case both runs have: E13." in text
+    assert "Only in this run, so not compared: E31." in text
+    assert "Only in the earlier run: E05." in text
+    # over E13 alone the runs are the same, though their own figures differ
+    assert (
+        "| Days passing every feasibility rule | 100.0% | 100.0% | +0.0 pts | "
+        "3 / 3 planned days |" in text
+    )
+    assert "| Days passing every feasibility rule | 50.0% | 6 planned days |" in text
+
+
+def test_what_changed_besides_the_code_is_named(recorded: tuple[Path, Any]) -> None:
+    _, record = recorded
+    hardware = {"machine": "Linux", "cpu": "x86", "cores": 8, "memory": "32 GiB"}
+    then = results([record], model="qwen3:8b", prompt_version="0123456789ab", hardware=hardware)
+    text = compare(results([record]), then)
+    assert "| Model | qwen3:8b | qwen3:4b |" in text
+    assert "| Prompt version | 0123456789ab | 5a546c8673df |" in text
+    assert "| Memory | 32 GiB | 16 GiB |" in text
+    assert "**Not like for like:** Model, Memory changed as well as the code" in text
+
+    text = compare(results([record]), results([record], prompt_version="0123456789ab"))
+    assert "Only the prompt changed, and it is part of the code" in text
+    assert "Not like for like" not in text
+
+
+def test_a_robustness_case_that_changed_is_listed(recorded: tuple[Path, Any]) -> None:
+    _, record = recorded
+    then = results([record])
+    failed = {**then["robustness"][0], "passed": False, "problems": ["status: running"]}
+    text = compare(results([record]), {**then, "robustness": [failed]})
+    assert (
+        "Recovery success over the 1 robustness case both ran: 0.0% before, 100.0% in this "
+        "run (+100.0 pts)." in text
+    )
+    assert "| E30 | LLM timeout | failed: status: running | passed |" in text
+
+
+def test_a_case_whose_scenario_changed_is_flagged(recorded: tuple[Path, Any]) -> None:
+    _, record = recorded
+    then = {**results([record]), "scenarios": {"E13": "Budget far below minimum"}}
+    text = compare(results([record]), then)
+    assert "Cases whose scenario changed between the runs, so compare them with care: E13." in text
+
+
+def test_a_run_without_the_quality_suite_compares_robustness_only(
+    recorded: tuple[Path, Any],
+) -> None:
+    _, record = recorded
+    text = compare(results([record]), results([], model_used=False))
+    assert "Model settings aren't compared: only a quality run uses the model." in text
+    assert "Not compared: the runs have no quality case in common." in text
+    assert "Recovery success over the 1 robustness case both ran" in text
+
+
+def test_the_report_says_what_was_asked_for_and_what_waited(recorded: tuple[Path, Any]) -> None:
+    _, record = recorded
+    waited = [{"case": c, "reason": "not_curated"} for c in ("E34", "E35", "E36")]
+    added = {**results([record]), "suite": "added", "cases": None, "skipped": waited}
+    text = render(added, source="eval/results/2027-01-10-abc1234-added.json")
+    assert "- **Asked for:** the added suite" in text
+    assert (
+        "- **Not run:** E34, E35, E36: the destination isn't marked Curated yet (§8.8 step 5)"
         in text
     )
-    assert "Compared with [`eval/results/old.json`]" in text
+    chosen = {**results([record]), "suite": "all", "cases": ["E01", "E13"]}
+    assert "- **Asked for:** cases E01, E13" in render(chosen, source="r.json")
+    # a results file from before T-414 doesn't say, and the report doesn't guess
+    assert "Asked for" not in render(results([record]), source="r.json")
 
 
 def test_a_robustness_only_run_names_no_model() -> None:

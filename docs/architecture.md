@@ -329,9 +329,11 @@ traveller would enter it, and the outcome it must reach.
   .venv/bin/python scripts/eval_report.py                      # writes docs/eval-report.md
   ```
 
-  Results go to `eval/results/<date>-<commit>.json`. The report is generated from
-  them, compared with the previous run, and never edited by hand. **No baseline has
-  been run yet**, so there are no quality numbers.
+  A full run's results go to `eval/results/<date>-<commit>.json`. A run of one suite
+  or of chosen cases adds its name (`…-added.json`), and no results file is ever
+  overwritten. The report is generated from the latest full run, compared with the
+  one before it, and never edited by hand. **No baseline has been run yet**, so there
+  are no quality numbers.
 - **Two suites run only when asked for.** They run like the quality suite, but never
   in the default run:
   - **Long trips, E31–E33** (`eval/long-trips.yaml`, `--suite long`): 8–14 days
@@ -340,6 +342,27 @@ traveller would enter it, and the outcome it must reach.
     `--suite added`): three cases for each destination added through §8.8, Mumbai
     and Bangkok (ADR 0067). The runner skips a destination until a person has
     marked it Curated.
+- **The final run is compared with the M2 baseline (T-414).** The baseline wasn't run
+  during M2, so it is run now from the M2 code, commit `2e1735f`. Both runs use the
+  same recordings, model and machine, so the code is the only difference (ADR 0068).
+  The report compares only the cases both runs have, and names any other setting that
+  changed. From the repository root, with a model configured:
+
+  ```bash
+  REPO=$PWD
+  (cd apps/api && .venv/bin/python scripts/run_eval.py --record --gpu "none")
+  git add eval && git commit -m "Evaluation recordings"   # the final run starts clean
+  git worktree add ../travelmet-m2 2e1735f                 # the code as M2 left it
+  cp -r eval/fixtures ../travelmet-m2/eval/                # the same recordings
+  (cd ../travelmet-m2/apps/api &&
+    "$REPO/apps/api/.venv/bin/python" scripts/run_eval.py --gpu "none")
+  cp ../travelmet-m2/eval/results/*-2e1735f.json eval/results/
+  (cd apps/api && .venv/bin/python scripts/run_eval.py --gpu "none")   # the final run
+  (cd apps/api && .venv/bin/python scripts/eval_report.py \
+    ../../eval/results/<final>.json --previous ../../eval/results/<date>-2e1735f.json \
+    --previous-name "the M2 baseline")
+  git worktree remove --force ../travelmet-m2   # then commit eval/results and the report
+  ```
 
 ## Deployment
 
