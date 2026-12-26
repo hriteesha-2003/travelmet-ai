@@ -4,11 +4,18 @@ import { SourceBadge, UnavailableValue } from "@/design-system/honest-data/Sourc
 import type { FactWeather } from "@/lib/api/generated";
 import { percent } from "@/lib/format";
 
+import { ExternalLink } from "./ExternalLink";
+
 const degrees = (c: number) => `${Math.round(c)}°C`;
 
-/** The day's weather (DATA-05): a forecast, typical for these dates, or unavailable. */
+/**
+ * The day's weather (DATA-05): a forecast, typical for these dates, or unavailable.
+ * Open-Meteo's licence (CC BY 4.0) asks for a link next to its data wherever it is
+ * shown (ADR 0008), so the credit sits in the strip, not only on the About page.
+ */
 export function WeatherStrip({ weather }: { weather: FactWeather }) {
   const value = weather.value;
+  const openMeteo = value != null && weather.source.name === "Open-Meteo";
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-input bg-paper px-3 py-2 text-small text-ink-900">
       {value ? (
@@ -40,6 +47,9 @@ export function WeatherStrip({ weather }: { weather: FactWeather }) {
         </span>
       )}
       {value && <SourceBadge source={weather.source} />}
+      {openMeteo && (
+        <ExternalLink href="https://open-meteo.com/" label="Weather data by Open-Meteo.com" className="flex-wrap" />
+      )}
     </div>
   );
 }

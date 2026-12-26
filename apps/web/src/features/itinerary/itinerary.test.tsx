@@ -86,13 +86,17 @@ describe.each(GOLDEN)("the workspace renders the golden fixture %s (T-127)", (na
   it("opens external links in a new tab, labelled as external (ITIN-09)", () => {
     withTooltips(<ItineraryWorkspace trip={jaipurTrip()} version={version} />);
     const links = screen.getAllByRole("link", { name: /external site/ });
-    expect(links).toHaveLength(version.days.flatMap((d) => d.slots).length);
+    const stops = version.days.flatMap((d) => d.slots).length;
+    const forecasts = version.days.filter((d) => d.weather.value && d.weather.source.name === "Open-Meteo").length;
+    expect(links).toHaveLength(stops + forecasts); // each stop's OSM page, each day's weather credit
     for (const link of links) {
       expect(link).toHaveAttribute("target", "_blank");
       expect(link).toHaveAttribute("rel", "noopener noreferrer");
-      expect(link).toHaveAccessibleName("OpenStreetMap (external site, opens in a new tab)");
       expect(link).toHaveTextContent("external site");
     }
+    const named = (name: string) => links.filter((l) => l.getAttribute("aria-label") === `${name} (external site, opens in a new tab)`);
+    expect(named("OpenStreetMap")).toHaveLength(stops);
+    expect(named("Weather data by Open-Meteo.com")).toHaveLength(forecasts);
   });
 });
 
@@ -121,6 +125,14 @@ describe("honest data on the workspace", () => {
     expect(screen.getByText(/^Weather/)).toHaveTextContent("Weather — Unavailable");
     expect(screen.getByRole("button", { name: /^Unavailable: / })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Source: Unavailable" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument(); // no data shown, so no credit
+  });
+
+  it("credits Open-Meteo with a link next to its weather (ADR 0008, CC BY 4.0)", () => {
+    withTooltips(<WeatherStrip weather={proposed().days[0]!.weather} />);
+    const credit = screen.getByRole("link", { name: /^Weather data by Open-Meteo\.com/ });
+    expect(credit).toHaveAttribute("href", "https://open-meteo.com/");
+    expect(credit).toHaveTextContent("Weather data by Open-Meteo.com");
   });
 
   it("puts the trip's budget, range and completeness note in the header", () => {
