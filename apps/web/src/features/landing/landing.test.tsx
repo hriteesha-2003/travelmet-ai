@@ -1,11 +1,16 @@
-// S1 Landing, minimal (DISC-01, T-132). The check: "Search hands off to S5". What
-// the search holds arrives in Create Trip, for a signed-in user and through the
-// sign-in detour alike. The URL format itself is in features/trips/handoff.test.ts.
+// S1 Landing (DISC-01, DISC-02, T-132, T-411). T-132's check: "Search hands off to
+// S5". What the search holds arrives in Create Trip, for a signed-in user and through
+// the sign-in detour alike. The URL format itself is in features/trips/handoff.test.ts.
+// T-411 adds the full-bleed photo, the feature strip and the destination cards, whose
+// photos are credited under an allowlisted licence (DATA-11).
 import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { allowedLicence } from "@/features/itinerary/photos";
 import { setAccessToken } from "@/lib/api/client";
 import { ASHA, SIGNED_OUT, fakeApi, ok, renderApp, session } from "@/test/app";
+
+import { HERO, LAUNCH_DESTINATIONS } from "./destinations";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -48,6 +53,55 @@ describe("the landing page", () => {
       ["Terms", "/terms"],
     ]) {
       expect(within(footer).getByRole("link", { name })).toHaveAttribute("href", href);
+    }
+  });
+
+  it("shows the launch destinations, each opening Create Trip with its name (DISC-02)", async () => {
+    fakeApi({ "POST /auth/refresh": SIGNED_OUT });
+    renderApp("/");
+
+    const grid = await screen.findByRole("region", { name: "Planned in full, costs included" });
+    const cards = within(grid).getAllByRole("article");
+    expect(cards.map((card) => within(card).getByRole("heading").textContent)).toEqual([
+      "Kolkata",
+      "Jaipur",
+      "Singapore",
+    ]);
+    for (const card of cards) {
+      const name = within(card).getByRole("heading").textContent ?? "";
+      expect(within(card).getByRole("link", { name: `Plan a trip to ${name}` })).toHaveAttribute(
+        "href",
+        `/trips/new?destination=${name}&travellers=2`,
+      );
+      expect(within(card).getByText("Curated")).toBeInTheDocument();
+      expect(within(card).getByRole("img").getAttribute("alt")).toMatch(new RegExp(name));
+    }
+  });
+
+  it("shows every photo with its author and licence beside it (DATA-11)", async () => {
+    fakeApi({ "POST /auth/refresh": SIGNED_OUT });
+    renderApp("/");
+    await screen.findByRole("region", { name: "Planned in full, costs included" });
+
+    const photos = [HERO, ...LAUNCH_DESTINATIONS.map((d) => d.photo)];
+    expect(screen.getAllByRole("img")).toHaveLength(photos.length);
+    for (const { credit } of photos) {
+      const authors = screen.getAllByRole("link", { name: `${credit.author}, on Wikimedia Commons (opens in a new tab)` });
+      expect(authors.map((a) => a.getAttribute("href"))).toContain(credit.page);
+      const licence = screen.getAllByRole("link", { name: `${credit.licence} licence (opens in a new tab)` })[0]!;
+      expect(licence).toHaveAttribute("href", credit.licenceUrl);
+      expect(licence).toHaveAttribute("rel", "noopener noreferrer");
+    }
+    expect(screen.getAllByText(/^Photo \(cropped\):/)).toHaveLength(photos.length);
+  });
+
+  it("uses only Commons photos under a licence on the allowlist (DATA-11)", () => {
+    for (const photo of [HERO, ...LAUNCH_DESTINATIONS.map((d) => d.photo)]) {
+      expect(allowedLicence(photo.credit.licence), photo.credit.page).toBe(true);
+      expect(photo.credit.page).toMatch(/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
+      expect(photo.credit.licenceUrl).toMatch(/^https:\/\/creativecommons\.org\/licenses\//);
+      expect(photo.credit.author.trim()).not.toBe("");
+      expect(photo.alt.length).toBeGreaterThan(20);
     }
   });
 

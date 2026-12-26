@@ -1,12 +1,17 @@
 import { format } from "date-fns"
 import { CalendarDays } from "lucide-react"
-import { useSyncExternalStore } from "react"
+import { lazy, Suspense, useSyncExternalStore } from "react"
 import type { DateRange } from "react-day-picker"
 
 import { Button } from "@/design-system/primitives/button"
-import { Calendar } from "@/design-system/primitives/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/design-system/primitives/popover"
 import { cn } from "@/lib/utils"
+
+// The calendar (react-day-picker) loads when it is first wanted, not with the page: the
+// landing page's search has this picker, and most visitors never open it (T-411).
+// Pointing at or focusing the button starts the download, so it is there by the click.
+const loadCalendar = () => import("@/design-system/primitives/calendar")
+const Calendar = lazy(() => loadCalendar().then((module) => ({ default: module.Calendar })))
 
 interface DateRangePickerProps {
   value: DateRange | undefined
@@ -65,6 +70,8 @@ function DateRangePicker({
             "w-64 justify-start font-normal aria-invalid:border-destructive",
             className
           )}
+          onPointerEnter={() => void loadCalendar()}
+          onFocus={() => void loadCalendar()}
           {...trigger}
         >
           <CalendarDays aria-hidden="true" className="text-ink-600" />
@@ -72,17 +79,25 @@ function DateRangePicker({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
-        <Calendar
-          mode="range"
-          selected={value}
-          onSelect={onChange}
-          numberOfMonths={wide ? 2 : 1}
-          disabled={[
-            ...(fromDate ? [{ before: fromDate }] : []),
-            ...(toDate ? [{ after: toDate }] : []),
-          ]}
-          defaultMonth={value?.from ?? fromDate}
-        />
+        <Suspense
+          fallback={
+            <p role="status" className="w-64 p-6 text-center text-small text-ink-600">
+              Loading the calendar…
+            </p>
+          }
+        >
+          <Calendar
+            mode="range"
+            selected={value}
+            onSelect={onChange}
+            numberOfMonths={wide ? 2 : 1}
+            disabled={[
+              ...(fromDate ? [{ before: fromDate }] : []),
+              ...(toDate ? [{ after: toDate }] : []),
+            ]}
+            defaultMonth={value?.from ?? fromDate}
+          />
+        </Suspense>
       </PopoverContent>
     </Popover>
   )

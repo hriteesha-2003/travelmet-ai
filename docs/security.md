@@ -59,7 +59,10 @@ for `style-src` only.
   and states in headless Chrome, and fails on anything the CSP blocks.
 - CI's `web-image` job builds the real image, runs it, and checks every header on a
   page, a deep link, a built asset and a missing file
-  (`node scripts/check-headers.mjs <url>`).
+  (`node scripts/check-headers.mjs <url>`). It also checks that the built script goes
+  out compressed (T-411). nginx compresses only `/assets/`, never an API answer: a
+  compressed answer that holds a token next to text someone else chose can give the
+  token away by its length (BREACH, ADR 0066).
 
 **Loading from a new host.** T-207 did this for Commons photos (`https://upload.wikimedia.org` in `img-src`):
 1. Add the host to the right directive in `security-headers.conf`.

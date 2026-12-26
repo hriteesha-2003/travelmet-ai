@@ -157,6 +157,7 @@ CI fails if either is out of date.
 | [docs/blueprint-v1.2.md](docs/blueprint-v1.2.md) | The specification: requirements, screens, tasks and acceptance criteria |
 | [docs/accessibility.md](docs/accessibility.md) | The accessibility checks and the manual keyboard checklist |
 | [docs/security.md](docs/security.md) | What protects the app, where each part is tested, and what to do when an audit fails |
+| [docs/performance.md](docs/performance.md) | The landing page's Lighthouse figures, before and after T-411, and how to measure again |
 | [docs/deploy.md](docs/deploy.md) | Deploying the public demo, and checking a deployment |
 | [docs/walkthrough.md](docs/walkthrough.md) | The script for the 2-minute walkthrough video |
 | [eval/](eval/) and [docs/architecture.md#evaluation](docs/architecture.md#evaluation) | The evaluation cases, and how to run a baseline |

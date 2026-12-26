@@ -75,6 +75,15 @@ server {
     location /assets/ {
         include /etc/nginx/security-headers.conf;
         add_header Cache-Control "public, max-age=31536000, immutable";
+        # The scripts and styles go out compressed: about a third of their size
+        # (NFR-001, T-411). Only here, the build's own files. An API answer is never
+        # compressed, because a compressed answer that holds a secret next to text
+        # someone else chose can give the secret away by its length (BREACH).
+        gzip on;
+        gzip_types text/css application/javascript text/javascript;
+        gzip_comp_level 6;
+        gzip_min_length 1024;
+        gzip_vary on;
         try_files $uri =404;
     }
 

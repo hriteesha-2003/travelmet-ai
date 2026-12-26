@@ -75,6 +75,7 @@ To add one, copy the shape of the latest, number it next, and list it here:
 | [0063](0063-what-we-have-learned.md) | "What we've learned" and clearing it |
 | [0064](0064-motion-pass.md) | The motion pass |
 | [0065](0065-share-links-and-exports.md) | Share links and exports |
+| [0066](0066-landing-page-photos-and-first-load.md) | The full landing page, its photos and the first load |
 
 ## The final decisions of §25
 

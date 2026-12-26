@@ -1,4 +1,5 @@
-import type { RouteObject } from "react-router";
+import { Suspense } from "react";
+import { Outlet, type RouteObject } from "react-router";
 
 import { MotionRoot } from "@/design-system/motion/MotionRoot";
 import { ForgotPasswordPage } from "@/features/auth/ForgotPasswordPage";
@@ -7,20 +8,23 @@ import { LoginPage } from "@/features/auth/LoginPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
 import { ResetPasswordPage } from "@/features/auth/ResetPasswordPage";
 import { ReadOnlyInDemo } from "@/features/demo/ReadOnlyInDemo";
-import { LearnedPage } from "@/features/feedback/LearnedPage";
-import { TripPage } from "@/features/itinerary/TripPage";
 import { AboutPage, NotFoundPage, PrivacyPage, TermsPage } from "@/features/landing/InfoPages";
 import { LandingPage } from "@/features/landing/LandingPage";
-import { PrintTripPage } from "@/features/sharing/PrintTripPage";
-import { SharedTripPage } from "@/features/sharing/SharedTripPage";
-import { PlanningPage } from "@/features/planning/PlanningPage";
-import { OnboardingPage } from "@/features/preferences/OnboardingPage";
-import { ProfilePage } from "@/features/profile/ProfilePage";
-import { VersionHistoryPage } from "@/features/history/VersionHistoryPage";
-import { TripReviewPage } from "@/features/review/TripReviewPage";
-import { CreateTripPage, EditTripPage } from "@/features/trips/CreateTripPage";
 
-import { DashboardPage } from "./DashboardPage";
+import {
+  CreateTripPage,
+  DashboardPage,
+  EditTripPage,
+  LearnedPage,
+  OnboardingPage,
+  PlanningPage,
+  PrintTripPage,
+  ProfilePage,
+  SharedTripPage,
+  TripPage,
+  TripReviewPage,
+  VersionHistoryPage,
+} from "./lazy-pages";
 import { PageLoading } from "./PageLoading";
 import { SignedInLayout } from "./SignedInLayout";
 
@@ -110,5 +114,20 @@ const pages: RouteObject[] = [
 ];
 
 // Kept apart from router.tsx so tests can mount the same routes in a memory router.
-// Every page sits inside MotionRoot, which fades it in as it opens (T-405).
-export const routes: RouteObject[] = [{ element: <MotionRoot />, children: pages }];
+// Every page sits inside MotionRoot, which fades it in as it opens (T-405), and inside
+// the boundary that waits for a page's code (T-411).
+export const routes: RouteObject[] = [
+  {
+    element: <MotionRoot />,
+    children: [
+      {
+        element: (
+          <Suspense fallback={<PageLoading />}>
+            <Outlet />
+          </Suspense>
+        ),
+        children: pages,
+      },
+    ],
+  },
+];

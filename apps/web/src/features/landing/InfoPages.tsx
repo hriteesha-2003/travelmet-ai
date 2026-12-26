@@ -54,6 +54,10 @@ export function AboutPage() {
           <li>Routes and travel times: OSRM, using OpenStreetMap data.</li>
           <li>Weather data by Open-Meteo.com, under CC BY 4.0.</li>
           <li>Exchange rates by Frankfurter (European Central Bank reference rates).</li>
+          <li>
+            Photos, on the home page and of places in a plan: Wikimedia Commons, each shown with its author and
+            licence. Place summaries: Wikipedia, under CC BY-SA 4.0.
+          </li>
         </List>
       </Part>
       <section className="flex flex-col gap-3">

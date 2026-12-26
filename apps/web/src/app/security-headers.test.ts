@@ -73,6 +73,19 @@ describe("the web image's security headers", () => {
     const shared = conf.split(/\n\s*location\s+/).find((block) => block.startsWith("/shared/ "));
     expect(shared).toContain('add_header X-Robots-Tag "noindex, nofollow" always;');
   });
+
+  it("compress the build's scripts and styles, and nothing the API answers (T-411)", () => {
+    const blocks = read("../../nginx.conf.template").split(/\n\s*location\s+/);
+    const assets = blocks.find((block) => block.startsWith("/assets/ "));
+    expect(assets).toMatch(/^\s*gzip on;/m);
+    expect(assets).toMatch(/^\s*gzip_types[^;]*\btext\/css\b/m);
+    expect(assets).toMatch(/^\s*gzip_types[^;]*\bapplication\/javascript\b/m);
+    // Not in the server block, nor where the API's answers pass through: a compressed
+    // answer that holds a secret can give it away by its length (BREACH).
+    for (const block of blocks.filter((block) => !block.startsWith("/assets/ "))) {
+      expect(block, block.split("\n")[0]).not.toMatch(/^\s*gzip\s+on;/m);
+    }
+  });
 });
 
 describe("the web image's access log (§16.8, T-408)", () => {

@@ -79,14 +79,16 @@ user per minute.
    - every value has a source, OpenStreetMap data carries its attribution, and every
      stop has coordinates.
 
-   It never starts a plan. Then check the security headers. From `apps/web`:
+   It never starts a plan. Then check the security headers and that the scripts go
+   out compressed. From `apps/web`:
 
    ```bash
    npm run check:headers -- https://travelmet.example.com
    ```
 
-   A host that adds headers of its own can make this fail. If it does, see
-   [security.md](security.md#security-headers).
+   A host that adds headers of its own, or sends the scripts uncompressed, can make
+   this fail. If it does, see [security.md](security.md#security-headers). To measure
+   the deployment's speed, see [performance.md](performance.md#how-to-repeat).
 6. **Look at it**, on a phone and on a desktop:
    - Try the demo and open each seeded trip.
    - Map tiles load, and the © OpenStreetMap attribution shows on the map.

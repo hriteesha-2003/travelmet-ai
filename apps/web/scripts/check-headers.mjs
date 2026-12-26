@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // T-412, §16.7: the web server sends every security header in security-headers.conf,
 // with the same value, on a page, a deep link, a built asset and a missing file. A
-// shared trip's page also asks search engines to leave it out (T-408).
+// shared trip's page also asks search engines to leave it out (T-408), and the built
+// scripts go out compressed (T-411).
 //
 // CI runs it against the web image. Run it against a deployment too:
 //
@@ -36,5 +37,17 @@ for (const path of paths) {
   }
 }
 if (!asset) failed++;
-console.log(failed ? "Security headers are wrong." : `All ${Object.keys(expected).length} security headers on every response.`);
+
+// fetch asks for gzip itself, and keeps the answer's Content-Encoding to read.
+if (asset) {
+  const encoding = (await fetch(base + asset)).headers.get("Content-Encoding");
+  const compressed = Boolean(encoding) && encoding !== "identity";
+  if (!compressed) failed++;
+  console.log(`${compressed ? "ok  " : "FAIL"} ${asset} sent compressed (${encoding ?? "no Content-Encoding"})`);
+}
+console.log(
+  failed
+    ? "Security headers or compression are wrong."
+    : `All ${Object.keys(expected).length} security headers on every response, and the scripts compressed.`,
+);
 process.exit(failed ? 1 : 0);
