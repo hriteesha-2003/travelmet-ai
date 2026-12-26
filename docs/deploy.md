@@ -7,6 +7,7 @@ can run on free tiers with no LLM.
 Which hosts to use is your choice. §20.1 names Vercel, Netlify or Cloudflare Pages for
 the web, Render, Fly.io or Railway for containers, MongoDB Atlas and Upstash. Free
 tiers change: check sleeping, hour caps and card requirements before you pick one.
+What they said on 2026-12-26 is under [Free tiers](#free-tiers).
 
 ## What runs
 
@@ -22,6 +23,30 @@ tiers change: check sleeping, hour caps and card requirements before you pick on
 host can proxy `/api/*` to the API on the same origin, *streaming* responses. If it
 buffers, the planning page falls back to polling every 3 s, which still works. If the
 host can't proxy at all, use the web image.
+
+## Free tiers
+
+What each plan page said on 2026-12-26. Plans change, so read them again before you sign
+up ([A-13](assumptions.md#a-13-free-hosting-tiers)).
+
+| Host | The free plan | For this app |
+| --- | --- | --- |
+| Render | Web services spin down after 15 minutes without traffic, and take about a minute to wake. 750 free instance hours a month per workspace, 512 MB of memory. Only static sites, web services, Postgres and Key Value can use free instances. | The web image and the API run free. The first visit after a quiet spell waits about a minute. A worker can't run free. |
+| Railway | $5 of usage a month, up to 1 vCPU and 0.5 GB per service, 1 project, 3 services, no custom domains. Services sleep after 5 to 10 minutes without outbound traffic. No card. | The web, the API and a worker fit in 3 services. A worker that polls Redis keeps itself awake and spends the credit. |
+| Fly.io | Without a card: $1 of credit for 7 days, and each Machine stops after 5 minutes of running. With a card: $5 of usage a month. | Needs a card for a demo that stays up. |
+| MongoDB Atlas | The Free cluster (formerly M0): 512 MB, 100 operations a second, 500 connections, 10 GB in and 10 GB out a week. Paused after 30 days with no connections. | Enough for the seeded demo. After a month with no visits, resume the cluster. |
+| Upstash Redis | 250 MB, 500,000 commands and 10 GB a month, one database. The page doesn't say what happens at the limit. | Enough with planning off. Not enough with a worker running (below). |
+| Vercel, Netlify, Cloudflare Pages | Vercel's Hobby plan includes rewrites and a reverse proxy. Netlify's Free plan has a 300-credit limit. Cloudflare Pages takes up to 100 header rules. None of the three pricing pages says whether a free site can proxy `/api/*` to another host, streaming. | Only if the host can proxy (above). The web image needs none of this. |
+
+**With planning on**, the free tiers stop fitting in three places:
+
+- The worker can't run on Render's free plan.
+- arq checks the queue every 0.5 s, and the worker records its health every 10 s. That
+  is about 190,000 Redis commands a day with no plan running, so Upstash's 500,000 a
+  month last under 3 days. Use a Redis plan without that cap.
+- Open-Meteo counts its free limits per IP address, and says shared hosts (Vercel,
+  Netlify, Render) may reach them sooner. Its free API is also for non-commercial use
+  only ([A-04](assumptions.md#a-04-open-meteo)).
 
 ## Settings
 

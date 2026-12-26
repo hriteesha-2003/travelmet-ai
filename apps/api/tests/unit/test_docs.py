@@ -18,6 +18,8 @@ DOCS = [
     ROOT / "docs/accessibility.md",
     ROOT / "docs/deploy.md",
     ROOT / "docs/security.md",
+    ROOT / "docs/performance.md",
+    ROOT / "docs/assumptions.md",
     ROOT / "docs/walkthrough.md",
     ROOT / "docs/adr/README.md",
     ROOT / "data/demo/README.md",
