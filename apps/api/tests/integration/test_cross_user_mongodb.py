@@ -31,6 +31,7 @@ from app.modules.feedback import repository as feedback_repository
 from app.modules.itinerary import repository as versions_repository
 from app.modules.jobs import repository as jobs_repository
 from app.modules.jobs.queue import get_assistant_queue, get_job_queue
+from app.modules.sharing import repository as shares_repository
 from app.modules.trips import repository as trips_repository
 from tests.integration.test_jobs_mongodb import job_doc
 from tests.security import inventory
@@ -48,6 +49,7 @@ COLLECTIONS = (
     jobs_repository.COLLECTION,
     conversations_repository.COLLECTION,
     feedback_repository.COLLECTION,
+    shares_repository.COLLECTION,  # T-408
 )
 (LIST,) = inventory.OWNER_LISTS
 WRITES = sorted(op for op in inventory.OWNED if op[0] != "GET")

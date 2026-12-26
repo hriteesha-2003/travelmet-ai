@@ -1,11 +1,12 @@
 import { Ban } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { reasonText, sourceLabel } from "@/design-system/honest-data/source";
+import { useEstimateOwner } from "@/design-system/honest-data/owner";
+import { reasonText, sourceLabel, sourceName, type Owner } from "@/design-system/honest-data/source";
 import { CompletenessNote } from "@/design-system/honest-data/CompletenessNote";
 import { RangeValue } from "@/design-system/honest-data/RangeValue";
 import { SourceBadge, SourcePill, UnavailableValue } from "@/design-system/honest-data/SourceBadge";
-import type { BudgetLine, Fx, ItineraryBudget, SourceRef, Trip, VersionRead } from "@/lib/api/generated";
+import type { BudgetLine, Fx, ItineraryBudget, SharedCost, SourceRef, Trip, VersionRead } from "@/lib/api/generated";
 import { fullDate, money, percent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -89,14 +90,15 @@ function Stat({ term, children }: { term: string; children: ReactNode }) {
 }
 
 /** How the trip currency was reached (S9 "FX rate and date", §8.5). */
-function Conversion({ fx, currency }: { fx: Fx | null | undefined; currency: string }) {
+function Conversion({ fx, currency, compared = true }: { fx: Fx | null | undefined; currency: string; compared?: boolean }) {
   if (!fx || fx.from === fx.to) {
     return <p className="text-caption text-ink-600">All prices in {currency}; nothing was converted.</p>;
   }
   if (!fx.rate) {
     return (
       <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-caption text-ink-600">
-        Prices are in {fx.from}: conversion to {fx.to} is unavailable, so they can't be compared with your budget.
+        Prices are in {fx.from}: conversion to {fx.to} is unavailable
+        {compared ? ", so they can't be compared with your budget." : "."}
         <SourceBadge source={fx.source} />
       </p>
     );
@@ -117,6 +119,7 @@ function Conversion({ fx, currency }: { fx: Fx | null | undefined; currency: str
 
 /** Where a line's numbers came from: the inputs its formula used (BUD-03). */
 function Inputs({ inputs }: { inputs: SourceRef[] }) {
+  const owner = useEstimateOwner();
   const unique = inputs.filter((ref, i) => inputs.findIndex((other) => other.name === ref.name) === i);
   if (unique.length === 0) return null;
   return (
@@ -125,7 +128,9 @@ function Inputs({ inputs }: { inputs: SourceRef[] }) {
       {unique.map((ref) => (
         <span key={ref.name} className="inline-flex items-center gap-1">
           {/* A provider's badge already says its name. */}
-          {sourceLabel(ref).text !== ref.name && <span className="text-ink-900">{ref.name}</span>}
+          {sourceLabel(ref, owner).text !== sourceName(ref, owner) && (
+            <span className="text-ink-900">{sourceName(ref, owner)}</span>
+          )}
           <SourceBadge source={ref} />
         </span>
       ))}
@@ -200,14 +205,21 @@ const LEGEND: { kind: "calculated" | "estimate" | "user" | "sourced" | "unavaila
   },
 ];
 
-function Legend({ yours }: { yours: boolean }) {
+const THEIR_ESTIMATE = {
+  text: "Traveller's estimate",
+  meaning: "A figure the traveller gave for a place we have no prices for, times the days or travellers.",
+};
+
+function Legend({ yours, owner = "yours" }: { yours: boolean; owner?: Owner }) {
   return (
     <section aria-labelledby="budget-legend" className="flex flex-col gap-2">
       <h3 id="budget-legend" className="text-small font-medium text-ink-900">
         What the labels mean
       </h3>
       <dl className="flex flex-col gap-2 text-caption text-ink-600">
-        {LEGEND.filter((entry) => yours || entry.kind !== "user").map((entry) => (
+        {LEGEND.filter((entry) => yours || entry.kind !== "user")
+          .map((entry) => (owner === "theirs" && entry.kind === "user" ? { ...entry, ...THEIR_ESTIMATE } : entry))
+          .map((entry) => (
           <div key={entry.kind} className="flex flex-wrap items-start gap-x-2 gap-y-1">
             <dt>
               <SourcePill kind={entry.kind} text={entry.text} />
@@ -311,6 +323,61 @@ export function BudgetView({ version, trip }: { version: Pick<VersionRead, "budg
       </section>
 
       <Legend yours={budget.lines?.some((l) => l.amount.source.type === "user_input") ?? false} />
+    </section>
+  );
+}
+
+/**
+ * What a shared trip costs (S13, T-408): S9 without the traveller's budget, so no
+ * ring and nothing left or over. The total, its range, the lines and their sources
+ * are the version's, as in S9.
+ */
+export function TripCost({
+  cost,
+  fx,
+  travellers,
+}: {
+  cost: SharedCost | null;
+  fx: Fx | null | undefined;
+  travellers: number;
+}) {
+  if (!cost) return <NoEstimate />;
+  const { currency } = cost;
+  return (
+    <section aria-labelledby="budget-heading" className="flex flex-col gap-6">
+      <h2 id="budget-heading" className="text-h2 text-ink-900">
+        What it costs
+      </h2>
+      <div className="flex flex-col gap-5 rounded-card border border-line bg-surface p-5">
+        <div className="flex min-w-0 flex-col gap-1">
+          <p className="text-caption text-ink-600">Typical total</p>
+          <RangeValue value={cost} size="display" stacked />
+          <CompletenessNote count={cost.unknown_items} />
+        </div>
+        <dl className="grid grid-cols-2 gap-4">
+          <Stat term="Per person">
+            <Amount minor={cost.per_person_minor} currency={currency} />
+            <span className="text-caption text-ink-600">
+              {" "}
+              · {travellers} {travellers === 1 ? "traveller" : "travellers"}
+            </span>
+          </Stat>
+        </dl>
+        <Conversion fx={fx} currency={currency} compared={false} />
+      </div>
+
+      <section aria-labelledby="budget-lines" className="flex flex-col gap-4">
+        <h3 id="budget-lines" className="text-h3 text-ink-900">
+          Where the money goes
+        </h3>
+        <ul className="flex flex-col gap-5">
+          {cost.lines.map((line) => (
+            <Line key={line.category} line={line} total={cost.typical_minor} />
+          ))}
+        </ul>
+      </section>
+
+      <Legend yours={cost.lines.some((l) => l.amount.source.type === "user_input")} owner="theirs" />
     </section>
   );
 }

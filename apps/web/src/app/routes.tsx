@@ -11,6 +11,8 @@ import { LearnedPage } from "@/features/feedback/LearnedPage";
 import { TripPage } from "@/features/itinerary/TripPage";
 import { AboutPage, NotFoundPage, PrivacyPage, TermsPage } from "@/features/landing/InfoPages";
 import { LandingPage } from "@/features/landing/LandingPage";
+import { PrintTripPage } from "@/features/sharing/PrintTripPage";
+import { SharedTripPage } from "@/features/sharing/SharedTripPage";
 import { PlanningPage } from "@/features/planning/PlanningPage";
 import { OnboardingPage } from "@/features/preferences/OnboardingPage";
 import { ProfilePage } from "@/features/profile/ProfilePage";
@@ -38,10 +40,15 @@ const pages: RouteObject[] = [
   },
   // A reset link works whoever is signed in here: it is about the link's account.
   { path: "/reset-password", element: <ResetPasswordPage /> },
+  // S13 (T-408): a shared trip, for anyone with its link, signed in or not.
+  { path: "/shared/:token", element: <SharedTripPage /> },
   {
     // Everything here needs a session; others are sent to /login?next=… (T-104).
     element: <RequireAuth />,
     children: [
+      // ITIN-08 (T-408): the plan as a page to print or save as a PDF, without the
+      // demo banner, which would be printed too.
+      { path: "/trips/:tripId/print", element: <PrintTripPage /> },
       {
         element: <SignedInLayout />,
         children: [

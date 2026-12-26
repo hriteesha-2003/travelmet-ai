@@ -21,6 +21,7 @@ PUBLIC: frozenset[Operation] = frozenset(
         ("POST", f"{API}/auth/password/reset-request"),  # same answer for any email
         ("POST", f"{API}/auth/password/reset"),  # the link's single-use token instead
         ("GET", f"{API}/trips/limits"),  # T-215: the trip rules, the same for everyone
+        ("GET", f"{API}/shared/{{token}}"),  # T-408: the link's 256-bit token instead
     }
 )
 
@@ -74,6 +75,10 @@ OWNED: frozenset[Operation] = frozenset(
         ("GET", f"{API}/trips/{{trip_id}}/assistant/messages"),  # T-301
         ("POST", f"{API}/trips/{{trip_id}}/assistant/messages"),  # T-303
         ("POST", f"{API}/trips/{{trip_id}}/assistant/proposals/{{proposal_id}}/apply"),  # T-304
+        ("POST", f"{API}/trips/{{trip_id}}/share"),  # T-408
+        ("GET", f"{API}/trips/{{trip_id}}/share"),
+        ("DELETE", f"{API}/trips/{{trip_id}}/share"),
+        ("GET", f"{API}/versions/{{version_id}}/export.ics"),
     }
 )
 
@@ -147,5 +152,11 @@ DEMO_REFUSED: dict[Operation, str] = {
     ("POST", f"{API}/feedback"): "tests.unit.test_feedback:test_the_demo_cannot_rate",
     ("DELETE", f"{API}/users/me/signals"): (
         "tests.unit.test_learned:test_the_demo_cannot_clear_what_was_learned"
+    ),
+    ("POST", f"{API}/trips/{{trip_id}}/share"): (
+        "tests.unit.test_sharing:test_the_demo_cannot_share"
+    ),
+    ("DELETE", f"{API}/trips/{{trip_id}}/share"): (
+        "tests.unit.test_sharing:test_the_demo_cannot_stop_sharing"
     ),
 }

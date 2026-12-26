@@ -119,6 +119,19 @@ export async function apiStream(path: string, init: RequestInit = {}): Promise<R
 }
 
 /**
+ * A file the API sends (the .ics export, T-408). Same auth and errors as apiFetch;
+ * `name` is the file name from its Content-Disposition, when it gives one.
+ */
+export async function apiFile(path: string, init: RequestInit = {}): Promise<{ blob: Blob; name: string | null }> {
+  const headers = new Headers(init.headers);
+  headers.set("Accept", "*/*");
+  const response = await authorized(path, { ...init, headers });
+  if (!response.ok) throw errorFrom(response, await response.json().catch(() => null));
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  return { blob: await response.blob(), name: /filename="([^"]+)"/.exec(disposition)?.[1] ?? null };
+}
+
+/**
  * Header the API requires on cookie-bearing calls (/auth/refresh, /auth/logout) as
  * its CSRF check (§16.1). A cross-site form or image cannot send custom headers.
  */

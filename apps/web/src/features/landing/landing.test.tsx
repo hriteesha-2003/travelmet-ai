@@ -130,7 +130,7 @@ describe("the search hands off to Create Trip (S5)", () => {
 describe("the footer pages", () => {
   it.each([
     ["/about", "About Travelmet AI", /© OpenStreetMap contributors/],
-    ["/privacy", "Privacy", /Deleting your account and all its data from the app isn't available yet/],
+    ["/privacy", "Privacy", /You can delete your account, with all its trips and plans, from your profile/],
     ["/terms", "Terms", /Travelmet doesn't book anything/],
   ])("%s says what it covers", async (path, title, text) => {
     fakeApi({ "POST /auth/refresh": SIGNED_OUT });

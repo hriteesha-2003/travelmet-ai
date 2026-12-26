@@ -2,7 +2,8 @@
 
 What protects the app, where each protection is tested, and what to do when a check
 fails. The rules are in the blueprint, §16. The tests come from T-135 (M1), T-412
-(M2) and T-310 (M4). ADR 0039 explains the choices made in T-412.
+(M2), T-310 (M4) and T-408 (M5). ADR 0039 explains the choices made in T-412, and ADR
+0065 those for share links.
 
 ## What is tested
 
@@ -14,6 +15,8 @@ fails. The rules are in the blueprint, §16. The tests come from T-135 (M1), T-4
 | What the Planner receives: exactly the allowed fields, no personal data | `test_planning_planner.py` |
 | Injected text in OpenStreetMap names can't add a place, a price or a link | `test_injection_osm_names.py` |
 | Injected text in the assistant's lookups can't write or leak. The text arrives only as JSON data. A model that obeys it can only propose a change, which the traveller must Apply. A change can't carry a note, a link or an `"apply"`. Nothing §16.6 never sends is in a request. Replies show as plain text | `test_injection_assistant.py`, `test_assistant_proposals.py`, `AssistantPanel.test.tsx` |
+| A share link shows only the approved plan and its costs: no IDs, no notes or pins, nothing about the traveller, no budget or what the checks found. Every dead link answers the same 404. The shared page has no controls | `test_sharing.py`, `sharing.test.tsx` |
+| Share tokens and reset tokens stay out of the web server's access log, in the address and in the Referer | `security-headers.test.ts` runs nginx's patterns. CI's `web-image` job starts the image |
 | The demo account can't write | Every write route names its test in `inventory.DEMO_REFUSED`. A new write route fails CI until it has one |
 | Rate limits answer `429` with `Retry-After` | `test_generation_api.py`, `test_destinations.py`, `test_assistant_chat.py`, and against Redis |
 | Logs hold no passwords, tokens, emails or note text | `test_log_scrub.py`, `test_register.py`, `test_sessions.py`, `test_llm.py` |

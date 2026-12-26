@@ -12,7 +12,7 @@ import { setAccessToken } from "@/lib/api/client";
 import type { DestinationSuggestion, Job, JobEvent, JobLlmCalls, Trip } from "@/lib/api/generated";
 import { axeFindings } from "@/test/axe";
 import { ASHA, SIGNED_OUT, apiError, events, fakeApi, ok, renderApp, session } from "@/test/app";
-import { goldenVersion, jaipurTrip } from "@/test/fixtures";
+import { goldenVersion, jaipurTrip, sharedPlan } from "@/test/fixtures";
 
 const AT = "2027-01-03T10:00:00Z";
 
@@ -597,6 +597,39 @@ describe("P0 screens have no axe violations (T-406, NFR-007)", { timeout: 20_000
     fakeApi({ "POST /auth/refresh": SIGNED_OUT });
     renderApp("/login?expired=1");
     await screen.findByRole("heading", { name: "Welcome back" });
+    await expectNoViolations();
+  });
+
+  it("S13 a shared trip (T-408)", async () => {
+    fakeApi({ "POST /auth/refresh": SIGNED_OUT, "GET /shared/k3J9vQx2LmP7rT0sYb4WcN8dFh1Ga6Ze5Ui-Ko_Rq9X": ok(sharedPlan()) });
+    renderApp("/shared/k3J9vQx2LmP7rT0sYb4WcN8dFh1Ga6Ze5Ui-Ko_Rq9X");
+    await screen.findByText("City Palace");
+    await expectNoViolations();
+  });
+
+  it("S8 share or export, a link made (T-408)", async () => {
+    fakeApi({
+      ...signedIn,
+      "GET /trips/t1": ok(jaipurTrip()),
+      "GET /versions/v1": ok(goldenVersion("jaipur_proposed", { status: "approved" })),
+      "GET /trips/t1/share": ok({ token: null, created_at: null }),
+      "POST /trips/t1/share": ok({ token: "k3J9vQx2LmP7rT0sYb4WcN8dFh1Ga6Ze5Ui-Ko_Rq9X", created_at: AT }),
+    });
+    renderApp("/trips/t1");
+    fireEvent.click(await screen.findByRole("button", { name: "Share or export" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Create a link" }));
+    await screen.findByRole("button", { name: "Copy link" });
+    await expectNoViolations();
+  });
+
+  it("the plan to print or save as a PDF (T-408)", async () => {
+    fakeApi({
+      ...signedIn,
+      "GET /trips/t1": ok(jaipurTrip()),
+      "GET /versions/v1": ok(goldenVersion("jaipur_proposed", { status: "approved" })),
+    });
+    renderApp("/trips/t1/print");
+    await screen.findByText("City Palace");
     await expectNoViolations();
   });
 

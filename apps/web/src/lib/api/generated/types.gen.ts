@@ -1647,6 +1647,98 @@ export type SessionResponse = {
 };
 
 /**
+ * ShareLink
+ *
+ * A trip's read-only link (ITIN-07). Both fields are null while it isn't shared.
+ */
+export type ShareLink = {
+    /**
+     * Created At
+     */
+    created_at: string | null;
+    /**
+     * Token
+     */
+    token: string | null;
+};
+
+/**
+ * SharedCost
+ *
+ * What the plan typically costs, from its own prices. Nothing about the traveller's
+ * budget: not the amount, what is left, or how much of it the plan uses.
+ */
+export type SharedCost = {
+    /**
+     * Currency
+     */
+    currency: 'AUD' | 'BRL' | 'CAD' | 'CHF' | 'CNY' | 'CZK' | 'DKK' | 'EUR' | 'GBP' | 'HKD' | 'HUF' | 'IDR' | 'ILS' | 'INR' | 'ISK' | 'JPY' | 'KRW' | 'MXN' | 'MYR' | 'NOK' | 'NZD' | 'PHP' | 'PLN' | 'RON' | 'SEK' | 'SGD' | 'THB' | 'TRY' | 'USD' | 'ZAR';
+    /**
+     * High Minor
+     */
+    high_minor: number;
+    /**
+     * Lines
+     */
+    lines: Array<BudgetLine>;
+    /**
+     * Low Minor
+     */
+    low_minor: number;
+    /**
+     * Per Person Minor
+     */
+    per_person_minor: number;
+    /**
+     * Typical Minor
+     */
+    typical_minor: number;
+    /**
+     * Unknown Items
+     */
+    unknown_items: number;
+};
+
+/**
+ * SharedPlan
+ *
+ * A trip as its share link shows it (S13): the approved plan and nothing private.
+ *
+ * Built field by field, so nothing new reaches a stranger by accident. Left out: the
+ * traveller and every id, the trip's notes, starting point, budget and preferences,
+ * each stop's note, the plan's checks, history and how it was made.
+ */
+export type SharedPlan = {
+    cost: SharedCost | null;
+    /**
+     * Days
+     */
+    days: number;
+    destination: TripDestination;
+    /**
+     * End Date
+     */
+    end_date: string;
+    fx: Fx | null;
+    /**
+     * Plan
+     */
+    plan: Array<Day>;
+    /**
+     * Shared At
+     */
+    shared_at: string;
+    /**
+     * Start Date
+     */
+    start_date: string;
+    /**
+     * Travellers
+     */
+    travellers: number;
+};
+
+/**
  * Signal
  *
  * One kind of place the ratings agree on (or not yet).
@@ -2941,6 +3033,36 @@ export type GetLlmCallsApiV1JobsJobIdLlmCallsGetResponses = {
 
 export type GetLlmCallsApiV1JobsJobIdLlmCallsGetResponse = GetLlmCallsApiV1JobsJobIdLlmCallsGetResponses[keyof GetLlmCallsApiV1JobsJobIdLlmCallsGetResponses];
 
+export type SharedTripApiV1SharedTokenGetData = {
+    body?: never;
+    path: {
+        /**
+         * Token
+         */
+        token: string;
+    };
+    query?: never;
+    url: '/api/v1/shared/{token}';
+};
+
+export type SharedTripApiV1SharedTokenGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type SharedTripApiV1SharedTokenGetError = SharedTripApiV1SharedTokenGetErrors[keyof SharedTripApiV1SharedTokenGetErrors];
+
+export type SharedTripApiV1SharedTokenGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: SharedPlan;
+};
+
+export type SharedTripApiV1SharedTokenGetResponse = SharedTripApiV1SharedTokenGetResponses[keyof SharedTripApiV1SharedTokenGetResponses];
+
 export type ListTripsApiV1TripsGetData = {
     body?: never;
     path?: never;
@@ -3308,6 +3430,96 @@ export type RegenerateApiV1TripsTripIdRegeneratePostResponses = {
 
 export type RegenerateApiV1TripsTripIdRegeneratePostResponse = RegenerateApiV1TripsTripIdRegeneratePostResponses[keyof RegenerateApiV1TripsTripIdRegeneratePostResponses];
 
+export type StopSharingApiV1TripsTripIdShareDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+    };
+    query?: never;
+    url: '/api/v1/trips/{trip_id}/share';
+};
+
+export type StopSharingApiV1TripsTripIdShareDeleteErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type StopSharingApiV1TripsTripIdShareDeleteError = StopSharingApiV1TripsTripIdShareDeleteErrors[keyof StopSharingApiV1TripsTripIdShareDeleteErrors];
+
+export type StopSharingApiV1TripsTripIdShareDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type StopSharingApiV1TripsTripIdShareDeleteResponse = StopSharingApiV1TripsTripIdShareDeleteResponses[keyof StopSharingApiV1TripsTripIdShareDeleteResponses];
+
+export type GetShareApiV1TripsTripIdShareGetData = {
+    body?: never;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+    };
+    query?: never;
+    url: '/api/v1/trips/{trip_id}/share';
+};
+
+export type GetShareApiV1TripsTripIdShareGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetShareApiV1TripsTripIdShareGetError = GetShareApiV1TripsTripIdShareGetErrors[keyof GetShareApiV1TripsTripIdShareGetErrors];
+
+export type GetShareApiV1TripsTripIdShareGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ShareLink;
+};
+
+export type GetShareApiV1TripsTripIdShareGetResponse = GetShareApiV1TripsTripIdShareGetResponses[keyof GetShareApiV1TripsTripIdShareGetResponses];
+
+export type ShareTripApiV1TripsTripIdSharePostData = {
+    body?: never;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+    };
+    query?: never;
+    url: '/api/v1/trips/{trip_id}/share';
+};
+
+export type ShareTripApiV1TripsTripIdSharePostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type ShareTripApiV1TripsTripIdSharePostError = ShareTripApiV1TripsTripIdSharePostErrors[keyof ShareTripApiV1TripsTripIdSharePostErrors];
+
+export type ShareTripApiV1TripsTripIdSharePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ShareLink;
+};
+
+export type ShareTripApiV1TripsTripIdSharePostResponse = ShareTripApiV1TripsTripIdSharePostResponses[keyof ShareTripApiV1TripsTripIdSharePostResponses];
+
 export type ListVersionsApiV1TripsTripIdVersionsGetData = {
     body?: never;
     path: {
@@ -3587,6 +3799,34 @@ export type EditActivityApiV1VersionsVersionIdActivitiesActivityIdPatchResponses
 };
 
 export type EditActivityApiV1VersionsVersionIdActivitiesActivityIdPatchResponse = EditActivityApiV1VersionsVersionIdActivitiesActivityIdPatchResponses[keyof EditActivityApiV1VersionsVersionIdActivitiesActivityIdPatchResponses];
+
+export type ExportIcsApiV1VersionsVersionIdExportIcsGetData = {
+    body?: never;
+    path: {
+        /**
+         * Version Id
+         */
+        version_id: string;
+    };
+    query?: never;
+    url: '/api/v1/versions/{version_id}/export.ics';
+};
+
+export type ExportIcsApiV1VersionsVersionIdExportIcsGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type ExportIcsApiV1VersionsVersionIdExportIcsGetError = ExportIcsApiV1VersionsVersionIdExportIcsGetErrors[keyof ExportIcsApiV1VersionsVersionIdExportIcsGetErrors];
+
+export type ExportIcsApiV1VersionsVersionIdExportIcsGetResponses = {
+    /**
+     * An iCalendar file
+     */
+    200: unknown;
+};
 
 export type RestoreVersionApiV1VersionsVersionIdRestorePostData = {
     body?: never;

@@ -67,4 +67,56 @@ describe("the web image's security headers", () => {
     }
     expect(read("../../Dockerfile")).toContain("COPY security-headers.conf /etc/nginx/security-headers.conf");
   });
+
+  it("keep a shared trip out of search engines (T-408)", () => {
+    const conf = read("../../nginx.conf.template");
+    const shared = conf.split(/\n\s*location\s+/).find((block) => block.startsWith("/shared/ "));
+    expect(shared).toContain('add_header X-Robots-Tag "noindex, nofollow" always;');
+  });
+});
+
+describe("the web image's access log (§16.8, T-408)", () => {
+  const conf = read("../../nginx.conf.template");
+  const TOKEN = "k3J9vQx2LmP7rT0sYb4WcN8dFh1Ga6Ze5Ui-Ko_Rq9X";
+
+  /** One of nginx's `map` blocks, run in JavaScript: its patterns in order, else the input. */
+  function mapped(variable: string): (input: string) => string {
+    // The block ends at the brace on a line of its own: its values hold ${…} braces.
+    const block = new RegExp(`map \\$\\w+ \\$${variable} \\{\\n([\\s\\S]*?)\\n\\}`).exec(conf)?.[1] ?? "";
+    const rules = [...block.matchAll(/"~(.+)" "(.+)";/g)].map(([, pattern = "", value = ""]) => ({
+      pattern: new RegExp(pattern),
+      value: value.replace(/\$\{(\w+)\}/g, "$<$1>"),
+    }));
+    expect(rules.length).toBeGreaterThan(0);
+    return (input) => {
+      const rule = rules.find(({ pattern }) => pattern.test(input));
+      return rule ? input.replace(rule.pattern, rule.value) : input;
+    };
+  }
+
+  it("writes [token] in place of a share link's or a reset link's token", () => {
+    const uri = mapped("logged_uri");
+    expect(uri(`/shared/${TOKEN}`)).toBe("/shared/[token]");
+    expect(uri(`/api/v1/shared/${TOKEN}`)).toBe("/api/v1/shared/[token]");
+    expect(uri(`/reset-password?token=${TOKEN}`)).toBe("/reset-password?token=[token]");
+    expect(uri(`/reset-password?from=mail&token=${TOKEN}&x=1`)).toBe("/reset-password?from=mail&token=[token]&x=1");
+    expect(uri("/trips/t1?view=map")).toBe("/trips/t1?view=map");
+
+    const referer = mapped("logged_referer");
+    expect(referer(`https://travelmet.example.com/shared/${TOKEN}`)).toBe(
+      "https://travelmet.example.com/shared/[token]",
+    );
+    expect(referer(`http://127.0.0.1:8080/reset-password?token=${TOKEN}`)).toBe(
+      "http://127.0.0.1:8080/reset-password?token=[token]",
+    );
+    expect(referer("https://travelmet.example.com/trips/t1")).toBe("https://travelmet.example.com/trips/t1");
+  });
+
+  it("logs each request with those, never the address or Referer as sent", () => {
+    expect(conf).toContain("access_log /var/log/nginx/access.log scrubbed;");
+    const format = /log_format scrubbed ([^;]+);/.exec(conf)?.[1] ?? "";
+    expect(format).toContain("$logged_uri");
+    expect(format).toContain("$logged_referer");
+    expect(format).not.toMatch(/\$request(?!_method)|\$http_referer|\$uri\b|\$args|\$query_string/);
+  });
 });

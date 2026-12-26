@@ -25,6 +25,7 @@ from app.modules.itinerary import repository as versions
 from app.modules.jobs import events as job_events
 from app.modules.jobs import repository as jobs
 from app.modules.jobs.schemas import ACTIVE_STATES
+from app.modules.sharing import repository as shares
 from app.modules.trips import repository as trips
 from app.modules.users import preferences_repository as preferences
 from app.planning import checkpointer
@@ -41,6 +42,7 @@ BY_USER_ID: tuple[str, ...] = (
     sessions.COLLECTION,
     conversations.COLLECTION,  # T-301
     feedback.COLLECTION,  # T-306
+    shares.COLLECTION,  # T-408
 )
 # Collections keyed by the user's jobs: the field that holds the job id. The model-call
 # log holds no personal data, but it is still the user's (AUTH-07 deletes all of it).

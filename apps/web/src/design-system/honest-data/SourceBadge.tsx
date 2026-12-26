@@ -5,6 +5,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/design-system/primiti
 import type { SourceRef } from "@/lib/api/generated";
 import { cn } from "@/lib/utils";
 
+import { useEstimateOwner } from "./owner";
 import { reasonText, sourceDetails, sourceLabel, type SourceKind } from "./source";
 
 const STYLE: Record<SourceKind, { icon: ReactNode; className: string }> = {
@@ -28,6 +29,7 @@ const PILL =
  */
 function SourceTip({ source, children }: { source: SourceRef; children: ReactElement }) {
   const [open, setOpen] = useState(false);
+  const owner = useEstimateOwner();
   return (
     <Tooltip open={open} onOpenChange={setOpen}>
       <TooltipTrigger
@@ -40,7 +42,7 @@ function SourceTip({ source, children }: { source: SourceRef; children: ReactEle
         {children}
       </TooltipTrigger>
       <TooltipContent>
-        {sourceDetails(source).map((line) => (
+        {sourceDetails(source, owner).map((line) => (
           <p key={line}>{line}</p>
         ))}
       </TooltipContent>
@@ -53,7 +55,7 @@ function SourceTip({ source, children }: { source: SourceRef; children: ReactEle
  * colour is never the only signal. Hover, focus or tap shows the full SourceRef.
  */
 export function SourceBadge({ source }: { source: SourceRef }) {
-  const label = sourceLabel(source);
+  const label = sourceLabel(source, useEstimateOwner());
   const style = STYLE[label.kind];
   return (
     <SourceTip source={source}>

@@ -3291,6 +3291,190 @@
         "title": "SessionResponse",
         "type": "object"
       },
+      "ShareLink": {
+        "description": "A trip's read-only link (ITIN-07). Both fields are null while it isn't shared.",
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          }
+        },
+        "required": [
+          "token",
+          "created_at"
+        ],
+        "title": "ShareLink",
+        "type": "object"
+      },
+      "SharedCost": {
+        "description": "What the plan typically costs, from its own prices. Nothing about the traveller's\nbudget: not the amount, what is left, or how much of it the plan uses.",
+        "properties": {
+          "currency": {
+            "enum": [
+              "AUD",
+              "BRL",
+              "CAD",
+              "CHF",
+              "CNY",
+              "CZK",
+              "DKK",
+              "EUR",
+              "GBP",
+              "HKD",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "ISK",
+              "JPY",
+              "KRW",
+              "MXN",
+              "MYR",
+              "NOK",
+              "NZD",
+              "PHP",
+              "PLN",
+              "RON",
+              "SEK",
+              "SGD",
+              "THB",
+              "TRY",
+              "USD",
+              "ZAR"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "high_minor": {
+            "title": "High Minor",
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/BudgetLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "low_minor": {
+            "title": "Low Minor",
+            "type": "integer"
+          },
+          "per_person_minor": {
+            "title": "Per Person Minor",
+            "type": "integer"
+          },
+          "typical_minor": {
+            "title": "Typical Minor",
+            "type": "integer"
+          },
+          "unknown_items": {
+            "title": "Unknown Items",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "typical_minor",
+          "low_minor",
+          "high_minor",
+          "currency",
+          "per_person_minor",
+          "unknown_items",
+          "lines"
+        ],
+        "title": "SharedCost",
+        "type": "object"
+      },
+      "SharedPlan": {
+        "description": "A trip as its share link shows it (S13): the approved plan and nothing private.\n\nBuilt field by field, so nothing new reaches a stranger by accident. Left out: the\ntraveller and every id, the trip's notes, starting point, budget and preferences,\neach stop's note, the plan's checks, history and how it was made.",
+        "properties": {
+          "cost": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SharedCost"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/TripDestination"
+          },
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "fx": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Fx"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plan": {
+            "items": {
+              "$ref": "#/components/schemas/Day"
+            },
+            "title": "Plan",
+            "type": "array"
+          },
+          "shared_at": {
+            "format": "date-time",
+            "title": "Shared At",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "travellers": {
+            "title": "Travellers",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "destination",
+          "start_date",
+          "end_date",
+          "days",
+          "travellers",
+          "fx",
+          "plan",
+          "cost",
+          "shared_at"
+        ],
+        "title": "SharedPlan",
+        "type": "object"
+      },
       "Signal": {
         "description": "One kind of place the ratings agree on (or not yet).",
         "properties": {
@@ -5843,6 +6027,50 @@
         ]
       }
     },
+    "/api/v1/shared/{token}": {
+      "get": {
+        "description": "A shared trip, for anyone with its link: no sign-in (S13). Only the approved plan\nand what it costs; nothing about the traveller. 404 `share_not_found` for any link\nthat doesn't lead to one.",
+        "operationId": "shared_trip_api_v1_shared__token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Shared Trip",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
     "/api/v1/trips": {
       "get": {
         "description": "The user's trips in one group (TRIP-04): `upcoming`, `in_review` or `past`.\n\nCursor-paginated: pass `next_cursor` back as `cursor` for the next page. A trip\nbeing planned carries `active_job_id`, so the UI can follow its progress.",
@@ -6471,6 +6699,139 @@
         ]
       }
     },
+    "/api/v1/trips/{trip_id}/share": {
+      "delete": {
+        "description": "Stop sharing (ITIN-07): the link stops working at once. 403 `demo_read_only`.",
+        "operationId": "stop_sharing_api_v1_trips__trip_id__share_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Stop Sharing",
+        "tags": [
+          "sharing"
+        ]
+      },
+      "get": {
+        "description": "The trip's link, or nulls while it isn't shared.",
+        "operationId": "get_share_api_v1_trips__trip_id__share_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareLink"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Share",
+        "tags": [
+          "sharing"
+        ]
+      },
+      "post": {
+        "description": "A read-only link to the trip's approved plan (ITIN-07): made on the first ask,\nthe same link after that. 409 `nothing_to_share` before a plan is approved; 404\n`trip_not_found`; 403 `demo_read_only` for the demo account.",
+        "operationId": "share_trip_api_v1_trips__trip_id__share_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareLink"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Share Trip",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
     "/api/v1/trips/{trip_id}/versions": {
       "get": {
         "description": "The trip's itinerary versions, newest first. 404 `trip_not_found`.",
@@ -6923,6 +7284,50 @@
         "summary": "Edit Activity",
         "tags": [
           "versions"
+        ]
+      }
+    },
+    "/api/v1/versions/{version_id}/export.ics": {
+      "get": {
+        "description": "The plan as a calendar file (ITIN-08): one event per stop, in UTC. 404\n`version_not_found`.",
+        "operationId": "export_ics_api_v1_versions__version_id__export_ics_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "title": "Version Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/calendar": {}
+            },
+            "description": "An iCalendar file"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Export Ics",
+        "tags": [
+          "sharing"
         ]
       }
     },

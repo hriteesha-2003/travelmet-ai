@@ -7,8 +7,11 @@ import { Providers } from "@/app/providers";
 import { routes } from "@/app/routes";
 import type { JobEvent, UserPublic } from "@/lib/api/generated";
 
-/** A JSON reply, or with `stream` a server-sent event stream (text/event-stream). */
-export type Reply = { status: number; body?: unknown; stream?: string };
+/**
+ * A JSON reply; with `stream` a server-sent event stream (text/event-stream); with
+ * `file` a download, as the .ics export sends it (T-408).
+ */
+export type Reply = { status: number; body?: unknown; stream?: string; file?: { text: string; type: string; name: string } };
 
 export const ok = (body: unknown): Reply => ({ status: 200, body });
 
@@ -21,6 +24,11 @@ export const apiError = (status: number, code: string, message: string): Reply =
 export const events = (list: JobEvent[]): Reply => ({
   status: 200,
   stream: list.map((e) => `id: ${e.seq}\nevent: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join(""),
+});
+
+export const download = (text: string, type: string, name: string): Reply => ({
+  status: 200,
+  file: { text, type, name },
 });
 
 export const SIGNED_OUT = apiError(401, "auth_required", "Please sign in again.");
@@ -59,6 +67,13 @@ export function fakeApi(replies: Record<string, Reply>): string[] {
         key === "GET /health"
           ? ok({ status: "ok", database: "ok" })
           : (replies[key] ?? replies[key.split("?")[0]!] ?? apiError(404, "not_found", "Not found."));
+      if (reply.file !== undefined) {
+        const { text, type, name } = reply.file;
+        return new Response(text, {
+          status: reply.status,
+          headers: { "Content-Type": type, "Content-Disposition": `attachment; filename="${name}"` },
+        });
+      }
       if (reply.stream !== undefined) {
         return new Response(reply.stream, { status: reply.status, headers: { "Content-Type": "text/event-stream" } });
       }

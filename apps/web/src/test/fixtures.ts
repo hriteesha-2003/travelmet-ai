@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { Trip, VersionRead } from "@/lib/api/generated";
+import type { SharedPlan, Trip, VersionRead } from "@/lib/api/generated";
 
 export type GoldenName = "jaipur_proposed" | "jaipur_needs_review";
 
@@ -56,5 +56,31 @@ export function jaipurTrip(over: Partial<Trip> = {}): Trip {
     created_at: "2026-12-16T00:00:00Z",
     updated_at: "2026-12-16T00:00:00Z",
     ...over,
+  };
+}
+
+/** What `GET /shared/{token}` sends for the Jaipur plan (T-408): field by field, as the API builds it. */
+export function sharedPlan(): SharedPlan {
+  const version = goldenVersion("jaipur_proposed");
+  const trip = jaipurTrip();
+  const budget = version.budget!;
+  return {
+    destination: trip.destination,
+    start_date: trip.start_date,
+    end_date: trip.end_date,
+    days: trip.days,
+    travellers: trip.travellers,
+    fx: version.fx ?? null,
+    plan: version.days.map((day) => ({ ...day, slots: day.slots.map((s) => ({ ...s, note: null, pinned: false })) })),
+    cost: {
+      typical_minor: budget.typical_minor,
+      low_minor: budget.low_minor,
+      high_minor: budget.high_minor,
+      currency: budget.currency,
+      per_person_minor: budget.per_person_minor,
+      unknown_items: budget.unknown_items,
+      lines: budget.lines ?? [],
+    },
+    shared_at: "2026-12-24T09:00:00Z",
   };
 }

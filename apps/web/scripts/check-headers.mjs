@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // T-412, §16.7: the web server sends every security header in security-headers.conf,
-// with the same value, on a page, a deep link, a built asset and a missing file.
+// with the same value, on a page, a deep link, a built asset and a missing file. A
+// shared trip's page also asks search engines to leave it out (T-408).
 //
 // CI runs it against the web image. Run it against a deployment too:
 //
@@ -19,12 +20,14 @@ if (!/^https?:\/\/[^/]+$/.test(base)) {
 const expected = securityHeaders();
 const index = await fetch(`${base}/`);
 const asset = /\/assets\/[^"]+\.js/.exec(await index.text())?.[0];
-const paths = ["/", "/dashboard", asset ?? "/assets/(none found in index.html)", "/assets/missing-file.js"];
+const SHARED = "/shared/k3J9vQx2LmP7rT0sYb4WcN8dFh1Ga6Ze5Ui-Ko_Rq9X";
+const paths = ["/", "/dashboard", SHARED, asset ?? "/assets/(none found in index.html)", "/assets/missing-file.js"];
 
 let failed = 0;
 for (const path of paths) {
   const response = await fetch(base + path);
-  const wrong = Object.entries(expected).filter(([name, value]) => response.headers.get(name) !== value);
+  const wanted = path === SHARED ? { ...expected, "X-Robots-Tag": "noindex, nofollow" } : expected;
+  const wrong = Object.entries(wanted).filter(([name, value]) => response.headers.get(name) !== value);
   if (wrong.length) failed++;
   console.log(`${wrong.length ? "FAIL" : "ok  "} ${path} (${response.status})`);
   for (const [name, value] of wrong) {

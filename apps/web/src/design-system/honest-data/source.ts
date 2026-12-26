@@ -13,6 +13,19 @@ export type SourceKind =
   | "ai"
   | "unavailable";
 
+/**
+ * Whose figures `user_input` values are: the reader's own, or, on a trip someone
+ * shared (S13, T-408), the traveller's who shared it.
+ */
+export type Owner = "yours" | "theirs";
+
+const ESTIMATE: Record<Owner, string> = { yours: "Your estimate", theirs: "Traveller's estimate" };
+
+/** A source's name as the reader should see it: "Your estimate" is the traveller's on a shared trip. */
+export function sourceName(ref: SourceRef, owner: Owner = "yours"): string {
+  return owner === "theirs" ? ref.name.replace(/^Your estimate/, ESTIMATE.theirs) : ref.name;
+}
+
 export interface SourceLabel {
   kind: SourceKind;
   /** What the badge says: the provider's name, "Estimate · Dec 2026", "Forecast", … */
@@ -37,10 +50,10 @@ export function reasonText(reason: string | null | undefined): string {
  * then who wrote it (the Planner, the user, our calculation); then how fresh
  * (forecast, typical for these dates); then curated estimates; then the provider.
  */
-export function sourceLabel(ref: SourceRef): SourceLabel {
+export function sourceLabel(ref: SourceRef, owner: Owner = "yours"): SourceLabel {
   if (ref.status === "unavailable" || ref.type === "unavailable") return { kind: "unavailable", text: "Unavailable" };
   if (ref.type === "llm_generated" || ref.type === "llm_estimate") return { kind: "ai", text: "AI-written" };
-  if (ref.type === "user_input") return { kind: "user", text: "Your estimate" };
+  if (ref.type === "user_input") return { kind: "user", text: ESTIMATE[owner] };
   if (ref.status === "forecast") return { kind: "forecast", text: "Forecast" };
   if (ref.status === "historical") return { kind: "typical", text: "Typical for these dates" };
   if (ref.type === "derived") return { kind: "calculated", text: "Calculated" };
@@ -51,8 +64,8 @@ export function sourceLabel(ref: SourceRef): SourceLabel {
 }
 
 /** The full SourceRef in plain lines, for the badge's tooltip. */
-export function sourceDetails(ref: SourceRef): string[] {
-  const lines = [`Source: ${ref.name}`];
+export function sourceDetails(ref: SourceRef, owner: Owner = "yours"): string[] {
+  const lines = [`Source: ${sourceName(ref, owner)}`];
   if (ref.status === "unavailable" || ref.type === "unavailable") lines.push(reasonText(ref.reason));
   else if (ref.reason) lines.push(`Note: ${reasonText(ref.reason)}`);
   if (ref.reviewed_at) lines.push(`Reviewed ${fullDate(ref.reviewed_at)}`);

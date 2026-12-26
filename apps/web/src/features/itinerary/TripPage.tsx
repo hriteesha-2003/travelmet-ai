@@ -10,6 +10,7 @@ import { useIsDemo } from "@/features/auth/auth-context";
 import { RatingContext } from "@/features/feedback/feedback";
 import { useSupportedDestinations } from "@/features/destinations/useSupportedDestinations";
 import { PlanTripButton } from "@/features/planning/PlanTripButton";
+import { ShareTrip } from "@/features/sharing/ShareTrip";
 import { planningPath } from "@/features/planning/usePlanning";
 import { DeleteTrip } from "@/features/trips/DeleteTrip";
 import { useTrip } from "@/features/trips/useTrips";
@@ -146,6 +147,7 @@ export function TripPage() {
         </Link>
         <div className="flex flex-wrap items-center gap-1">
           {trip.data && <AssistantPanel trip={trip.data} demo={demo} />}
+          {trip.data && versionId && <ShareTrip trip={trip.data} versionId={versionId} demo={demo} />}
           {versionId && (
             <Link to={`/trips/${tripId}/versions`} className={buttonVariants({ variant: "ghost", size: "sm" })}>
               <History aria-hidden="true" />

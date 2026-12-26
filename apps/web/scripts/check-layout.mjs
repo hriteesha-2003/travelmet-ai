@@ -92,6 +92,25 @@ const version = (name, over = {}) => ({
   ...over,
 });
 
+// T-408: what `GET /shared/{token}` sends for the Jaipur plan, field by field as the API builds it.
+const SHARE_TOKEN = "k3J9vQx2LmP7rT0sYb4WcN8dFh1Ga6Ze5Ui-Ko_Rq9X";
+function sharedPlan() {
+  const { days: plan, budget, fx } = version("jaipur_proposed");
+  const { destination, start_date, end_date, days, travellers } = trip();
+  const { remaining_minor: _left, utilisation: _used, ...cost } = budget;
+  return {
+    destination,
+    start_date,
+    end_date,
+    days,
+    travellers,
+    fx: fx ?? null,
+    plan: plan.map((day) => ({ ...day, slots: day.slots.map((s) => ({ ...s, note: null, pinned: false })) })),
+    cost,
+    shared_at: AT,
+  };
+}
+
 const job = (status, error = null) => ({
   id: "j1",
   trip_id: "t1",
@@ -479,6 +498,37 @@ const SCREENS = [
     },
     ready: "No plan yet",
     steps: [{ click: "Plan the trip to Jaipur" }, { wait: "You can plan again in 12 minutes." }],
+  },
+  // T-408: a shared trip (S13), the share dialog with a link made, and the page to print.
+  ...[
+    ["S13 shared trip", []],
+    ["S13 shared trip, map shown", [{ click: "Show the map" }]],
+  ].map(([name, steps]) => ({
+    name,
+    path: `/shared/${SHARE_TOKEN}`,
+    api: { ...anonymous, [`GET /shared/${SHARE_TOKEN}`]: ok(sharedPlan()) },
+    ready: "City Palace",
+    steps,
+  })),
+  { name: "S13 a link that doesn't work", path: "/shared/stopped", api: anonymous, ready: "This link doesn't work" },
+  {
+    name: "S8 share or export, a link made",
+    path: "/trips/t1",
+    api: {
+      ...signedIn,
+      "GET /trips/t1": ok(trip()),
+      "GET /versions/v1": ok(version("jaipur_proposed", { status: "approved" })),
+      "GET /trips/t1/share": ok({ token: null, created_at: null }),
+      "POST /trips/t1/share": ok({ token: SHARE_TOKEN, created_at: AT }),
+    },
+    ready: "City Palace",
+    steps: [{ click: "Share or export" }, { click: "Create a link" }, { wait: "Copy link" }],
+  },
+  {
+    name: "Print page",
+    path: "/trips/t1/print",
+    api: { ...signedIn, "GET /trips/t1": ok(trip()), "GET /versions/v1": ok(version("jaipur_proposed", { status: "approved" })) },
+    ready: "City Palace",
   },
   { name: "S14 page not found", path: "/nowhere", api: anonymous, ready: "Page not found" },
   // Long names: one long word in a display heading must wrap, not widen the page.

@@ -36,6 +36,8 @@ from app.modules.itinerary import router as versions
 from app.modules.jobs import events as job_events
 from app.modules.jobs import repository as jobs_repository
 from app.modules.jobs import router as jobs
+from app.modules.sharing import repository as shares_repository
+from app.modules.sharing import router as sharing
 from app.modules.trips import repository as trips_repository
 from app.modules.trips import router as trips
 from app.modules.users import preferences_repository
@@ -58,6 +60,7 @@ INDEXES: dict[str, list[IndexModel]] = {
     preferences_repository.COLLECTION: preferences_repository.INDEXES,  # P1 (T-105)
     conversations_repository.COLLECTION: conversations_repository.INDEXES,  # P1 (T-301)
     feedback_repository.COLLECTION: feedback_repository.INDEXES,  # P1 (T-306)
+    shares_repository.COLLECTION: shares_repository.INDEXES,  # P2 (T-408)
     **checkpointer.INDEXES,  # the planning graph's checkpoints (T-121); the worker writes them
 }
 
@@ -145,6 +148,7 @@ def create_app(
     api.include_router(users.router)
     api.include_router(assistant.router)
     api.include_router(feedback.router)
+    api.include_router(sharing.router)
     app.include_router(api)
     # Plain /health as well, for container health checks and quick curl checks.
     app.include_router(health.router, include_in_schema=False)

@@ -28,6 +28,7 @@ from app.modules.itinerary import repository as versions
 from app.modules.jobs import events as job_events
 from app.modules.jobs import repository as jobs
 from app.modules.jobs.schemas import ACTIVE_STATES
+from app.modules.sharing import repository as shares
 from app.modules.trips import repository as trips
 from app.modules.users import account_repository as accounts
 from app.modules.users import preferences_repository as preferences
@@ -37,6 +38,7 @@ BY_TRIP: tuple[str, ...] = (
     versions.CANDIDATES,
     jobs.COLLECTION,
     conversations.COLLECTION,  # TRIP-06: the trip's assistant chat (T-301)
+    shares.COLLECTION,  # its share link, which stops working (T-408)
 )
 BY_JOB: dict[str, str] = {job_events.COLLECTION: "job_id", **accounts.BY_JOB}
 # Ratings are the user's, not the trip's (§16.9, T-306): they stay until the user

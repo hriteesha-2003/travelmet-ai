@@ -167,4 +167,18 @@
       scroll-behavior: auto !important;
     }
   }
+  /* ITIN-08, T-408: the print page is the PDF export. White paper, and a stop's card
+     or a budget line is never split across two pages. */
+  @media print {
+    @page {
+      margin: 14mm;
+    }
+    body {
+      background: white;
+    }
+    article[data-activity],
+    li[data-line] {
+      break-inside: avoid;
+    }
+  }
 }

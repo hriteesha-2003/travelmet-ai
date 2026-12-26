@@ -80,8 +80,16 @@ export function PrivacyPage() {
           <li>Records of planning runs, their progress and their saved steps, for 30 days.</li>
           <li>Records of each AI request (timings and outcomes, with no personal details), for 90 days.</li>
           <li>Sign-in sessions, for 7 days after your last visit.</li>
+          <li>A trip's share link, until you stop sharing the trip or delete it.</li>
         </List>
-        <p>Deleting your account and all its data from the app isn't available yet. It's planned.</p>
+        <p>You can delete your account, with all its trips and plans, from your profile.</p>
+      </Part>
+      <Part title="When you share a trip">
+        <p>
+          Anyone with the trip's link can see its approved plan and what it costs: the places, times, routes and
+          prices. They don't see your name, email address, notes or budget, and they can't change anything. The link
+          stops working as soon as you stop sharing the trip.
+        </p>
       </Part>
       <Part title="What the AI planner receives">
         <p>
