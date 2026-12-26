@@ -76,6 +76,7 @@ To add one, copy the shape of the latest, number it next, and list it here:
 | [0064](0064-motion-pass.md) | The motion pass |
 | [0065](0065-share-links-and-exports.md) | Share links and exports |
 | [0066](0066-landing-page-photos-and-first-load.md) | The full landing page, its photos and the first load |
+| [0067](0067-mumbai-and-bangkok-through-the-audit.md) | Mumbai and Bangkok, added through the audit |
 
 ## The final decisions of §25
 
@@ -109,5 +110,5 @@ task, so this table shows where each decision is recorded.
 | D-23 | Map routes: OSRM geometry, or a dashed "approximate" line | [0007](0007-routing-osrm-and-straight-line-fallback.md), [0020](0020-map-panel.md) |
 | D-24 | Trip length: 1–7 days; 8–14 behind an evaluation gate | [0005](0005-trip-model-choices-and-dates.md), [0055](0055-long-trips-behind-an-evaluation-gate.md) |
 | D-25 | Demo: seeded read-only trips; planning off by default | [0023](0023-demo-mode.md), [0032](0032-deploying-the-demo.md) |
-| D-26 | Coverage: 3 launch destinations, more through the audit | [0009](0009-coverage-tiers-checked-on-selection.md), [0010](0010-curated-datasets-and-coverage-audit.md) |
+| D-26 | Coverage: 3 launch destinations, more through the audit | [0009](0009-coverage-tiers-checked-on-selection.md), [0010](0010-curated-datasets-and-coverage-audit.md), [0067](0067-mumbai-and-bangkok-through-the-audit.md) |
 | D-27 | The assistant: a separate graph that proposes (P1) | [0038](0038-trip-assistant.md) |

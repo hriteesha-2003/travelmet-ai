@@ -10,6 +10,10 @@ Run from apps/api. The quality suite uses the model the worker is configured wit
     .venv/bin/python scripts/run_eval.py --suite robustness  # E19–E30 only
     .venv/bin/python scripts/run_eval.py --suite long        # E31–E33, 8–14 days
                                                              #   (TRIP-10): never in "all"
+    .venv/bin/python scripts/run_eval.py --suite added       # E34–E39, destinations added
+                                                             #   through §8.8 (T-413): never
+                                                             #   in "all", and skipped until
+                                                             #   marked Curated
     .venv/bin/python scripts/run_eval.py --cases E01,E13 --runs 1
     .venv/bin/python scripts/eval_report.py                  # then docs/eval-report.md
 
@@ -44,6 +48,8 @@ from app.evaluation.cases import (  # noqa: E402
     QUALITY_RUNS,
     Case,
     Curated,
+    awaiting_review,
+    load_added_cases,
     load_cases,
     load_long_cases,
 )
@@ -69,7 +75,9 @@ FIXTURES = EVAL_DIR / "fixtures"
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--suite", choices=["all", "quality", "robustness", "long"], default="all")
+    parser.add_argument(
+        "--suite", choices=["all", "quality", "robustness", "long", "added"], default="all"
+    )
     parser.add_argument("--cases", help="comma-separated ids, e.g. E01,E13")
     parser.add_argument("--runs", type=int, help=f"runs per quality case ({QUALITY_RUNS})")
     parser.add_argument("--record", action="store_true", help="ask the live services")
@@ -80,7 +88,7 @@ def main() -> int:
     args = parser.parse_args()
 
     wanted = set(args.cases.split(",")) if args.cases else None
-    every = [*load_cases(), *load_long_cases()]
+    every = [*load_cases(), *load_long_cases(), *load_added_cases()]
     cases = [c for c in every if wanted is None or c.id in wanted]
     if wanted and len(cases) != len(wanted):
         print(f"Unknown case ids: {sorted(wanted - {c.id for c in cases})}", file=sys.stderr)
@@ -98,8 +106,15 @@ def main() -> int:
     }
     robust = [c for c in cases if c.suite == "robustness" and args.suite != "quality"]
     quality = [c for c in cases if c.suite == "quality" and args.suite in ("all", "quality")]
-    # TRIP-10: the long-trip cases run only when asked for, by suite or by id.
+    # TRIP-10: the long-trip cases run only when asked for, by suite or by id. So do the
+    # added destinations' (T-413), and only once a person has marked them Curated.
     quality += [c for c in cases if c.suite == "long" and (args.suite == "long" or wanted)]
+    quality += [c for c in cases if c.suite == "added" and (args.suite == "added" or wanted)]
+    waiting = [c for c in quality if awaiting_review(c)]
+    for case in waiting:
+        print(f"{case.id}: {case.slug} isn't marked Curated yet (§8.8 step 5), so it waits.")
+    quality = [c for c in quality if c not in waiting]
+    results["skipped"] = [{"case": c.id, "reason": "not_curated"} for c in waiting]
     results["robustness"] = [_robustness(c) for c in robust]
     fixtures: dict[str, Fixture] = {}
     results["quality"], api_calls = (

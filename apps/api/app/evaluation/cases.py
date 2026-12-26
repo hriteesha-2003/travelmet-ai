@@ -5,7 +5,10 @@ each), E19–E30 the robustness suite (a fake model and fake services that fail 
 purpose, deterministic, run in CI). Apart from §19.2's dataset, eval/long-trips.yaml
 holds E31–E33, the long-trip suite (TRIP-10, T-215): 8–14 days, run like the quality
 suite but only when asked for (`--suite long`); long trips can be switched on only
-after a documented run of it (long_trips.py). Each case is a trip as a traveller would enter it,
+after a documented run of it (long_trips.py). eval/added-destinations.yaml holds
+E34–E39, the cases of the destinations added through §8.8 (T-413), three each: run the
+same way (`--suite added`), and only once a person has marked the destination Curated.
+Each case is a trip as a traveller would enter it,
 what goes wrong (robustness only), and what the outcome must show
 (app/evaluation/outcome.py).
 
@@ -28,7 +31,7 @@ from typing import Any, Literal, Self
 import yaml  # type: ignore[import-untyped]  # no stubs, as in dataset.py
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.modules.destinations.dataset import Dataset
+from app.modules.destinations.dataset import DATA_DIR, Dataset, load_dataset
 from app.modules.itinerary.schemas import CheckName, VersionStatus
 from app.modules.trips.options import (
     MAX_DAYS,
@@ -48,7 +51,7 @@ from app.modules.trips.options import (
 from app.planning.budget import convert
 from app.planning.minimum_cost import BAND_MULTIPLE, minimum_cost, round_minor
 
-Suite = Literal["quality", "robustness", "long"]
+Suite = Literal["quality", "robustness", "long", "added"]
 BudgetLevel = Literal["tight", "moderate", "generous", "impossible"]
 FailureCode = Literal["places_unavailable", "llm_invalid_output", "llm_unavailable"]
 
@@ -60,6 +63,7 @@ MULTIPLIER["impossible"] = Decimal("0.6")
 QUALITY = range(1, 19)  # E01–E18
 ROBUSTNESS = range(19, 31)  # E19–E30
 LONG = range(31, 34)  # E31–E33: 8–14 days (TRIP-10)
+ADDED = range(34, 40)  # E34–E39: destinations added through §8.8 (T-413)
 QUALITY_RUNS = 3  # §19.1: each quality case 3 times, to see variance
 
 
@@ -74,6 +78,7 @@ def _repo_eval_dir() -> Path:
 EVAL_DIR = _repo_eval_dir()
 CASES_FILE = EVAL_DIR / "cases.yaml"
 LONG_CASES_FILE = EVAL_DIR / "long-trips.yaml"
+ADDED_CASES_FILE = EVAL_DIR / "added-destinations.yaml"
 
 
 class CasesError(ValueError):
@@ -213,6 +218,8 @@ class Case(_Strict):
     def suite(self) -> Suite:
         if self.number in LONG:
             return "long"
+        if self.number in ADDED:
+            return "added"
         return "quality" if self.number in QUALITY else "robustness"
 
     @property
@@ -224,8 +231,8 @@ class Case(_Strict):
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
-        if not any(self.number in r for r in (QUALITY, ROBUSTNESS, LONG)):
-            raise ValueError(f"{self.id} is outside E01–E33")
+        if not any(self.number in r for r in (QUALITY, ROBUSTNESS, LONG, ADDED)):
+            raise ValueError(f"{self.id} is outside E01–E39")
         long = self.suite == "long"
         if not long and self.days > P0_MAX_DAYS:
             raise ValueError(f"days: Input should be less than or equal to {P0_MAX_DAYS}")
@@ -259,6 +266,20 @@ class Case(_Strict):
 def load_long_cases(path: Path = LONG_CASES_FILE) -> list[Case]:
     """The long-trip suite, E31–E33 (TRIP-10)."""
     return load_cases(path, numbers=LONG)
+
+
+def load_added_cases(path: Path = ADDED_CASES_FILE) -> list[Case]:
+    """The added destinations' cases, E34–E39 (§8.8 step 4, T-413)."""
+    return load_cases(path, numbers=ADDED)
+
+
+def awaiting_review(case: Case, data_dir: Path = DATA_DIR) -> bool:
+    """An added destination (§8.8) that no person has marked Curated yet. The planner
+    plans it as Map-only, without prices (context.py), so its cases wait: run now,
+    their budget checks would fail for a reason that isn't the plan's."""
+    if case.suite != "added" or case.slug is None:
+        return False
+    return load_dataset(data_dir / f"{case.slug}.yaml").tier != "curated"
 
 
 def load_cases(path: Path = CASES_FILE, numbers: Sequence[int] | None = None) -> list[Case]:

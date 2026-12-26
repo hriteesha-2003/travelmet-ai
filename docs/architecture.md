@@ -104,7 +104,8 @@ sequenceDiagram
 1. **Create a trip.** Destination search goes to Photon (cached). Each result comes
    with its **coverage tier**:
    - **curated:** our cited datasets for Kolkata, Jaipur and Singapore, prices
-     included;
+     included. Mumbai and Bangkok have datasets too (T-413), which count as
+     map_only until a person approves them (§8.8);
    - **map_only:** enough OpenStreetMap places to plan, but no prices;
    - **insufficient:** too few places. The app explains this instead of planning.
    - **unchecked:** not counted yet. It is checked again before planning.
@@ -331,6 +332,14 @@ traveller would enter it, and the outcome it must reach.
   Results go to `eval/results/<date>-<commit>.json`. The report is generated from
   them, compared with the previous run, and never edited by hand. **No baseline has
   been run yet**, so there are no quality numbers.
+- **Two suites run only when asked for.** They run like the quality suite, but never
+  in the default run:
+  - **Long trips, E31–E33** (`eval/long-trips.yaml`, `--suite long`): 8–14 days
+    (ADR 0055).
+  - **Added destinations, E34–E39** (`eval/added-destinations.yaml`,
+    `--suite added`): three cases for each destination added through §8.8, Mumbai
+    and Bangkok (ADR 0067). The runner skips a destination until a person has
+    marked it Curated.
 
 ## Deployment
 

@@ -57,7 +57,9 @@ user per minute.
 
    ```bash
    export MONGODB_URL='mongodb+srv://…' MONGODB_DB=travelmet
-   .venv/bin/python scripts/seed_destinations.py   # curated Kolkata, Jaipur, Singapore
+   .venv/bin/python scripts/seed_destinations.py   # every dataset: Kolkata, Jaipur and
+                                                   #   Singapore curated; Mumbai and
+                                                   #   Bangkok Map-only until approved
    .venv/bin/python scripts/seed_demo.py           # the demo account and its recorded trips
    ```
 
