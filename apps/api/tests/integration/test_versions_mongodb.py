@@ -223,12 +223,29 @@ def test_approving_needs_review_needs_the_acknowledgement() -> None:
     asyncio.run(with_db(acknowledged))
 
 
+def planned(build: Any) -> Any:
+    """A version with a plan in it, and more than the history reads of each stop."""
+
+    def with_plan(number: int) -> Document:
+        stop = {
+            "id": "s1",
+            "start": "09:00",
+            "end": "10:30",
+            "why": "Open early",
+            "place": {"id": "p1", "name": "Indian Museum"},
+        }
+        days = [{"day": 1, "notes": ["A full day"], "slots": [stop]}]
+        return {**build(number), "days": days, "fx": {"rate": 1.0}}
+
+    return with_plan
+
+
 async def superseded_and_listed(db: Database) -> None:
     versions = VersionRepository(db)
     ids = []
     for job in ("j1", "j2"):
         saved = await versions.save_generated(
-            user_id=USER, trip_id="trip_a", job_id=job, build=version_of(job)
+            user_id=USER, trip_id="trip_a", job_id=job, build=planned(version_of(job))
         )
         ids.append(saved.version_id)
         await versions.decide(
