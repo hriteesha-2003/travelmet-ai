@@ -54,10 +54,12 @@ def entity(*, title: str | None = "Amber Fort", image: str | None = "Amber.jpg")
 
 
 def commons(
-    licence: str, artist: str = '<a href="//commons.wikimedia.org/wiki/User:Ravi">Ravi K</a>'
+    licence: str,
+    artist: str = '<a href="//commons.wikimedia.org/wiki/User:Ravi">Ravi K</a>',
+    thumb: str = THUMB,
 ) -> dict[str, Any]:
     info = {
-        "thumburl": THUMB,
+        "thumburl": thumb,
         "url": THUMB,
         "descriptionurl": FILE_PAGE,
         "extmetadata": {"LicenseShortName": {"value": licence}, "Artist": {"value": artist}},
@@ -107,6 +109,30 @@ def test_a_photo_under_any_other_licence_is_never_kept(licence: str) -> None:
     found = about()
     assert found is not None and found.photo is None
     assert found.description is not None  # the text is still fine
+
+
+@respx.mock
+def test_a_thumbnail_on_the_new_host_is_kept_at_the_upload_host() -> None:
+    # Commons now answers thumbnails on thumb.wikimedia.org, with tracking parameters.
+    moved = (
+        THUMB.replace("upload.wikimedia.org", "thumb.wikimedia.org")
+        + "?utm_source=x&utm_content=thumbnail"
+    )
+    respx.get(WIKIDATA).respond(json=entity())
+    respx.get(SUMMARY + "Amber_Fort").respond(json=SUMMARY_BODY)
+    respx.get(COMMONS).respond(json=commons("CC BY-SA 4.0", thumb=moved))
+    found = about()
+    assert found is not None and found.photo is not None
+    assert found.photo.url == THUMB  # the host the web app's CSP allows, nothing appended
+
+
+@respx.mock
+def test_a_photo_on_any_other_host_is_not_kept() -> None:
+    respx.get(WIKIDATA).respond(json=entity())
+    respx.get(SUMMARY + "Amber_Fort").respond(json=SUMMARY_BODY)
+    respx.get(COMMONS).respond(json=commons("CC BY-SA 4.0", thumb="https://example.com/Amber.jpg"))
+    found = about()
+    assert found is not None and found.photo is None
 
 
 @respx.mock

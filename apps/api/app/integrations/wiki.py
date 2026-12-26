@@ -37,6 +37,8 @@ PROVIDER = "wikimedia"
 WIKIDATA = "https://www.wikidata.org/w/api.php"
 SUMMARY = "https://en.wikipedia.org/api/rest_v1/page/summary/"
 COMMONS = "https://commons.wikimedia.org/w/api.php"
+UPLOAD_HOST = "https://upload.wikimedia.org/"
+THUMB_HOST = "https://thumb.wikimedia.org/"
 TTL = timedelta(days=30)
 TIMEOUT_S, RETRIES, BACKOFF_S = 8.0, 1, 0.5
 QID = re.compile(r"^Q[1-9][0-9]{0,11}$")
@@ -157,6 +159,19 @@ class WikiSource:
             ),  # fmt: skip
         )
 
+    @staticmethod
+    def _upload_url(url: object) -> str | None:
+        """The photo's address on upload.wikimedia.org, the one image host the web app's
+        CSP allows (§16.7). Commons now answers thumbnails on thumb.wikimedia.org (seen
+        2026-12-26), with tracking parameters; upload.wikimedia.org serves the same path.
+        """
+        if not isinstance(url, str):
+            return None
+        url = url.split("?", 1)[0]
+        if url.startswith(THUMB_HOST):
+            url = UPLOAD_HOST + url.removeprefix(THUMB_HOST)
+        return url if url.startswith(UPLOAD_HOST) else None
+
     async def _photo(self, filename: str, now: datetime) -> Photo | None:
         params = [("action", "query"), ("titles", f"File:{filename}"), ("prop", "imageinfo"),
                   ("iiprop", "url|extmetadata"), ("iiurlwidth", str(THUMB_WIDTH)),
@@ -167,11 +182,12 @@ class WikiSource:
             info = (page.get("imageinfo") or [{}])[0]
             meta = info.get("extmetadata") or {}
             licence = allowed_licence((meta.get("LicenseShortName") or {}).get("value"))
-            url, file_page = info.get("thumburl") or info.get("url"), info.get("descriptionurl")
+            url = self._upload_url(info.get("thumburl") or info.get("url"))
+            file_page = info.get("descriptionurl")
             author = _plain((meta.get("Artist") or {}).get("value"))[:200]
             if licence is None or not author:
                 return None  # §8.9: no allowed licence, or no one to credit: no photo
-            if not (isinstance(url, str) and url.startswith("https://upload.wikimedia.org/")):
+            if url is None:
                 return None
             if not (
                 isinstance(file_page, str)
