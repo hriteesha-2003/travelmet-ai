@@ -173,7 +173,9 @@ def test_it_answers_exactly_as_the_in_memory_saver() -> None:
         for thread in ("finished", "stopped"):
             everything = await listed(memory, conf(thread))
             assert everything == await listed(mongo, conf(thread))
-            assert len(everything) == (8 if thread == "finished" else 4)
+            # Finished: the input, load_context to save_version, and human_review's
+            # interrupt (T-130). Stopped: the input and the first three steps.
+            assert len(everything) == (9 if thread == "finished" else 4)
             assert same(await memory.aget_tuple(conf(thread))) == same(
                 await mongo.aget_tuple(conf(thread))
             )

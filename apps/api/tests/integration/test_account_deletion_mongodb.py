@@ -17,9 +17,13 @@ from bson import ObjectId
 from app.core.config import Settings
 from app.core.db import Database, ensure_indexes, make_client
 from app.main import INDEXES
+from app.modules.assistant.repository import ConversationRepository
 from app.modules.auth.repository import UserRepository
 from app.modules.auth.resets_repository import ResetRepository
 from app.modules.auth.sessions_repository import RefreshTokenRepository
+from app.modules.feedback.repository import FeedbackRepository
+from app.modules.itinerary.repository import VersionRepository
+from app.modules.sharing.repository import ShareRepository
 from app.modules.users.account_repository import BY_JOB, SHARED, AccountRepository
 from app.modules.users.preferences_repository import PreferencesRepository
 
@@ -30,7 +34,9 @@ NOW = datetime(2026, 12, 24, 9, 0, tzinfo=UTC)
 
 async def seed(db: Database, email: str) -> tuple[str, list[str]]:
     """One user with a sign-in, a reset link, preferences, a trip, two jobs with their
-    events, checkpoints and model calls, and a version. Returns (user id, job ids)."""
+    events, checkpoints and model calls, a version, the trip's candidate pool, a
+    conversation with the assistant, a rating and a share link. Returns (user id, job
+    ids)."""
     user = await UserRepository(db).create(name="T", email=email, password_hash="x")
     uid = user.id
     await RefreshTokenRepository(db).create(
@@ -65,9 +71,29 @@ async def seed(db: Database, email: str) -> tuple[str, list[str]]:
                     "created_at": NOW,
                 }
             )
+    version = ObjectId()
     await db["itinerary_versions"].insert_one(
-        {"user_id": uid, "trip_id": str(trip), "version": 1, "generation": {"job_id": str(jobs[0])}}
+        {
+            "_id": version,
+            "user_id": uid,
+            "trip_id": str(trip),
+            "version": 1,
+            "generation": {"job_id": str(jobs[0])},
+        }
     )
+    tid = str(trip)
+    await VersionRepository(db).save_candidates(
+        user_id=uid, trip_id=tid, pool={"user_id": uid, "trip_id": tid, "saved_at": NOW}
+    )
+    message = {"id": str(ObjectId()), "role": "user", "text": "Is it rainy?", "created_at": NOW}
+    await ConversationRepository(db).append(user_id=uid, trip_id=tid, messages=[message], now=NOW)
+    target = {"type": "activity", "id": "a1", "version_id": str(version)}
+    await FeedbackRepository(db).rate(
+        user_id=uid,
+        fields={"target": target, "trip_id": tid, "rating": "up", "reason": None, "place": None},
+        now=NOW,
+    )
+    await ShareRepository(db).create(user_id=uid, trip_id=tid, token=uuid.uuid4().hex, now=NOW)
     return uid, [str(j) for j in jobs]
 
 
