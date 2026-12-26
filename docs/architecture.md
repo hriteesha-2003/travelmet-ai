@@ -344,6 +344,13 @@ traveller would enter it, and the outcome it must reach.
 
   Short of memory, add `OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0`, which
   halves the cache. Use the same settings for every run a report compares.
+- **Without a GPU.** A Planner call takes 7–9 minutes on a 4-core laptop CPU (A-09), past
+  the 300 s `LLM_TIMEOUT_S` default. Raise it for every run a report compares, and say
+  so in the report, with the runs a case:
+
+  ```bash
+  LLM_TIMEOUT_S=1800 python scripts/run_eval.py --runs 1 --gpu "none"
+  ```
 - **Two suites run only when asked for.** They run like the quality suite, but never
   in the default run:
   - **Long trips, E31–E33** (`eval/long-trips.yaml`, `--suite long`): 8–14 days

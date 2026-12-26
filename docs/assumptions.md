@@ -5,14 +5,15 @@ This page records where each one stands: what was checked, when and against what
 what is left. §29 says the blueprint's rating can't rise until these are checked and the
 baseline is measured.
 
-**On 2026-12-26:** 12 of the 17 hold, 3 of them after a change to the code or the docs.
-3 need a model (A-08, A-09, A-16), and 2 are the owner's (A-12, A-17).
+**On 2026-12-26:** 13 of the 17 hold, 4 of them after a change to the code or the docs.
+A-09 fails on the build machine, A-16 needs a model, and 2 are the owner's (A-12, A-17).
 
 | Status | Meaning |
 | --- | --- |
 | Holds | Checked against the provider's current pages, or run. Nothing had to change. |
 | Holds, after a change | Checked. The code or the docs changed to fit what was found. |
-| Needs a model | Can only be checked with Ollama or a hosted model. None runs on the build machine. |
+| Fails | Checked, and it does not hold here. What follows from that is recorded. |
+| Needs a model | Can only be checked with Ollama or a hosted model. |
 | Owner | For the owner to check or decide. |
 
 | # | Assumption | Status | Checked |
@@ -24,8 +25,8 @@ baseline is measured.
 | [A-05](#a-05-frankfurter) | Frankfurter has the launch currencies, and how often it updates | Holds | 2026-12-26 |
 | [A-06](#a-06-wikipedia-wikidata-and-commons) | Wikipedia and Commons give the fields needed; hotlinking | Holds, after a change | 2026-12-26 |
 | [A-07](#a-07-langgraph) | LangGraph's interrupt, resume, streaming and checkpointer APIs | Holds | 2026-12-22, 2026-12-26 |
-| [A-08](#a-08-and-a-09-the-local-model) | Ollama's schema-constrained output works with the model | Needs a model | not yet |
-| [A-09](#a-08-and-a-09-the-local-model) | The machine runs a 7–8B model fast enough | Needs a model | not yet |
+| [A-08](#a-08-and-a-09-the-local-model) | Ollama's schema-constrained output works with the model | Holds, after a change | 2026-12-26 |
+| [A-09](#a-08-and-a-09-the-local-model) | The machine runs a 7–8B model fast enough | Fails | 2026-12-26 |
 | [A-10](#a-10-arq) | arq is maintained and works with current Python and Redis | Holds | 2026-12-12, 2026-12-26 |
 | [A-11](#a-11-the-async-mongodb-driver) | Which async MongoDB driver to use | Holds | 2026-12-26 |
 | [A-12](#a-12-a-hosted-model) | A hosted provider's pricing, retention and spend caps | Owner | before enabling one |
@@ -143,15 +144,34 @@ baseline is measured.
 
 ## A-08 and A-09 The local model
 
-**Need a model.** No model runs on the build machine.
+Run on 2026-12-26 on the build machine: an Intel Core i5-8350U (4 cores, 8 threads),
+16 GB of memory and no usable GPU, with Ollama and qwen3:4b (Q4_K_M). A 7–8B model
+doesn't fit beside the stack in 16 GB, so the 4B model was used.
 
-- A-08: `scripts/check_ollama.py` (T-002) sends a schema-constrained prompt through the
-  app's own provider adapter, the connection the worker uses. The Planner's own schema
-  is tested by the first quality run.
-- A-09: the evaluation records planning latency, p50 and p95, for the whole plan and
-  for each graph node. The baseline run (T-402) answers this.
-- **Left:** run `check_ollama.py`, then the baseline, on the developer's machine
-  ([architecture.md](architecture.md#evaluation)).
+**A-08 holds, after a change.**
+
+- `scripts/check_ollama.py` (T-002) got a schema-constrained answer through the app's
+  own provider adapter in 8.9 s.
+- The Planner's own schema came back valid in the first full plans: the Kolkata demo
+  trip and quality case E01.
+- The change: Ollama's default window with no GPU is 4,096 tokens, and it cut 4,445-
+  and 6,258-token Planner prompts without an error. The adapter now asks for 16,384
+  (`LLM_CONTEXT_TOKENS`, [ADR 0070](adr/0070-ollama-context-window.md)).
+
+**A-09 fails on this machine.** "Fast enough" means a Planner call under the 300 s
+`LLM_TIMEOUT_S` default.
+
+- Prompts are read at about 23–32 tokens a second, and the reply is written at about
+  2.3–2.6 tokens a second.
+- A 3-day Kolkata plan took 8 min 30 s: 4,444 prompt tokens in 194 s, then 728 reply
+  tokens in 323 s. A Jaipur plan took 7 min.
+- With a 16K window and an 8-bit cache (`OLLAMA_KV_CACHE_TYPE=q8_0`), the model server
+  used about 3.8 GB.
+- What follows: on a machine like this, set `LLM_TIMEOUT_S=1800` and
+  `JOB_TIMEOUT_S=3600`. The evaluation runs were made that way, 1 run a case. Use a
+  GPU, or a hosted model, for anything faster.
+- **Left:** the planning latency the baseline records, p50 and p95, for the whole plan
+  and each node, from the M2 baseline and the final run (T-402, T-414).
 
 ## A-10 arq
 
