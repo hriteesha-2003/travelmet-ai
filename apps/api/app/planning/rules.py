@@ -67,13 +67,23 @@ def leg_mode(transport: Transport, distance_m: float) -> LegMode:
 # - interest match: the share of the trip's interests the place serves, by its tags;
 # - semantic match: how close the place's description is to the trip's style and
 #   interests, by embedding, scaled to 0–1 across the trip's places (0 without a model);
-# - notability: 1 with a Wikipedia or Wikidata entry, ½ when tagged as a sight or a
-#   heritage site, else 0 — what makes a city's famous places outrank a market stall;
+# - notability: how many languages write about it (ADR 0079), ½ when only tagged as a sight
+#   or a heritage site, else 0; for a place to eat, how well it is described. It makes a
+#   city's famous places outrank a market stall;
 # - closeness: 1 at the centre, falling to 0 at the edge of the search radius.
-INTEREST_WEIGHT = 0.45
+INTEREST_WEIGHT = 0.3
 MEANING_WEIGHT = 0.2
-NOTABLE_WEIGHT = 0.2
-NEAR_WEIGHT = 0.15
+NOTABLE_WEIGHT = 0.4
+# ADR 0079: a sight with a Wikidata item starts at FAME_FLOOR and reaches 1 with pages in
+# FAME_FULL languages or more. A place whose name is an advert, or names no place at all,
+# and an office or military land, lose DOUBTFUL_WEIGHT: chosen only when nothing else is left.
+FAME_FLOOR, FAME_FULL = 0.2, 25
+FAME_UNCOUNTED = 3  # languages assumed for a place with a Wikipedia tag but no Wikidata item
+DOUBTFUL_WEIGHT = 0.4
+# A place to eat has no Wikipedia entry as a rule: how well it is described stands in.
+EATING_TAGS = ("cuisine", "opening_hours", "website", "phone", "addr:street")
+EATING_FULL = 3  # this many of them count as well described
+NEAR_WEIGHT = 0.1
 # PERS-02 (T-307): a kind of place the traveller's ratings agree they like scores this
 # much higher, one they agree they don't this much lower (app/modules/feedback/signals.py).
 # Enough to reorder places of similar merit, not to put an unwanted kind first.
@@ -124,7 +134,10 @@ def interests_of(kind: str, tags: dict[str, str]) -> list[Interest]:
     """The trip interests a place serves, in a fixed order."""
     found = set(KIND_INTERESTS.get(kind, ()))
     if kind == "museum":
-        found.update(MUSEUM_SUBJECTS.get(tags.get("museum", ""), ()))
+        # With no subject given, a museum is about a place's past more often than not.
+        found.update(MUSEUM_SUBJECTS.get(tags.get("museum", "history"), ()))
+    if tags.get("historic", "no") != "no":  # a museum or temple in a historic building
+        found.add("history")
     return sorted(found)
 
 

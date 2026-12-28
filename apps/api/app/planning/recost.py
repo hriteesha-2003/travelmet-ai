@@ -28,11 +28,12 @@ from app.modules.destinations.dataset import Dataset
 from app.modules.itinerary.schemas import Activity, Day, DayRoute, ItineraryVersion, Leg
 from app.modules.trips.options import Currency, StayTier, Transport
 from app.planning.budget import Amount, Estimate, Line, _line, _plus, _transport_day, assumed
-from app.planning.nodes.costs import cost_estimates, no_cost_data, user_costs
+from app.planning.nodes.costs import cost_estimates, no_cost_data, user_costs, web_costs
 from app.planning.rules import BUFFER_PCT, leg_mode
 from app.planning.state import Conversion, CostEstimates, PlanState
 from app.planning.travel import Hop
 from app.planning.version import _budget
+from app.planning.web_prices import WEB_MEALS
 
 EDITED = "edited_stop_order"  # why a leg or a day's line is a straight-line estimate
 
@@ -123,6 +124,9 @@ def _is_meal(stop: Activity, costs: CostEstimates) -> bool:
     """A meal stop carries one of the cost index's meal prices, value and source
     (version.py `_price`); a sight carries its entry fee. Any meal, not the one for its
     slot, so a lunch moved to the evening is still a meal."""
+    # ADR 0078: a day kept from an earlier plan has that plan's web prices, not these.
+    if stop.cost.source.name == WEB_MEALS:
+        return True
     return any(stop.cost == meal for meal in costs.meals.values())
 
 
@@ -130,7 +134,12 @@ def recost(
     version: ItineraryVersion, trip: TripFacts, dataset: Dataset | None, now: datetime
 ) -> Any:
     """The version's budget for its days now, in the same shape as the planner's.
-    Without a dataset, from the traveller's own estimates (TRIP-09), if any."""
+    Without a dataset, from the web prices it was made with (ADR 0078), else from the
+    traveller's own estimates (TRIP-09), if any."""
+    if dataset is None and version.web_rates is not None:
+        return recost_with(
+            version, trip, web_costs(version.web_rates, {}, [], fx=_conversion(version.fx))
+        )
     if dataset is None:
         given = user_costs(trip.cost_assumptions, trip.currency)
         return recost_with(version, trip, no_cost_data([], given))

@@ -36,6 +36,7 @@ export interface SourceLabel {
 const REASONS: Record<string, string> = {
   no_fee_data: "No entry-fee data for this place",
   no_cost_data: "No price data for this destination",
+  no_web_price: "No clear price found on the web",
   no_price_data: "No price data for this item",
   no_data: "No data from our sources",
   routing_unavailable: "Routing service unavailable",
@@ -59,6 +60,10 @@ export function sourceLabel(ref: SourceRef, owner: Owner = "yours"): SourceLabel
   if (ref.type === "derived") return { kind: "calculated", text: "Calculated" };
   if ((ref.type === "curated" || ref.type === "cost_index") && ref.status === "estimated") {
     return { kind: "estimate", text: ref.reviewed_at ? `Estimate · ${monthYear(ref.reviewed_at)}` : "Estimate" };
+  }
+  // ADR 0078: read from web pages, so an estimate however many agree.
+  if (ref.type === "web") {
+    return { kind: "estimate", text: ref.retrieved_at ? `Web estimate · ${monthYear(ref.retrieved_at)}` : "Web estimate" };
   }
   return { kind: "sourced", text: ref.name };
 }

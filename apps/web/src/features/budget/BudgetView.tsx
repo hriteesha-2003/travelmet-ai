@@ -122,7 +122,13 @@ function Inputs({ inputs }: { inputs: SourceRef[] }) {
   const owner = useEstimateOwner();
   const unique = inputs.filter((ref, i) => inputs.findIndex((other) => other.name === ref.name) === i);
   if (unique.length === 0) return null;
+  // ADR 0078: a web price names the pages it was read from, so the reader can check them.
+  const pages = unique
+    .filter((ref) => ref.type === "web")
+    .flatMap((ref) => ref.inputs ?? [])
+    .filter((page, i, all) => page.url && all.findIndex((other) => other.url === page.url) === i);
   return (
+    <>
     <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-caption text-ink-600">
       Based on
       {unique.map((ref) => (
@@ -135,6 +141,24 @@ function Inputs({ inputs }: { inputs: SourceRef[] }) {
         </span>
       ))}
     </p>
+    {pages.length > 0 && (
+      <p className="flex flex-wrap gap-x-2 gap-y-1 text-caption text-ink-600">
+        Pages:
+        {pages.map((page) => (
+          <a
+            key={page.url}
+            href={page.url!}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            className="text-ink-900 underline underline-offset-4 hover:text-brand-600"
+          >
+            {page.name}
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        ))}
+      </p>
+    )}
+    </>
   );
 }
 
@@ -190,7 +214,7 @@ const LEGEND: { kind: "calculated" | "estimate" | "user" | "sourced" | "unavaila
   {
     kind: "estimate",
     text: "Estimate",
-    meaning: "From our cost index for this destination, with the month it was last checked.",
+    meaning: "From our cost index for this destination, or from web pages where we have none, with the month it was last checked.",
   },
   {
     kind: "user",

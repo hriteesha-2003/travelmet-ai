@@ -201,7 +201,8 @@ def test_progress_and_travel_source() -> None:
 
 def test_the_router_gets_the_best_hundred_sights() -> None:
     """OSRM's table takes 100 places; a week's pool (20 a day) is larger."""
-    places = [*filler("attraction", 150), *filler("food", 30, start=5000)]
+    first, second = filler("attraction", 75), filler("attraction", 75, start=3000)
+    places = [*first, *second, *filler("food", 30, start=5000)]
     world = town(places, days=7, end_date="2027-01-20")
     state = clustered(world)
 

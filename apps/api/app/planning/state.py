@@ -27,6 +27,7 @@ from app.modules.itinerary.schemas import (
     Severity,
     Slot,
     VersionStatus,
+    WebRates,
 )
 from app.modules.itinerary.schemas import Day as ItineraryDay
 from app.modules.itinerary.schemas import Issue as ItineraryIssue
@@ -65,6 +66,7 @@ class PlanContext(_State):
     country_code: str
     tz: str
     tier: CoverageTier
+    country: str | None = None  # its name, for web searches (ADR 0078)
     dataset_slug: str | None  # the curated dataset that prices and times this trip
     search: SearchArea
     dates: list[date]  # one per trip day, in order
@@ -162,9 +164,12 @@ class CostEstimates(_State):
     auto_rickshaw: Fact[FareRule] | None  # None: not a mode in this city
     transit_ride: Fact[Money] | None  # None: no public transit data for this city
     transit_day_pass: Fact[Money] | None
+    # ADR 0078: hiring a car with a driver for a day, used when there is no taxi fare.
+    car_day: Fact[Money] | None = None
     fees: list[EntryFee]  # one per attraction candidate
     fx: Conversion | None  # None: nothing to convert
     assumptions: UserCosts | None = None  # Map-only with the traveller's own estimates
+    web_rates: WebRates | None = None  # ADR 0078: the web prices these came from
 
 
 class RouteTable(_State):

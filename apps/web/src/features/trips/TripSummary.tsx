@@ -1,7 +1,7 @@
 import { format } from "date-fns";
 
 import { CoverageBadge } from "@/design-system/honest-data/CoverageBadge";
-import { COVERAGE } from "@/design-system/honest-data/coverage";
+import { COVERAGE, WEB_PRICES_MEANING } from "@/design-system/honest-data/coverage";
 import { placeLabel } from "@/features/destinations/place-label";
 
 import {
@@ -74,7 +74,7 @@ export function TripSummary({
         {tier && !checkingCoverage && (
           <div className="mt-2 flex flex-col gap-1 text-small text-ink-600">
             <CoverageBadge tier={tier} />
-            <span>{COVERAGE[tier].meaning}</span>
+            <span>{form.destination?.coverage.web_prices ? WEB_PRICES_MEANING : COVERAGE[tier].meaning}</span>
           </div>
         )}
       </div>

@@ -50,6 +50,8 @@ services:
         value: "false" # the demo account stays read-only
       - key: EMBED_MODEL
         value: gemini-embedding-001 # 3,072 dimensions; ranking falls back to tags if it doesn't answer (ADR 0072)
+      - key: TAVILY_API_KEY # web prices for cities with no price index (ADR 0078); empty: no prices
+        sync: false
 
   - type: web
     name: travelmet-web

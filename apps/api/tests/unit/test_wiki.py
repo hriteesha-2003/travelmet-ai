@@ -279,3 +279,32 @@ def test_a_stored_photo_must_carry_an_allowlisted_licence() -> None:
     assert photo("CC BY 4.0").licence == "CC BY 4.0"
     with pytest.raises(ValidationError):
         photo("CC BY-NC 4.0")
+
+
+def fame_of(qids: list[str]) -> dict[str, int]:
+    async def go() -> dict[str, int]:
+        async with make_http_client(SETTINGS) as client:
+            return await WikiSource(client=client, cache=NoCache(), settings=SETTINGS).fame(qids)
+
+    return asyncio.run(go())
+
+
+@respx.mock
+def test_fame_counts_languages_in_batches() -> None:
+    def answer(request: httpx.Request) -> httpx.Response:
+        ids = request.url.params["titles"].split("|")
+        assert len(ids) <= 50
+        pages = {q: {"title": q, "pageprops": {"wb-sitelinks": q[1:]}} for q in ids if q != "Q7"}
+        return httpx.Response(200, json={"query": {"pages": {**pages, "-1": {"title": "Q7"}}}})
+
+    route = respx.get("https://www.wikidata.org/w/api.php").mock(side_effect=answer)
+    qids = [f"Q{n}" for n in range(1, 61)]
+    found = fame_of([*qids, "not-an-id"])
+    assert route.call_count == 2
+    assert found["Q60"] == 60 and "Q7" not in found and len(found) == 59
+
+
+@respx.mock
+def test_fame_unknown_when_wikidata_fails() -> None:
+    respx.get("https://www.wikidata.org/w/api.php").respond(429)
+    assert fame_of(["Q1"]) == {}

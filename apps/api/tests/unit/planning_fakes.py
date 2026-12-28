@@ -176,7 +176,13 @@ def enough_places() -> list[Place]:
     return [
         place("osm:relation/2591473", "Amber Fort", "fort", tags={"opening_hours": "08:00-17:30"}),
         place("osm:node/542886858", "Hawa Mahal", "palace"),
-        place("osm:node/1496872519", "Albert Hall Museum", "museum", also_ids=["osm:node/9"]),
+        place(
+            "osm:node/1496872519",
+            "Albert Hall Museum",
+            "museum",
+            also_ids=["osm:node/9"],
+            tags={"museum": "art"},
+        ),
         place("osm:way/1", "Central Park", "park", tags={"fee": "no"}),
         place("osm:node/2", "Hotel Pearl", "hotel", category="stay"),
         *filler("attraction", 30),
@@ -590,6 +596,8 @@ class World:
     feedback: Any = None  # T-307: a FakeRatings, when a test wants learned signals
     similarity: Any = None  # ADR 0072: a fake Similarity, when a test wants semantic ranking
 
+    web_search: Any = None  # ADR 0078: a fake web search, when a test wants web prices
+
     def __post_init__(self) -> None:
         # One store per world, so what a run writes (the current version) stays visible.
         self.trip_store = FakeTrips(self.trip)
@@ -609,6 +617,7 @@ class World:
             wiki=self.wiki,
             feedback=self.feedback,
             similarity=self.similarity,
+            web_search=self.web_search,
         )
 
     def job(self, worker_try: int = 1) -> JobContext:

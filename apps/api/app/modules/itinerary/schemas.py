@@ -202,6 +202,20 @@ class Fx(_Strict):
         return self
 
 
+class WebRates(_Strict):
+    """ADR 0078: the prices read from web pages that this version's budget uses, for a
+    destination with no price index. Kept with the version, so an edit works its budget out
+    again from the same prices. In the destination's currency; entry fees are on the stops."""
+
+    currency: Currency
+    stay_per_room_night: Fact[Money]  # for the trip's stay tier
+    room_occupancy: int = Field(ge=1)
+    meals: dict[Literal["breakfast", "lunch", "dinner"], Fact[Money]]  # per person
+    taxi_base: Fact[Money]  # both are needed: a fare per km alone makes short rides too cheap
+    taxi_per_km: Fact[Money]
+    taxi_per_day: Fact[Money]  # one car with a driver: used when the fare isn't known
+
+
 BudgetCategory = Literal["stay", "food", "transport", "activities", "buffer"]  # §8.5
 
 
@@ -285,6 +299,7 @@ class ItineraryVersion(_Strict):
     fx: Fx | None = None  # absent when no conversion was needed
     days: list[Day] = Field(min_length=1, max_length=MAX_DAYS)
     budget: ItineraryBudget | None  # None: no prices for this destination (Map-only, §8.7)
+    web_rates: WebRates | None = None  # ADR 0078: set when its prices came from the web
     issues: list[Issue] = Field(default_factory=list)
     generation: Generation | None = None  # absent for edits and restores
     derived_from: DerivedFrom | None = None  # set for edits, restores and assistant changes

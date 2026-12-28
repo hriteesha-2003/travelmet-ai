@@ -90,6 +90,7 @@ async def destination_coverage(
     _user: CurrentUserDep,
     places: PlacesDep,
     repo: DestinationRepoDep,
+    settings: SettingsDep,
     lat: Annotated[float, Query(ge=-90, le=90)],
     lon: Annotated[float, Query(ge=-180, le=180)],
     country_code: Annotated[str | None, Query(min_length=2, max_length=2)] = None,
@@ -102,7 +103,9 @@ async def destination_coverage(
     """
     areas = await repo.curated_areas()
     code = country_code.upper() if country_code else None
-    return await coverage.assess(lat, lon, code, areas, places, fetch=True)
+    found = await coverage.assess(lat, lon, code, areas, places, fetch=True)
+    web = settings.tavily_api_key is not None and found.tier in ("map_only", "unchecked")
+    return found.model_copy(update={"web_prices": web})
 
 
 @router.get("/cheapest-plan")

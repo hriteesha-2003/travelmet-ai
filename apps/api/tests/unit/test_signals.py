@@ -170,7 +170,7 @@ def test_one_rating_changes_nothing_and_two_consistent_ratings_do() -> None:
 def test_two_places_liked_lift_their_kind_past_a_place_of_similar_merit() -> None:
     # A museum in the centre trails a fort far out (history is one of the trip's
     # interests; culture isn't), until two museums are liked.
-    museum = place("osm:node/1", "Albert Hall Museum", "museum")
+    museum = place("osm:node/1", "Albert Hall Museum", "museum", tags={"museum": "art"})
     fort = place("osm:node/2", "Old Fort", "fort", lat=26.9124 + 0.08)  # ~8.9 km out
     nearby = [museum, fort, *filler("attraction", 15), *filler("food", 15, start=5000)]
     found = places_result(nearby)

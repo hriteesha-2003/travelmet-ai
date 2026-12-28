@@ -122,6 +122,7 @@ def build_version(
         fx=_fx(state),
         days=days,
         budget=_budget(found, state),
+        web_rates=state["costs"].web_rates,
         issues=issues,
         generation=Generation(
             job_id=job_id,

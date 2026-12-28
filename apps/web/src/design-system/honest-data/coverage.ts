@@ -3,6 +3,10 @@ import type { Coverage } from "@/lib/api/generated";
 
 export type CoverageTier = Coverage["tier"];
 
+/** ADR 0078: a place with no curated prices, when the server looks for them on the web. */
+export const WEB_PRICES_MEANING =
+  "Itinerary, map, routes and weather. Costs are estimated from prices found on the web, each with its link; some may be missing.";
+
 /** TRIP-08: each coverage tier, named and explained before the user submits (§8.7). */
 export const COVERAGE: Record<
   CoverageTier,
