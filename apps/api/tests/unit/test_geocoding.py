@@ -26,6 +26,7 @@ SETTINGS = Settings(
     adapter_backoff_s=0,
     photon_min_interval_s=0,
     contact_email="ops@travelmet.test",
+    geocoding_fallback=False,  # Photon's own behaviour; the fallback is tested at the end
 )
 
 
@@ -359,3 +360,70 @@ def test_throttle_spaces_out_requests() -> None:
         return time.monotonic() - started
 
     assert run(three_waits()) >= 0.1  # first is immediate, then two gaps of 50 ms
+
+
+# --- ADR 0074: Open-Meteo when Photon fails ------------------------------------------------
+
+FALLBACK = Settings(**{**SETTINGS.model_dump(), "geocoding_fallback": True})
+OPEN_METEO = "https://geocoding-api.open-meteo.com/v1/search"
+SRINAGAR = {
+    "name": "Srinagar",
+    "latitude": 34.08565,
+    "longitude": 74.80555,
+    "country_code": "IN",
+    "country": "India",
+    "admin1": "Jammu and Kashmir",
+    "timezone": "Asia/Kolkata",
+}
+
+
+@pytest.fixture(autouse=True)
+def photon_up() -> None:
+    from app.integrations import geocoding
+
+    geocoding._photon_down_until.clear()
+
+
+@respx.mock
+def test_when_photon_fails_open_meteo_answers_with_its_source() -> None:
+    respx.get(SEARCH).respond(403)
+    respx.get(OPEN_METEO).respond(json={"results": [SRINAGAR]})
+
+    (srinagar,) = run(search("srin", settings=FALLBACK))
+
+    assert (srinagar.name, srinagar.region, srinagar.country_code) == (
+        "Srinagar",
+        "Jammu and Kashmir",
+        "IN",
+    )
+    assert (srinagar.lat, srinagar.lon) == (34.08565, 74.80555)
+    assert srinagar.time_zone.value == "Asia/Kolkata"
+    assert srinagar.source.name == "Open-Meteo geocoding (GeoNames data)"
+    assert srinagar.source.licence == "CC-BY-4.0"
+
+
+@respx.mock
+def test_after_a_failure_photon_is_skipped_so_searches_stay_fast() -> None:
+    photon = respx.get(SEARCH).respond(403)
+    respx.get(OPEN_METEO).respond(json={"results": [SRINAGAR]})
+    run(search("srin", settings=FALLBACK))
+    asked = photon.call_count
+
+    run(search("srina", settings=FALLBACK))
+
+    assert photon.call_count == asked  # straight to Open-Meteo during the cooldown
+
+
+@respx.mock
+def test_with_both_down_the_search_is_unavailable() -> None:
+    respx.get(SEARCH).respond(403)
+    respx.get(OPEN_METEO).respond(503)
+    found = run(search("srin", settings=FALLBACK))
+    assert isinstance(found, Unavailable) and found.reason == "geocoding_unavailable"
+
+
+@respx.mock
+def test_no_open_meteo_match_is_an_empty_list() -> None:
+    respx.get(SEARCH).respond(403)
+    respx.get(OPEN_METEO).respond(json={"generationtime_ms": 0.2})  # no "results" key
+    assert run(search("zzqx", settings=FALLBACK)) == []
