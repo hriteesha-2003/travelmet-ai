@@ -44,8 +44,10 @@ class OpenAICompatibleProvider:
         base_url: str,
         model: str,
         api_key: SecretStr | None = None,
+        send_seed: bool = True,
     ) -> None:
         self._transport = transport
+        self._send_seed = send_seed
         self._url = f"{base_url.rstrip('/')}/chat/completions"
         self._model = model
         self._api_key = api_key
@@ -161,7 +163,7 @@ class OpenAICompatibleProvider:
             "messages": [{"role": m.role, "content": m.content} for m in messages],
             "temperature": opts.temperature,
         }
-        if opts.seed is not None:
+        if opts.seed is not None and self._send_seed:
             body["seed"] = opts.seed
         if opts.max_output_tokens is not None:
             body["max_tokens"] = opts.max_output_tokens

@@ -53,6 +53,9 @@ class Settings(BaseSettings):
     llm_context_tokens: int | None = Field(default=16384, ge=2048)
     llm_timeout_s: float = 300.0
     llm_api_key: SecretStr | None = None  # hosted providers only; never logged
+    # Some OpenAI-compatible APIs reject `seed` (Gemini: "Unknown name seed"): false leaves
+    # it out of every request (ADR 0075).
+    llm_send_seed: bool = True
     # Connection errors, 429 and 5xx are retried (§13.3: 2 transport retries). A timeout
     # is not: a local model that ran out of time would only time out again.
     llm_retries: int = 2

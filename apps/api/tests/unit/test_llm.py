@@ -448,3 +448,14 @@ def test_a_failed_record_never_fails_the_call(caplog: pytest.LogCaptureFixture) 
     response = run(llm.generate_structured(MESSAGES, SCHEMA, context=CallContext(node="planner")))
     assert response.content == ANSWER
     assert any(r.getMessage() == "llm_call_record_failed" for r in caplog.records)
+
+
+@respx.mock
+def test_a_hosted_api_that_rejects_seed_is_sent_none(client: httpx.AsyncClient) -> None:
+    """Gemini answers 400 "Unknown name seed" (ADR 0075): LLM_SEND_SEED=false leaves it out."""
+    route = respx.post(f"{HOSTED}/chat/completions").respond(json=hosted_ok(ANSWER, False))
+    provider = OpenAICompatibleProvider(
+        transport(client), base_url=HOSTED, model="gemini", send_seed=False
+    )
+    run(provider.generate_structured(MESSAGES, SCHEMA, GenerateOptions(seed=7)))
+    assert "seed" not in json.loads(route.calls.last.request.content)

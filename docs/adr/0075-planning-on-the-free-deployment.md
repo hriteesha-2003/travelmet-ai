@@ -15,8 +15,8 @@ services only, with no background workers, and no model fits in its 512 MB.
 - **The worker beside the API**: the API image starts with `scripts/start.sh`, which also
   runs the arq worker when `RUN_WORKER=true`, restarting it if it exits. Compose keeps
   its separate worker service (RUN_WORKER unset).
-- **The model**: Google Gemini (`gemini-2.5-flash`) through its OpenAI-compatible endpoint
-  (`LLM_PROVIDER=openai_compatible`), chosen by the owner. The key is set in Render's
+- **The model**: Google Gemini (`gemini-3.5-flash`) through its OpenAI-compatible endpoint
+  (`LLM_PROVIDER=openai_compatible`), chosen by the owner, with `LLM_SEND_SEED=false`: Gemini rejects `seed`. The key is set in Render's
   dashboard only. Embeddings use `gemini-embedding-001`; if they fail, ranking falls back.
 - **Caps**: `LLM_DAILY_GENERATION_CAP=20` plans a day across users, on top of 5 a user an
   hour (§16.3). The demo account stays read-only.

@@ -39,7 +39,9 @@ services:
       - key: LLM_BASE_URL
         value: https://generativelanguage.googleapis.com/v1beta/openai
       - key: LLM_MODEL
-        value: gemini-2.5-flash
+        value: gemini-3.5-flash # 2.5 is closed to new users (checked 2026-12-28)
+      - key: LLM_SEND_SEED
+        value: "false" # Gemini rejects `seed`
       - key: LLM_API_KEY # from Google AI Studio; set in Render's dashboard, never here
         sync: false
       - key: LLM_DAILY_GENERATION_CAP
@@ -47,7 +49,7 @@ services:
       - key: DEMO_LIVE_GENERATION
         value: "false" # the demo account stays read-only
       - key: EMBED_MODEL
-        value: gemini-embedding-001 # ranking falls back to tags if it doesn't answer (ADR 0072)
+        value: gemini-embedding-001 # 3,072 dimensions; ranking falls back to tags if it doesn't answer (ADR 0072)
 
   - type: web
     name: travelmet-web
