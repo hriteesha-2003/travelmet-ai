@@ -8,6 +8,11 @@ and nothing is cached. It never raises.
 Photon's public instance allows "very occasional searches" (A-01), so: 30-day
 cache, one request a second per process, identifying User-Agent, and the web
 app debounces typing (T-108).
+
+When Photon fails (it refuses some hosts' shared addresses: Render's free plan, ADR
+0074), the search asks Open-Meteo's geocoding API instead, which returns cities and
+towns from GeoNames with their time zone. After a failure Photon is skipped for
+PHOTON_COOLDOWN, so a search doesn't wait out Photon's timeout and retries each time.
 """
 
 import logging
@@ -36,6 +41,14 @@ MAX_RESULTS = 10
 LAYERS = ("city", "locality", "district", "county", "state")
 OSM_ATTRIBUTION = "© OpenStreetMap contributors"
 OSM_LICENCE = "ODbL-1.0"
+
+FALLBACK_PROVIDER = "open_meteo_geocoding"
+OPEN_METEO_GEOCODING = "https://geocoding-api.open-meteo.com/v1/search"
+GEONAMES_ATTRIBUTION = "Open-Meteo geocoding · GeoNames, CC BY 4.0"
+PHOTON_COOLDOWN = timedelta(minutes=10)
+FALLBACK_TIMEOUT_S = 6.0
+# When Photon last failed, per base URL: until then, searches go straight to the fallback.
+_photon_down_until: dict[str, datetime] = {}
 
 # --- Photon's response (GeoJSON), validated before use ----------------------------------
 
@@ -168,6 +181,11 @@ class PhotonGeocoder:
             except ValidationError:
                 logger.warning("geocoding_cache_entry_invalid")  # fall through to Photon
 
+        base = self._settings.photon_base_url.rstrip("/")
+        now = datetime.now(UTC)
+        if _photon_down_until.get(base, now) > now and self._settings.geocoding_fallback:
+            return await self._fallback(q, limit, lang, key)
+
         params: list[tuple[str, str]] = [("q", q), ("limit", str(limit)), ("lang", lang)]
         params += [("layer", layer) for layer in LAYERS]
         raw = await get_json(
@@ -182,6 +200,9 @@ class PhotonGeocoder:
         )
         if isinstance(raw, Unavailable):
             logger.warning("geocoding_unavailable", extra={"reason": raw.reason})
+            if self._settings.geocoding_fallback:
+                _photon_down_until[base] = datetime.now(UTC) + PHOTON_COOLDOWN
+                return await self._fallback(q, limit, lang, key)
             return Unavailable(PROVIDER, "geocoding_unavailable", raw.message)
 
         places = await self._parse(raw)
@@ -190,6 +211,72 @@ class PhotonGeocoder:
         await self._cache.set(
             key,
             provider=PROVIDER,
+            value=[p.model_dump(mode="json") for p in places],
+            ttl=timedelta(days=self._settings.geocoding_cache_ttl_days),
+        )
+        return places
+
+    async def _fallback(self, q: str, limit: int, lang: str, key: str) -> list[Place] | Unavailable:
+        """Cities and towns from Open-Meteo's geocoding API (GeoNames data)."""
+        raw = await get_json(
+            self._client,
+            OPEN_METEO_GEOCODING,
+            provider=FALLBACK_PROVIDER,
+            params=[("name", q), ("count", str(limit)), ("language", lang), ("format", "json")],
+            timeout_s=FALLBACK_TIMEOUT_S,
+            retries=1,
+            backoff_s=self._settings.adapter_backoff_s,
+        )
+        if isinstance(raw, Unavailable):
+            logger.warning("geocoding_fallback_unavailable", extra={"reason": raw.reason})
+            return Unavailable(FALLBACK_PROVIDER, "geocoding_unavailable", raw.message)
+        results = raw.get("results") if isinstance(raw, dict) else None
+        retrieved_at = datetime.now(UTC).replace(microsecond=0)
+        source = SourceRef(
+            type="api_live",
+            name="Open-Meteo geocoding (GeoNames data)",
+            url="https://open-meteo.com/en/docs/geocoding-api",
+            retrieved_at=retrieved_at,
+            status="verified",
+            confidence="high",
+            licence="CC-BY-4.0",
+            attribution=GEONAMES_ATTRIBUTION,
+        )
+        places: list[Place] = []
+        for item in results if isinstance(results, list) else []:
+            if not isinstance(item, dict):
+                continue
+            name, lat, lon = item.get("name"), item.get("latitude"), item.get("longitude")
+            if not isinstance(name, str) or not name:
+                continue
+            if not isinstance(lat, int | float) or not isinstance(lon, int | float):
+                continue
+            if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                continue
+            code = item.get("country_code")
+            zone = item.get("timezone")
+            if not isinstance(zone, str):
+                zone = await self._time_zones.at(lat=float(lat), lon=float(lon))
+            places.append(
+                Place(
+                    name=name,
+                    region=item.get("admin1") if isinstance(item.get("admin1"), str) else None,
+                    country=item.get("country") if isinstance(item.get("country"), str) else None,
+                    country_code=code.upper() if isinstance(code, str) else None,
+                    lat=float(lat),
+                    lon=float(lon),
+                    kind="city",
+                    osm_id=None,
+                    time_zone=TimeZone(
+                        value=zone,
+                        source=source if zone else _time_zone(None, source).source,
+                    ),
+                    source=source,
+                )
+            )
+        await self._cache.set(
+            key,
+            provider=FALLBACK_PROVIDER,
             value=[p.model_dump(mode="json") for p in places],
             ttl=timedelta(days=self._settings.geocoding_cache_ttl_days),
         )

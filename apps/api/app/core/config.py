@@ -119,6 +119,8 @@ class Settings(BaseSettings):
     photon_timeout_s: float = 8.0
     photon_min_interval_s: float = 1.0  # at most one request a second per process
     geocoding_cache_ttl_days: int = 30
+    # ADR 0074: when Photon fails, search Open-Meteo's geocoding API instead.
+    geocoding_fallback: bool = True
     # Places: Overpass (T-113). overpass-api.de is a community service: about 10,000
     # requests and 1 GB a day per user, and apps that only read OSM data are discouraged
     # there, so this is for a low-traffic demo (§21). Point it at a self-hosted or
