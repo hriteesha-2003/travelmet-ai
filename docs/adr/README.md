@@ -84,6 +84,7 @@ To add one, copy the shape of the latest, number it next, and list it here:
 | [0072](0072-semantic-place-ranking.md) | Ranking places by meaning, with embeddings kept in MongoDB |
 | [0073](0073-live-landing-destinations.md) | The landing page's cities, live from the API |
 | [0074](0074-geocoding-fallback.md) | Open-Meteo's geocoding when Photon fails |
+| [0075](0075-planning-on-the-free-deployment.md) | Planning on the free deployment, with Gemini and the worker in the API container |
 
 ## The final decisions of §25
 
