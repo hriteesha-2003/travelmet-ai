@@ -360,7 +360,8 @@ traveller would enter it, and the outcome it must reach.
     and Bangkok (ADR 0067). The runner skips a destination until a person has
     marked it Curated.
 - **The final run is compared with the M2 baseline (T-414).** The baseline wasn't run
-  during M2, so it is run now from the M2 code, commit `2e1735f`. Both runs use the
+  during M2, so it is run now from the M2 code, commit `f8eb332` (ADR 0068 names it
+  `2e1735f`, its ID before the commits' author was changed to the owner's personal account). Both runs use the
   same recordings, model and machine, so the code is the only difference (ADR 0068).
   The report compares only the cases both runs have, and names any other setting that
   changed. From the repository root, with a model configured:
@@ -369,14 +370,14 @@ traveller would enter it, and the outcome it must reach.
   REPO=$PWD
   (cd apps/api && .venv/bin/python scripts/run_eval.py --record --gpu "none")
   git add eval && git commit -m "Evaluation recordings"   # the final run starts clean
-  git worktree add ../travelmet-m2 2e1735f                 # the code as M2 left it
+  git worktree add ../travelmet-m2 f8eb332                 # the code as M2 left it
   cp -r eval/fixtures ../travelmet-m2/eval/                # the same recordings
   (cd ../travelmet-m2/apps/api &&
     "$REPO/apps/api/.venv/bin/python" scripts/run_eval.py --gpu "none")
-  cp ../travelmet-m2/eval/results/*-2e1735f.json eval/results/
+  cp ../travelmet-m2/eval/results/*-f8eb332.json eval/results/
   (cd apps/api && .venv/bin/python scripts/run_eval.py --gpu "none")   # the final run
   (cd apps/api && .venv/bin/python scripts/eval_report.py \
-    ../../eval/results/<final>.json --previous ../../eval/results/<date>-2e1735f.json \
+    ../../eval/results/<final>.json --previous ../../eval/results/<date>-f8eb332.json \
     --previous-name "the M2 baseline")
   git worktree remove --force ../travelmet-m2   # then commit eval/results and the report
   ```
