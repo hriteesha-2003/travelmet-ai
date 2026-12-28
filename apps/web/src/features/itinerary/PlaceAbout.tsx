@@ -20,7 +20,7 @@ export function PlaceAbout({ activity }: { activity: Activity }) {
             loading="lazy"
             decoding="async"
             referrerPolicy="strict-origin-when-cross-origin"
-            className="aspect-[4/3] w-full rounded-input bg-sand-200 object-cover"
+            className="aspect-[4/3] w-full rounded-input bg-tint-200 object-cover"
           />
           <figcaption className="text-caption text-ink-600">
             {photo.author} · {photo.licence} ·{" "}

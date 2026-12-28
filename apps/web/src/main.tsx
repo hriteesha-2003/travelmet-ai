@@ -4,7 +4,6 @@ import { RouterProvider } from "react-router";
 
 // Self-hosted fonts: no request to Google Fonts (privacy; CSP in blueprint §16.7).
 import "@fontsource-variable/inter";
-import "@fontsource-variable/fraunces";
 import "./index.css";
 import { Providers } from "./app/providers";
 import { router } from "./app/router";

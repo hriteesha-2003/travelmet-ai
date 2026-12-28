@@ -48,7 +48,7 @@ export function BudgetMeter({
             aria-valuemax={100}
             aria-valuenow={Math.round(used * 100)}
             aria-valuetext={`${percent(used * 100)} of ${budgetText}`}
-            className="h-2 overflow-hidden rounded-full bg-sand-200"
+            className="h-2 overflow-hidden rounded-full bg-tint-200"
           >
             <div
               className={over ? "h-full bg-coral-700" : "h-full bg-moss-600"}
@@ -71,7 +71,7 @@ export function BudgetMeter({
         <button
           type="button"
           onClick={onDetails}
-          className="w-fit text-small font-medium text-ink-900 underline underline-offset-4 hover:text-teal-600"
+          className="w-fit text-small font-medium text-ink-900 underline underline-offset-4 hover:text-brand-600"
         >
           See the breakdown
         </button>

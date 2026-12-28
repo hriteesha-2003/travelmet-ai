@@ -12,7 +12,7 @@ function Chip({ className, ...props }: React.ComponentProps<"span">) {
   return (
     <span
       data-slot="chip"
-      className={cn(chipBase, "border-transparent bg-sand-200 text-ink-900", className)}
+      className={cn(chipBase, "border-transparent bg-tint-200 text-ink-900", className)}
       {...props}
     />
   )
@@ -33,12 +33,12 @@ function ToggleChip({
       className={cn(
         chipBase,
         "group border-line bg-surface text-ink-900 outline-none hover:bg-paper focus-visible:ring-[3px] focus-visible:ring-ring",
-        "data-[state=on]:border-teal-600 data-[state=on]:bg-teal-50",
+        "hover:border-brand-600/40 data-[state=on]:border-transparent data-[state=on]:bg-brand-600 data-[state=on]:bg-brand-gradient data-[state=on]:text-white data-[state=on]:shadow-md",
         className
       )}
       {...props}
     >
-      <Check aria-hidden="true" className="hidden size-4 text-teal-600 group-data-[state=on]:block" />
+      <Check aria-hidden="true" className="hidden size-4 text-white group-data-[state=on]:block" />
       {children}
     </Toggle.Root>
   )

@@ -31,7 +31,7 @@ const INTEREST: Record<Activity["why"]["tag"], string> = {
 /** "Because you like history": the trip interest this stop serves. */
 export function WhyChip({ tag }: { tag: Activity["why"]["tag"] }) {
   return (
-    <span className="inline-flex h-6 items-center rounded-full bg-sand-200 px-2.5 text-caption text-ink-900">
+    <span className="inline-flex h-6 items-center rounded-full bg-tint-200 px-2.5 text-caption text-ink-900">
       Because you like {INTEREST[tag]}
     </span>
   );
@@ -68,7 +68,7 @@ export function ActivityCard({ activity, sortable }: { activity: Activity; sorta
       data-activity={activity.id}
       // Focusable from code only: a marker click on the map moves focus here (T-128).
       tabIndex={-1}
-      className="flex scroll-mt-24 flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-sm outline-none focus:ring-2 focus:ring-ring"
+      className="lift flex scroll-mt-24 flex-col gap-3 rounded-card border border-line bg-surface p-5 shadow-sm outline-none focus:ring-2 focus:ring-ring"
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-ink-900">
         <span className="tabular font-medium">
@@ -94,7 +94,7 @@ export function ActivityCard({ activity, sortable }: { activity: Activity; sorta
       </div>
       {sortable?.moving && (
         // The live region says the same; this is for whoever is looking.
-        <p aria-hidden="true" className="rounded-input bg-sand-200 px-3 py-1.5 text-small text-ink-900">
+        <p aria-hidden="true" className="rounded-input bg-tint-200 px-3 py-1.5 text-small text-ink-900">
           Moving to {sortable.moving}. Space to drop, Escape to cancel.
         </p>
       )}

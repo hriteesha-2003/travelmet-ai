@@ -81,7 +81,7 @@ export function RegisterPage() {
       subtitle={
         <>
           Already have one?{" "}
-          <Link to={loginLink} className="font-medium text-teal-600 hover:underline">
+          <Link to={loginLink} className="font-medium text-brand-600 hover:underline">
             Log in
           </Link>
         </>

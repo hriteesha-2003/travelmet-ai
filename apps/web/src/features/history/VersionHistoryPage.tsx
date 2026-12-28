@@ -61,7 +61,7 @@ function RestoreControl({ version, tripId }: { version: VersionSummary; tripId: 
     );
   }
   return (
-    <div className="flex flex-col gap-2 rounded-input bg-sand-200 p-3">
+    <div className="flex flex-col gap-2 rounded-input bg-tint-200 p-3">
       <p className="text-small text-ink-900">
         Bring back version {version.version} exactly as it was, as a new version to review? Your current plan stays in
         this history.
@@ -171,7 +171,7 @@ export function VersionHistoryPage() {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b border-line bg-surface px-6 py-4">
+      <header className="glass border-x-0 border-t-0 border-b-line/70 px-6 py-3">
         <Link to={`/trips/${tripId}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>
           <ArrowLeft aria-hidden="true" />
           Back to the trip

@@ -77,7 +77,7 @@ function Combobox({
                 >
                   <Check
                     aria-hidden="true"
-                    className={cn("text-teal-600", option.value === value ? "opacity-100" : "opacity-0")}
+                    className={cn("text-brand-600", option.value === value ? "opacity-100" : "opacity-0")}
                   />
                   {option.label}
                 </CommandItem>

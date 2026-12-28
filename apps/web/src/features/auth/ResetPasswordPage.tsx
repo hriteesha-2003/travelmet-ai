@@ -40,7 +40,7 @@ export function ResetPasswordPage() {
   }
 
   const askAgain = (
-    <Link to="/forgot-password" className="font-medium text-teal-600 hover:underline">
+    <Link to="/forgot-password" className="font-medium text-brand-600 hover:underline">
       Ask for a new link
     </Link>
   );

@@ -1,12 +1,19 @@
+import { BadgeCheck, ShieldCheck, Wallet } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
+import { Logo } from "@/design-system/brand/Logo";
+
+const POINTS = [
+  { icon: BadgeCheck, text: "Every opening time, price and route shows its source" },
+  { icon: ShieldCheck, text: "Each day is checked against hours, travel times and budget" },
+  { icon: Wallet, text: "Costs as low, typical and high, in your currency" },
+] as const;
+
 /**
- * S2 layout: form on the left, a brand panel on the right (large screens only).
- *
- * The spec's rotating destination photos need licensed images with credits
- * (DATA-11, Wikimedia Commons, M3). Until then the panel uses design tokens only,
- * rather than photos we have no licence for.
+ * S2 layout: the form on a card on the left, the brand panel on the right (large
+ * screens only): the hero gradient with what every plan does (ADR 0071). No photos:
+ * the panel needs none we'd have to license.
  */
 export function AuthLayout({
   title,
@@ -18,29 +25,38 @@ export function AuthLayout({
   children: ReactNode;
 }) {
   return (
-    <div className="grid min-h-screen lg:grid-cols-2">
-      <main id="main" className="outline-none flex flex-col px-6 py-8 sm:px-10">
-        <Link to="/" className="font-display text-h3 text-ink-900">
-          Travelmet AI
+    <div className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
+      <main id="main" className="outline-none flex flex-col px-6 py-6 sm:px-10">
+        <Link to="/" aria-label="Travelmet AI, home" className="self-start rounded-xl">
+          <Logo />
         </Link>
-        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
-          <h1 className="font-display text-h1 text-ink-900">{title}</h1>
-          <p className="mt-2 text-ink-600">{subtitle}</p>
-          <div className="mt-8">{children}</div>
+        <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10">
+          <div className="rounded-sheet border border-line bg-surface p-7 shadow-lg sm:p-9">
+            <h1 className="font-display text-h1 text-ink-900">{title}</h1>
+            <p className="mt-2 text-ink-600">{subtitle}</p>
+            <div className="mt-8">{children}</div>
+          </div>
         </div>
       </main>
       <aside
         aria-hidden="true"
-        className="relative hidden overflow-hidden bg-teal-600 lg:flex lg:flex-col lg:justify-end lg:p-12"
+        className="relative isolate hidden overflow-hidden bg-ink-900 bg-hero-gradient lg:flex lg:flex-col lg:justify-center lg:p-14"
       >
-        <div className="absolute -top-24 -right-24 size-96 rounded-full bg-teal-50/10" />
-        <div className="absolute top-1/3 -left-16 size-64 rounded-full bg-sand-200/10" />
-        <p className="relative max-w-md font-display text-display-sm text-white">
-          Plan a trip you can check.
+        <div className="absolute -top-24 -right-24 -z-10 size-96 rounded-full bg-brand-50/10" />
+        <div className="absolute bottom-10 -left-16 -z-10 size-64 rounded-full bg-tint-200/10" />
+        <p className="max-w-md font-display text-display-sm text-white">
+          Plan a trip you can <span className="text-gradient-light">check.</span>
         </p>
-        <p className="relative mt-4 max-w-md text-white">
-          Every opening time, price and route in your itinerary shows where it came from.
-        </p>
+        <ul className="mt-10 flex max-w-md flex-col gap-4">
+          {POINTS.map(({ icon: Icon, text }) => (
+            <li key={text} className="glass-dark flex items-center gap-4 rounded-card p-4 text-white shadow-lg">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-gradient shadow-glow">
+                <Icon className="size-5" />
+              </span>
+              {text}
+            </li>
+          ))}
+        </ul>
       </aside>
     </div>
   );

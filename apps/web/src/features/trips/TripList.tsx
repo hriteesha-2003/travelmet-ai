@@ -115,7 +115,7 @@ export function TripGroupList({ group }: { group: TripGroup }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <ul className="flex flex-col gap-4">
+      <ul className="grid gap-4 md:grid-cols-2">
         {items.map((trip) => (
           <li key={trip.id}>
             <TripCard trip={trip} />
