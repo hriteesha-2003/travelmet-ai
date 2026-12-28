@@ -56,6 +56,11 @@ class Settings(BaseSettings):
     # Connection errors, 429 and 5xx are retried (§13.3: 2 transport retries). A timeout
     # is not: a local model that ran out of time would only time out again.
     llm_retries: int = 2
+    # ADR 0072: the embedding model that ranks places by meaning, on the same provider
+    # and base URL. Unset (empty): places are ranked by tags, notability and distance.
+    embed_model: str | None = "nomic-embed-text"
+    # How long a place's vector is kept in MongoDB before it is embedded again.
+    embed_cache_days: int = Field(default=180, ge=1)
 
     # --- Generation jobs (T-119, §13, §16.3) ---
     job_timeout_s: float = 600.0  # whole job (§13.3); the job then fails job_timeout

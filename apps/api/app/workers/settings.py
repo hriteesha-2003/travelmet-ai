@@ -9,6 +9,7 @@ runs the planning graph (T-121) with its checkpoints in MongoDB, `resume_review`
 answer from the trip assistant, T-303), which runs the assistant's graph.
 """
 
+from datetime import timedelta
 from typing import Any, ClassVar
 
 from arq.connections import RedisSettings
@@ -27,9 +28,12 @@ from app.integrations.routing import OsrmRouting
 from app.integrations.weather import OpenMeteoWeather
 from app.integrations.wiki import WikiSource
 from app.llm.calls import LlmClient, MongoCallLog
+from app.llm.embeddings import make_embedding_provider
 from app.llm.factory import make_llm_provider
 from app.modules.assistant.repository import ConversationRepository
 from app.modules.destinations.repository import DestinationRepository
+from app.modules.embeddings.repository import MongoVectorStore
+from app.modules.embeddings.service import Embeddings
 from app.modules.feedback.repository import FeedbackRepository
 from app.modules.itinerary.repository import VersionRepository
 from app.modules.jobs.events import EventStore, RedisDoorbell
@@ -60,6 +64,9 @@ async def startup(ctx: dict[str, Any]) -> None:
     cache = MongoCache(db)
     trips = TripRepository(db)
     versions = VersionRepository(db)
+    # ADR 0072: places ranked by meaning too, when EMBED_MODEL names a model.
+    embedder = make_embedding_provider(settings, http)
+    vectors = MongoVectorStore(db, keep=timedelta(days=settings.embed_cache_days))
     services = Services(
         trips=trips,
         versions=versions,
@@ -73,6 +80,7 @@ async def startup(ctx: dict[str, Any]) -> None:
         default_radius_m=settings.places_radius_m,
         wiki=WikiSource(client=http, cache=cache, settings=settings),
         feedback=FeedbackRepository(db),  # T-307: learned signals (PERS-02)
+        similarity=Embeddings(embedder, vectors, system_clock) if embedder else None,
     )
     jobs = JobRepository(db)
     # Rings go out on the worker's own Redis connection; only the API listens.

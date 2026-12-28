@@ -32,6 +32,7 @@ You need:
 git clone <this repository> travelmet-ai
 cd travelmet-ai
 ollama pull qwen3:4b
+ollama pull nomic-embed-text   # ranks places by meaning (ADR 0072)
 docker compose up -d --build --wait
 docker compose exec api python scripts/seed_destinations.py
 ```
@@ -76,6 +77,7 @@ Stop everything with `docker compose down`. Your data stays in Docker volumes; a
 ```bash
 LLM_BASE_URL=http://ollama:11434 docker compose --profile ollama up -d --build --wait
 docker compose exec ollama ollama pull qwen3:4b
+docker compose exec ollama ollama pull nomic-embed-text
 ```
 
 **Another model:** set `LLM_MODEL` (and `LLM_BASE_URL` if needed) before

@@ -48,7 +48,7 @@ from app.modules.destinations.schemas import SupportedDestination
 from app.modules.itinerary.schemas import ItineraryVersion
 from app.planning.checkpointer import state_serializer
 from app.planning.critic import check as critic_check
-from app.planning.deps import Places, Rates, Routing, Services, WeatherSource
+from app.planning.deps import Places, Rates, Routing, Services, Similarity, WeatherSource
 from app.planning.graph import GraphWorkflow, build_graph
 from app.planning.minimum_cost import minimum_cost
 from app.planning.nodes.validate import facts_of
@@ -150,6 +150,8 @@ class Environment:
     supported: list[SupportedDestination] = field(default_factory=list)
     default_radius_m: int = 10_000
     api_calls: ApiCalls = field(default_factory=ApiCalls)
+    # ADR 0072: places ranked by meaning, as the worker ranks them; None without a model.
+    similarity: Similarity | None = None
 
 
 @dataclass
@@ -269,6 +271,7 @@ async def run_quality(case: Case, run: int, env: Environment) -> dict[str, Any]:
         llm=LlmClient(provider, calls, clock=lambda: now),
         clock=lambda: now,
         default_radius_m=env.default_radius_m,
+        similarity=env.similarity,
     )
     job = JobContext(
         job_id=str(ObjectId()),

@@ -224,7 +224,9 @@ def test_a_candidate_carries_what_later_steps_need() -> None:
     assert fort.interest_tags == ["culture", "history", "photography"]
     assert fort.tags == {"opening_hours": "08:00-17:30"}  # names and the rest stay in the cache
     assert fort.distance_m == 0
-    assert fort.score == 0.65  # 0.7 × ½ of the trip's interests + 0.3 × at the centre
+    assert (
+        fort.score == 0.375
+    )  # 0.45 × ½ of the interests + 0.15 at the centre; no model, no Wikipedia (ADR 0072)
     assert fort.source.type == "osm"
     assert fort.visit_min.value == 150
     source = fort.visit_min.source
