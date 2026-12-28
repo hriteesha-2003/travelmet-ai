@@ -359,6 +359,43 @@ class OverpassPlaces:
         *_, key = self._request(lat, lon, radius_m)
         return await self._from_cache(key)
 
+    async def _ask(self, query: str) -> "_Response | Unavailable":
+        """The first complete answer from OVERPASS_URL, then each fallback in turn (ADR 0076)."""
+        failure = Unavailable(PROVIDER, UNAVAILABLE, "Overpass did not answer.")
+        for url in [self._settings.overpass_url, *self._settings.overpass_fallback_urls]:
+            raw = await request_json(
+                self._client,
+                "POST",
+                url,
+                provider=PROVIDER,
+                form={"data": query},
+                timeout_s=self._settings.overpass_timeout_s,
+                retries=self._settings.adapter_retries,
+                backoff_s=self._settings.adapter_backoff_s,
+                throttle=self._throttle,
+            )
+            if isinstance(raw, Unavailable):
+                logger.warning("places_unavailable", extra={"reason": raw.reason, "server": url})
+                failure = Unavailable(PROVIDER, UNAVAILABLE, raw.message)
+                continue
+            try:
+                response = _Response.model_validate(raw)
+            except ValidationError:
+                logger.warning("places_bad_response", extra={"server": url})
+                failure = Unavailable(PROVIDER, UNAVAILABLE, "Overpass sent an unexpected answer.")
+                continue
+            if response.remark and "error" in response.remark.casefold():
+                # e.g. "runtime error: Query timed out": the elements are incomplete.
+                logger.warning(
+                    "places_runtime_error", extra={"remark": response.remark[:200], "server": url}
+                )
+                failure = Unavailable(
+                    PROVIDER, UNAVAILABLE, "Overpass could not finish the search."
+                )
+                continue
+            return response
+        return failure
+
     async def around(
         self, lat: float, lon: float, *, radius_m: int | None = None
     ) -> PlacesResult | Unavailable:
@@ -367,30 +404,10 @@ class OverpassPlaces:
         if hit is not None:
             return hit
 
-        raw = await request_json(
-            self._client,
-            "POST",
-            self._settings.overpass_url,
-            provider=PROVIDER,
-            form={"data": build_query(lat, lon, radius)},
-            timeout_s=self._settings.overpass_timeout_s,
-            retries=self._settings.adapter_retries,
-            backoff_s=self._settings.adapter_backoff_s,
-            throttle=self._throttle,
-        )
-        if isinstance(raw, Unavailable):
-            logger.warning("places_unavailable", extra={"reason": raw.reason})
-            return Unavailable(PROVIDER, UNAVAILABLE, raw.message)
-
-        try:
-            response = _Response.model_validate(raw)
-        except ValidationError:
-            logger.warning("places_bad_response")
-            return Unavailable(PROVIDER, UNAVAILABLE, "Overpass sent an unexpected answer.")
-        if response.remark and "error" in response.remark.casefold():
-            # e.g. "runtime error: Query timed out": the elements are incomplete.
-            logger.warning("places_runtime_error", extra={"remark": response.remark[:200]})
-            return Unavailable(PROVIDER, UNAVAILABLE, "Overpass could not finish the search.")
+        found = await self._ask(build_query(lat, lon, radius))
+        if isinstance(found, Unavailable):
+            return found
+        response = found
 
         retrieved_at = datetime.now(UTC).replace(microsecond=0)
         places = normalise(response.elements, retrieved_at)

@@ -34,6 +34,7 @@ SETTINGS = Settings(
     adapter_backoff_s=0,
     overpass_min_interval_s=0,
     contact_email="ops@travelmet.test",
+    overpass_fallback_urls=[],  # one server's behaviour; the fallback is tested at the end
 )
 JAIPUR = (26.9124, 75.7873)
 
@@ -472,3 +473,31 @@ def test_retrieved_at_is_now() -> None:
         before = datetime.now(UTC).replace(microsecond=0)
         result = ok(run(fetch()))
     assert before <= result.retrieved_at <= datetime.now(UTC)
+
+
+# --- ADR 0076: a mirror when the first server fails ------------------------------------------
+
+MIRROR = "https://overpass-mirror.test/api/interpreter"
+WITH_MIRROR = Settings(**{**SETTINGS.model_dump(), "overpass_fallback_urls": [MIRROR]})
+
+
+@respx.mock
+def test_when_the_first_server_refuses_the_mirror_answers() -> None:
+    first = respx.post(URL).respond(403)
+    mirror = respx.post(MIRROR).respond(json=FIXTURE)
+    result = ok(run(fetch(settings=WITH_MIRROR)))
+    assert result.places and first.called and mirror.called
+
+
+@respx.mock
+def test_an_unfinished_answer_is_asked_of_the_mirror() -> None:
+    respx.post(URL).respond(json=answer(remark="runtime error: Query timed out"))
+    respx.post(MIRROR).respond(json=FIXTURE)
+    assert ok(run(fetch(settings=WITH_MIRROR))).places
+
+
+@respx.mock
+def test_with_every_server_down_it_is_unavailable() -> None:
+    respx.post(URL).respond(403)
+    respx.post(MIRROR).respond(503)
+    assert isinstance(run(fetch(settings=WITH_MIRROR)), Unavailable)
