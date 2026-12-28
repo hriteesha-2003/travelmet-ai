@@ -26,17 +26,19 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Annotated, Any
 from urllib.parse import quote
 
 import httpx
+from fastapi import Depends, Request
 from pydantic import BaseModel, ValidationError
 
-from app.core.config import Settings
+from app.core.config import Settings, SettingsDep
+from app.core.db import DbDep
 from app.core.licences import allowed_licence
 from app.core.provenance import SourceRef
 from app.integrations.base import Throttle, Unavailable, get_json
-from app.integrations.cache import Cache, cache_key
+from app.integrations.cache import Cache, MongoCache, cache_key
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +54,10 @@ MIN_INTERVAL_S = 0.3  # 200 a minute at most: Wikimedia's limit for an identifie
 PAUSE_S = 60.0  # after a 429: the limits are per minute; a retry must wait 5 s or more
 QID = re.compile(r"^Q[1-9][0-9]{0,11}$")
 MAX_TEXT = 600  # the excerpt is cut at a sentence end, never rewritten (§8.9)
+# A credit that sends the reader elsewhere ("see above", "see below"): a montage's,
+# whose authors are listed on its own Commons page. Shown beside the photo it credits
+# no one, so such a photo is not kept (ADR 0073).
+ELSEWHERE = re.compile(r"^\s*see (above|below)\b", re.IGNORECASE)
 THUMB_WIDTH = 640
 
 
@@ -118,9 +124,14 @@ class WikiSource:
         cached = await self._cache.get(key)
         if cached is not None:
             try:
-                return About.model_validate(cached)
+                about = About.model_validate(cached)
             except ValidationError:
                 logger.warning("wiki_cache_entry_invalid")
+            else:
+                # A photo cached before ELSEWHERE was checked is dropped on the way out.
+                if about.photo is not None and ELSEWHERE.match(about.photo.author):
+                    about = about.model_copy(update={"photo": None})
+                return about
         if self._paused():
             return None  # rate limited a moment ago: not asked, tried again next time
         attempt = _Attempt()
@@ -218,7 +229,7 @@ class WikiSource:
             url = self._upload_url(info.get("thumburl") or info.get("url"))
             file_page = info.get("descriptionurl")
             author = _plain((meta.get("Artist") or {}).get("value"))[:200]
-            if licence is None or not author:
+            if licence is None or not author or ELSEWHERE.match(author):
                 return None  # §8.9: no allowed licence, or no one to credit: no photo
             if url is None:
                 return None
@@ -253,3 +264,14 @@ class WikiSource:
                 logger.info("wiki_unavailable", extra={"reason": raw.reason})
             return None
         return raw
+
+
+# --- FastAPI dependency (the worker builds the class itself) -------------------------------
+
+
+def get_wiki(request: Request, db: DbDep, settings: SettingsDep) -> WikiSource:
+    """ADR 0073: the landing page's city photos and summaries, through the same cache."""
+    return WikiSource(client=request.app.state.http, cache=MongoCache(db), settings=settings)
+
+
+WikiDep = Annotated[WikiSource, Depends(get_wiki)]

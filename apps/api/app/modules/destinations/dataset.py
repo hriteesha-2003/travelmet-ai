@@ -193,6 +193,8 @@ class Dataset(_Strict):
     radius_km: float = Field(default=10.0, gt=0, le=50)
     currency: str
     time_zone: str
+    # ADR 0073: the city's Wikidata item, for the landing page's live photo and summary.
+    wikidata: str | None = Field(default=None, pattern=r"^Q[1-9][0-9]{0,11}$")
     reviewed_at: date
     reviewer: str = Field(min_length=2)
     audit: Audit

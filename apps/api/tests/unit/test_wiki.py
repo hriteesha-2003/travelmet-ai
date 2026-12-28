@@ -167,6 +167,18 @@ def test_a_photo_with_no_author_to_credit_is_not_kept() -> None:
 
 
 @respx.mock
+def test_a_montage_crediting_its_own_file_page_is_not_kept() -> None:
+    """Jaipur's city montage credits "see above. Compilation: …": no one, on our page."""
+    respx.get(WIKIDATA).respond(json=entity())
+    respx.get(SUMMARY + "Amber_Fort").respond(json=SUMMARY_BODY)
+    respx.get(COMMONS).respond(
+        json=commons("CC BY-SA 4.0", artist="see above. Compilation: Someone")
+    )
+    found = about()
+    assert found is not None and found.photo is None and found.description is not None
+
+
+@respx.mock
 def test_without_a_wikipedia_article_the_wikidata_description_is_used() -> None:
     respx.get(WIKIDATA).respond(json=entity(title=None, image=None))
     found = about()

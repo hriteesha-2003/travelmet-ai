@@ -1,12 +1,13 @@
 """Response shapes for /destinations (§12.2). Generated into the web app's types."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 from app.core.provenance import Fact, SourceRef
 from app.integrations.geocoding import Place
+from app.modules.itinerary.schemas import Description, Photo
 from app.modules.trips.options import Currency, StayTier
 
 # §8.7. "unchecked": not a curated destination, and the OSM place counts for the
@@ -73,3 +74,26 @@ class CheapestPlan(BaseModel):
     by_band: BandAmounts = Field(
         description="Each band × `amount_minor`; unavailable when `amount_minor` is"
     )
+
+
+class TodaysWeather(BaseModel):
+    """The day's forecast at the destination, in its own calendar (ADR 0073)."""
+
+    date: date
+    t_max_c: float | None
+    t_min_c: float | None
+    rain_prob: int | None
+    summary: str | None
+    source: SourceRef  # Open-Meteo, forecast
+
+
+class FeaturedDestination(BaseModel):
+    """A curated destination on the landing page (DISC-02, ADR 0073). Each part says
+    where it came from; a part that couldn't be fetched is null, never made up."""
+
+    slug: str
+    name: str
+    country: str | None
+    description: Description | None  # Wikipedia's summary, cut at a sentence end
+    photo: Photo | None  # the city's Commons image, with author and licence
+    weather: TodaysWeather | None

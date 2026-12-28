@@ -2,20 +2,23 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response
 
 from app.core.clock import ClockDep
 from app.core.config import SettingsDep
 from app.core.rate_limit import RateLimiterDep
 from app.integrations.geocoding import MAX_QUERY_LENGTH, MAX_RESULTS, GeocoderDep
 from app.integrations.places import PlacesDep
+from app.integrations.weather import WeatherDep
+from app.integrations.wiki import WikiDep
 from app.modules.auth.dependencies import CurrentUserDep
-from app.modules.destinations import coverage, service
+from app.modules.destinations import coverage, featured, service
 from app.modules.destinations.repository import DestinationRepoDep
 from app.modules.destinations.schemas import (
     CheapestPlan,
     Coverage,
     DestinationSearchResponse,
+    FeaturedDestination,
     SupportedDestination,
 )
 from app.modules.trips.options import MAX_DAYS, MAX_TRAVELLERS, MIN_DAYS, MIN_TRAVELLERS, StayTier
@@ -52,6 +55,23 @@ async def search_destinations(
         rate_window_s=settings.autocomplete_window_s,
         now=clock(),
     )
+
+
+@router.get("/featured")
+async def featured_destinations(
+    repo: DestinationRepoDep,
+    wiki: WikiDep,
+    weather: WeatherDep,
+    clock: ClockDep,
+    response: Response,
+) -> list[FeaturedDestination]:
+    """The landing page's cities, live (DISC-02, ADR 0073). No sign-in: nothing here is
+    about a user. Each curated destination comes with its Wikipedia summary and Commons
+    photo (with author and licence) and today's forecast; a part that couldn't be
+    fetched is null. Browsers and proxies may keep the answer for 10 minutes.
+    """
+    response.headers["Cache-Control"] = "public, max-age=600"
+    return await featured.featured(repo, wiki, weather, now=clock())
 
 
 @router.get("/supported")

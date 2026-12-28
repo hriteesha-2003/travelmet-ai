@@ -82,6 +82,7 @@ To add one, copy the shape of the latest, number it next, and list it here:
 | [0070](0070-ollama-context-window.md) | Asking Ollama for a context window that holds the Planner's prompt |
 | [0071](0071-vibrant-gradient-design.md) | The vibrant-gradient look |
 | [0072](0072-semantic-place-ranking.md) | Ranking places by meaning, with embeddings kept in MongoDB |
+| [0073](0073-live-landing-destinations.md) | The landing page's cities, live from the API |
 
 ## The final decisions of §25
 

@@ -22,6 +22,7 @@ PUBLIC: frozenset[Operation] = frozenset(
         ("POST", f"{API}/auth/password/reset"),  # the link's single-use token instead
         ("GET", f"{API}/trips/limits"),  # T-215: the trip rules, the same for everyone
         ("GET", f"{API}/shared/{{token}}"),  # T-408: the link's 256-bit token instead
+        ("GET", f"{API}/destinations/featured"),  # ADR 0073: the landing page's cities
     }
 )
 
