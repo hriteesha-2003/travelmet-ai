@@ -48,6 +48,30 @@ up ([A-13](assumptions.md#a-13-free-hosting-tiers)).
   Netlify, Render) may reach them sooner. Its free API is also for non-commercial use
   only ([A-04](assumptions.md#a-04-open-meteo)).
 
+## Render
+
+[`render.yaml`](../render.yaml) is a Blueprint for Render, Atlas and Upstash, all on free
+plans, with planning off. Render deploys from the GitHub repository, so the commit must be
+pushed first.
+
+1. **Atlas:** create a free cluster and a database user. Under Network Access, allow
+   `0.0.0.0/0`: Render's free services have no fixed outbound address. Copy the
+   `mongodb+srv://…` connection string.
+2. **Upstash:** create a Redis database in a region near Singapore. Copy its `rediss://…` URL.
+3. **Render:** New → Blueprint, pick this repository. Render reads `render.yaml` and
+   asks for the values it marks `sync: false`:
+   - `MONGODB_URL` and `REDIS_URL` from steps 1 and 2;
+   - `WEB_ORIGINS`: `["https://travelmet-web.onrender.com"]` (the web service's URL);
+   - `API_UPSTREAM`: `https://travelmet-api.onrender.com` (the API service's URL);
+   - `CONTACT_EMAIL`: your own operator address.
+
+   If Render gave a service another name or URL, use the URLs its dashboard shows.
+4. **Seed** Atlas from a checkout of the same commit (Release, step 3 below).
+5. **Smoke test** `https://travelmet-web.onrender.com` (Release, step 5 below).
+
+Free services sleep after 15 minutes without traffic: the first visit after that waits
+about a minute while both wake.
+
 ## Settings
 
 **API and worker** (the same values for both; every name is in `.env.example`):
