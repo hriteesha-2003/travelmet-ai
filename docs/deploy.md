@@ -84,6 +84,13 @@ read -rs LLM_API_KEY && export LLM_API_KEY LLM_PROVIDER=openai_compatible \
 
 Set `LLM_DAILY_GENERATION_CAP=0` to switch planning off again.
 
+**Places** (ADR 0077): public Overpass servers refuse Render's address, so fill the
+places cache from your own machine after seeding, and again every 60 days:
+
+```bash
+.venv/bin/python scripts/seed_places.py   # MONGODB_URL and MONGODB_DB as for the seeding
+```
+
 ## Settings
 
 **API and worker** (the same values for both; every name is in `.env.example`):

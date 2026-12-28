@@ -86,6 +86,7 @@ To add one, copy the shape of the latest, number it next, and list it here:
 | [0074](0074-geocoding-fallback.md) | Open-Meteo's geocoding when Photon fails |
 | [0075](0075-planning-on-the-free-deployment.md) | Planning on the free deployment, with Gemini and the worker in the API container |
 | [0076](0076-overpass-mirror.md) | An Overpass mirror when the first server fails |
+| [0077](0077-seeded-places-cache.md) | Seeding the places cache for the curated destinations |
 
 ## The final decisions of §25
 
