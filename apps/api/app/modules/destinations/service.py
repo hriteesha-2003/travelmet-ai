@@ -124,10 +124,12 @@ async def search(
         found = await curated_by_name(repo, query, limit, now=now)
         if found:
             return found
+        names = ", ".join(a.name for a in await repo.featured())
+        hint = f" Meanwhile you can still pick one of: {names}." if names else ""
         raise AppError(
             503,
             "geocoding_unavailable",
-            "Search is temporarily unavailable. Please try again in a moment.",
+            f"Search is temporarily unavailable. Please try again in a moment.{hint}",
         )
     places = merge_lookalikes(result)
     areas = await repo.curated_areas() if places else []
@@ -145,12 +147,14 @@ CURATED_LIST = "Travelmet's curated destinations"
 async def curated_by_name(
     repo: DestinationRepository, query: str, limit: int, *, now: datetime
 ) -> DestinationSearchResponse | None:
-    """The curated destinations whose name starts with the query, as suggestions, when
+    """The curated destinations whose name holds the query, as suggestions, when
     the geocoder can't answer. Their centre and time zone come from the dataset."""
     wanted = query.strip().casefold()
     if len(wanted) < 2:
         return None
-    areas = [a for a in await repo.featured() if a.name.casefold().startswith(wanted)][:limit]
+    found = [a for a in await repo.featured() if wanted in a.name.casefold()]
+    # Names that start with the query first ("ko" → Kolkata), then the rest ("ka" → Kolkata).
+    areas = sorted(found, key=lambda a: not a.name.casefold().startswith(wanted))[:limit]
     if not areas:
         return None
     source = SourceRef(type="curated", name=CURATED_LIST, retrieved_at=now, status="verified",

@@ -212,8 +212,11 @@ def test_with_the_geocoder_down_curated_cities_are_still_found_by_name(app: Fast
     assert jaipur["source"]["type"] == "curated"
     assert jaipur["coverage"]["tier"] == "curated"
     # Nothing curated by that name: still the honest 503.
+    pur = client.get("/api/v1/destinations/search?q=pur", headers=auth())
+    assert pur.json()["items"][0]["name"] == "Jaipur"  # anywhere in the name
     other = client.get("/api/v1/destinations/search?q=kashmir", headers=auth())
     assert other.status_code == 503
+    assert other.json()["error"]["message"].endswith("you can still pick one of: Jaipur.")
 
 
 def test_supported_destinations_are_the_curated_ones(app: FastAPI) -> None:
