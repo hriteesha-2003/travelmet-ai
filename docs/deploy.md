@@ -72,6 +72,18 @@ pushed first.
 Free services sleep after 15 minutes without traffic: the first visit after that waits
 about a minute while both wake.
 
+**Planning** (ADR 0075): the Blueprint runs the worker inside the API's container
+(`RUN_WORKER=true`) and plans with Google Gemini. Create a key in Google AI Studio and set
+`LLM_API_KEY` on travelmet-api (Environment). Check the key first, from `apps/api`:
+
+```bash
+read -rs LLM_API_KEY && export LLM_API_KEY LLM_PROVIDER=openai_compatible \
+  LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai LLM_MODEL=gemini-3.5-flash LLM_SEND_SEED=false
+.venv/bin/python scripts/check_ollama.py   # the provider check; any LLM_PROVIDER
+```
+
+Set `LLM_DAILY_GENERATION_CAP=0` to switch planning off again.
+
 ## Settings
 
 **API and worker** (the same values for both; every name is in `.env.example`):
