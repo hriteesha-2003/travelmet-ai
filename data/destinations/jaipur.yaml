@@ -9,6 +9,7 @@ centre: {lat: 26.9124, lon: 75.7873}
 radius_km: 10
 currency: INR
 time_zone: Asia/Kolkata
+wikidata: Q66485  # checked on Wikidata on 2026-12-27 (enwiki "Jaipur")
 reviewed_at: 2026-12-16
 reviewer: Travelmet first draft, approved by the developer on 2026-12-18
 audit:

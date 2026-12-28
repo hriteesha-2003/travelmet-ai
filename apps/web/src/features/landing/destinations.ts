@@ -23,7 +23,8 @@ export type Credit = {
   page: string;
   author: string;
   licence: string;
-  licenceUrl: string;
+  /** The licence's own page; a live Commons photo names its licence without one. */
+  licenceUrl?: string;
 };
 
 export type Photo = { src: string; srcSet: string; alt: string; credit: Credit };

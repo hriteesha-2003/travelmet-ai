@@ -31,7 +31,7 @@ function RadioCard({
       data-slot="radio-card"
       className={cn(
         "group flex flex-col items-start gap-1 rounded-card border border-line bg-surface p-4 text-left shadow-sm transition-colors duration-(--duration-micro) ease-soft outline-none hover:bg-paper focus-visible:ring-[3px] focus-visible:ring-ring",
-        "data-[state=checked]:border-teal-600 data-[state=checked]:bg-teal-50",
+        "hover:border-brand-600/40 data-[state=checked]:border-brand-600 data-[state=checked]:bg-brand-50 data-[state=checked]:ring-1 data-[state=checked]:ring-brand-600",
         className
       )}
       {...props}
@@ -41,9 +41,9 @@ function RadioCard({
         {/* Ring + dot: selection is shown by shape, not only colour. */}
         <span
           aria-hidden="true"
-          className="flex size-4 items-center justify-center rounded-full border border-ink-600 group-data-[state=checked]:border-teal-600"
+          className="flex size-4 items-center justify-center rounded-full border border-ink-600 group-data-[state=checked]:border-brand-600"
         >
-          <span className="hidden size-2 rounded-full bg-teal-600 group-data-[state=checked]:block" />
+          <span className="hidden size-2 rounded-full bg-brand-600 group-data-[state=checked]:block" />
         </span>
       </span>
       {description && <span className="text-small text-ink-600">{description}</span>}

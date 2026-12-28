@@ -13,8 +13,8 @@ const STYLE: Record<SourceKind, { icon: ReactNode; className: string }> = {
   estimate: { icon: <CircleDashed />, className: "border-amber-500/50 bg-amber-500/15" },
   forecast: { icon: <CloudSun />, className: "border-sky-500/40 bg-sky-500/10" },
   typical: { icon: <CalendarRange />, className: "border-sky-500/40 bg-sky-500/10" },
-  calculated: { icon: <Calculator />, className: "border-line bg-sand-200" },
-  user: { icon: <UserRound />, className: "border-line bg-sand-200" },
+  calculated: { icon: <Calculator />, className: "border-line bg-tint-200" },
+  user: { icon: <UserRound />, className: "border-line bg-tint-200" },
   ai: { icon: <Sparkles />, className: "border-line bg-surface" },
   unavailable: { icon: <Ban />, className: "border-line bg-surface text-ink-600" },
 };

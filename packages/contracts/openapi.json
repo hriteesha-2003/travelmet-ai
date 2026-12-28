@@ -1050,6 +1050,70 @@
         "title": "Fact[str]",
         "type": "object"
       },
+      "FeaturedDestination": {
+        "description": "A curated destination on the landing page (DISC-02, ADR 0073). Each part says\nwhere it came from; a part that couldn't be fetched is null, never made up.",
+        "properties": {
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Description"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Photo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "weather": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TodaysWeather"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "country",
+          "description",
+          "photo",
+          "weather"
+        ],
+        "title": "FeaturedDestination",
+        "type": "object"
+      },
       "Feedback": {
         "properties": {
           "created_at": {
@@ -3741,6 +3805,73 @@
         "title": "TimeZone",
         "type": "object"
       },
+      "TodaysWeather": {
+        "description": "The day's forecast at the destination, in its own calendar (ADR 0073).",
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "rain_prob": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rain Prob"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "t_max_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T Max C"
+          },
+          "t_min_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T Min C"
+          }
+        },
+        "required": [
+          "date",
+          "t_max_c",
+          "t_min_c",
+          "rain_prob",
+          "summary",
+          "source"
+        ],
+        "title": "TodaysWeather",
+        "type": "object"
+      },
       "ToolUse": {
         "additionalProperties": false,
         "description": "A lookup the answer was written from (ASST-03).",
@@ -5544,6 +5675,42 @@
           }
         ],
         "summary": "Destination Coverage",
+        "tags": [
+          "destinations"
+        ]
+      }
+    },
+    "/api/v1/destinations/featured": {
+      "get": {
+        "description": "The landing page's cities, live (DISC-02, ADR 0073). No sign-in: nothing here is\nabout a user. Each curated destination comes with its Wikipedia summary and Commons\nphoto (with author and licence) and today's forecast; a part that couldn't be\nfetched is null. Browsers and proxies may keep the answer for 10 minutes.",
+        "operationId": "featured_destinations_api_v1_destinations_featured_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FeaturedDestination"
+                  },
+                  "title": "Response Featured Destinations Api V1 Destinations Featured Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Featured Destinations",
         "tags": [
           "destinations"
         ]

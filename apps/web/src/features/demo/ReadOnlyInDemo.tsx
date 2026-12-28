@@ -14,7 +14,7 @@ export function ReadOnlyInDemo({ children, title }: { children: ReactNode; title
   if (!demo) return children;
   return (
     <main id="main" className="outline-none mx-auto flex max-w-xl flex-col items-center gap-4 px-6 py-16 text-center">
-      <span className="flex size-12 items-center justify-center rounded-full bg-sand-200 text-ink-900">
+      <span className="flex size-12 items-center justify-center rounded-full bg-tint-200 text-ink-900">
         <Eye aria-hidden="true" />
       </span>
       <h1 className="font-display text-h2 text-ink-900">{title}</h1>

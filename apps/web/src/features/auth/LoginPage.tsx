@@ -60,19 +60,19 @@ export function LoginPage() {
       subtitle={
         <>
           New to Travelmet?{" "}
-          <Link to={registerLink} className="font-medium text-teal-600 hover:underline">
+          <Link to={registerLink} className="font-medium text-brand-600 hover:underline">
             Create an account
           </Link>
         </>
       }
     >
       {expired && !problem.form && (
-        <p role="status" className="mb-6 rounded-input bg-sand-200 px-4 py-3 text-small text-ink-900">
+        <p role="status" className="mb-6 rounded-input bg-tint-200 px-4 py-3 text-small text-ink-900">
           Your session ended. Please log in again.
         </p>
       )}
       {wasReset && !problem.form && (
-        <p role="status" className="mb-6 rounded-input bg-teal-50 px-4 py-3 text-small text-ink-900">
+        <p role="status" className="mb-6 rounded-input bg-brand-50 px-4 py-3 text-small text-ink-900">
           Your password was changed. Log in with the new one.
         </p>
       )}
@@ -101,7 +101,7 @@ export function LoginPage() {
           onChange={(e) => setPassword(e.target.value)}
           error={problem.fields.password}
         />
-        <Link to="/forgot-password" className="-mt-2 self-start text-small font-medium text-teal-600 hover:underline">
+        <Link to="/forgot-password" className="-mt-2 self-start text-small font-medium text-brand-600 hover:underline">
           Forgot your password?
         </Link>
         <Button type="submit" size="lg" loading={submitting} className="mt-2 w-full">

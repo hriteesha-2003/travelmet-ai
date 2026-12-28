@@ -32,11 +32,11 @@ export function ChoiceChips<T extends string>({ options, labels, value, onChange
           className={cn(
             "group inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-small font-medium text-ink-900",
             "transition-colors duration-(--duration-micro) ease-soft outline-none hover:bg-paper focus-visible:ring-[3px] focus-visible:ring-ring",
-            "data-[state=checked]:border-teal-600 data-[state=checked]:bg-teal-50",
+            "data-[state=checked]:border-brand-600 data-[state=checked]:bg-brand-50",
           )}
         >
           {/* The tick means colour is not the only sign of the choice. */}
-          <Check aria-hidden="true" className="hidden size-4 text-teal-600 group-data-[state=checked]:block" />
+          <Check aria-hidden="true" className="hidden size-4 text-brand-600 group-data-[state=checked]:block" />
           {labels[option]}
         </RadioGroup.Item>
       ))}

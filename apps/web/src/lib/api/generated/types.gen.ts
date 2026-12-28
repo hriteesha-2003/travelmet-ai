@@ -512,6 +512,30 @@ export type FactStr = {
 };
 
 /**
+ * FeaturedDestination
+ *
+ * A curated destination on the landing page (DISC-02, ADR 0073). Each part says
+ * where it came from; a part that couldn't be fetched is null, never made up.
+ */
+export type FeaturedDestination = {
+    /**
+     * Country
+     */
+    country: string | null;
+    description: Description | null;
+    /**
+     * Name
+     */
+    name: string;
+    photo: Photo | null;
+    /**
+     * Slug
+     */
+    slug: string;
+    weather: TodaysWeather | null;
+};
+
+/**
  * Feedback
  */
 export type Feedback = {
@@ -1862,6 +1886,35 @@ export type TimeZone = {
 };
 
 /**
+ * TodaysWeather
+ *
+ * The day's forecast at the destination, in its own calendar (ADR 0073).
+ */
+export type TodaysWeather = {
+    /**
+     * Date
+     */
+    date: string;
+    /**
+     * Rain Prob
+     */
+    rain_prob: number | null;
+    source: SourceRef;
+    /**
+     * Summary
+     */
+    summary: string | null;
+    /**
+     * T Max C
+     */
+    t_max_c: number | null;
+    /**
+     * T Min C
+     */
+    t_min_c: number | null;
+};
+
+/**
  * ToolUse
  *
  * A lookup the answer was written from (ASST-03).
@@ -2752,6 +2805,33 @@ export type DestinationCoverageApiV1DestinationsCoverageGetResponses = {
 };
 
 export type DestinationCoverageApiV1DestinationsCoverageGetResponse = DestinationCoverageApiV1DestinationsCoverageGetResponses[keyof DestinationCoverageApiV1DestinationsCoverageGetResponses];
+
+export type FeaturedDestinationsApiV1DestinationsFeaturedGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/destinations/featured';
+};
+
+export type FeaturedDestinationsApiV1DestinationsFeaturedGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type FeaturedDestinationsApiV1DestinationsFeaturedGetError = FeaturedDestinationsApiV1DestinationsFeaturedGetErrors[keyof FeaturedDestinationsApiV1DestinationsFeaturedGetErrors];
+
+export type FeaturedDestinationsApiV1DestinationsFeaturedGetResponses = {
+    /**
+     * Response Featured Destinations Api V1 Destinations Featured Get
+     *
+     * Successful Response
+     */
+    200: Array<FeaturedDestination>;
+};
+
+export type FeaturedDestinationsApiV1DestinationsFeaturedGetResponse = FeaturedDestinationsApiV1DestinationsFeaturedGetResponses[keyof FeaturedDestinationsApiV1DestinationsFeaturedGetResponses];
 
 export type SearchDestinationsApiV1DestinationsSearchGetData = {
     body?: never;

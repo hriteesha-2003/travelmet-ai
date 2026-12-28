@@ -8,13 +8,16 @@ import { cn } from "@/lib/utils"
 // Blueprint §14: primary, secondary, ghost, danger; sm/md/lg; loading state.
 // md and lg meet the 44 px minimum touch target; icon buttons use the icon sizes.
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-input font-medium whitespace-nowrap transition-[color,background-color,box-shadow,opacity] duration-(--duration-micro) ease-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-full font-semibold whitespace-nowrap transition-[color,background-color,box-shadow,opacity,transform,filter] duration-(--duration-micro) ease-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        primary: "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90",
-        secondary: "border border-line bg-surface text-ink-900 shadow-sm hover:bg-paper",
-        ghost: "text-ink-900 hover:bg-accent",
+        // ADR 0071: a gradient pill that glows; white text is 5.5:1 or more on each stop.
+        primary:
+          "bg-primary bg-brand-gradient text-primary-foreground shadow-glow hover:-translate-y-px hover:brightness-110 active:translate-y-0",
+        secondary:
+          "border border-line bg-surface text-ink-900 shadow-sm hover:border-brand-600/40 hover:bg-brand-50",
+        ghost: "text-ink-900 hover:bg-brand-50",
         danger:
           "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90 focus-visible:ring-destructive/30",
         link: "text-primary underline-offset-4 hover:underline",

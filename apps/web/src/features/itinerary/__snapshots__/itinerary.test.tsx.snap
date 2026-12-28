@@ -4,7 +4,7 @@ exports[`snapshots (T-127) > ActivityCard with a cost 1`] = `
 <DocumentFragment>
   <article
     aria-labelledby="act_01-name"
-    class="flex scroll-mt-24 flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-sm outline-none focus:ring-2 focus:ring-ring"
+    class="lift flex scroll-mt-24 flex-col gap-3 rounded-card border border-line bg-surface p-5 shadow-sm outline-none focus:ring-2 focus:ring-ring"
     data-activity="act_01"
     tabindex="-1"
   >
@@ -290,7 +290,7 @@ exports[`snapshots (T-127) > ActivityCard with a cost 1`] = `
       class="flex flex-col gap-1.5"
     >
       <span
-        class="inline-flex h-6 items-center rounded-full bg-sand-200 px-2.5 text-caption text-ink-900"
+        class="inline-flex h-6 items-center rounded-full bg-tint-200 px-2.5 text-caption text-ink-900"
       >
         Because you like history
       </span>
@@ -393,7 +393,7 @@ exports[`snapshots (T-127) > ActivityCard with an unavailable cost 1`] = `
 <DocumentFragment>
   <article
     aria-labelledby="act_02-name"
-    class="flex scroll-mt-24 flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-sm outline-none focus:ring-2 focus:ring-ring"
+    class="lift flex scroll-mt-24 flex-col gap-3 rounded-card border border-line bg-surface p-5 shadow-sm outline-none focus:ring-2 focus:ring-ring"
     data-activity="act_02"
     tabindex="-1"
   >
@@ -623,7 +623,7 @@ exports[`snapshots (T-127) > ActivityCard with an unavailable cost 1`] = `
       class="flex flex-col gap-1.5"
     >
       <span
-        class="inline-flex h-6 items-center rounded-full bg-sand-200 px-2.5 text-caption text-ink-900"
+        class="inline-flex h-6 items-center rounded-full bg-tint-200 px-2.5 text-caption text-ink-900"
       >
         Because you like photography
       </span>
@@ -776,7 +776,7 @@ exports[`snapshots (T-127) > BudgetMeter 1`] = `
       </span>
       <button
         aria-label="Source: Calculated"
-        class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring border-line bg-sand-200"
+        class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring border-line bg-tint-200"
         data-slot="tooltip-trigger"
         data-source="calculated"
         data-state="closed"
@@ -849,7 +849,7 @@ exports[`snapshots (T-127) > BudgetMeter 1`] = `
       aria-valuemin="0"
       aria-valuenow="74"
       aria-valuetext="74% of ₹50,000"
-      class="h-2 overflow-hidden rounded-full bg-sand-200"
+      class="h-2 overflow-hidden rounded-full bg-tint-200"
       role="meter"
     >
       <div
@@ -893,7 +893,7 @@ exports[`snapshots (T-127) > DaySection: day 1 of the proposed plan 1`] = `
       >
         <span
           aria-hidden="true"
-          class="size-3 rounded-full"
+          class="size-4 rounded-full shadow-md ring-4 ring-surface"
           style="background-color: var(--color-day-1);"
         />
         Day 1
@@ -1083,6 +1083,43 @@ exports[`snapshots (T-127) > DaySection: day 1 of the proposed plan 1`] = `
         </span>
         Forecast
       </button>
+      <a
+        aria-label="Weather data by Open-Meteo.com (external site, opens in a new tab)"
+        class="inline-flex items-center gap-1 text-small text-primary underline-offset-4 hover:underline flex-wrap"
+        href="https://open-meteo.com/"
+        rel="noopener noreferrer"
+        target="_blank"
+      >
+        Weather data by Open-Meteo.com
+        <svg
+          aria-hidden="true"
+          class="lucide lucide-external-link size-3.5"
+          fill="none"
+          height="24"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          viewBox="0 0 24 24"
+          width="24"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path
+            d="M15 3h6v6"
+          />
+          <path
+            d="M10 14 21 3"
+          />
+          <path
+            d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"
+          />
+        </svg>
+        <span
+          class="text-caption text-ink-600"
+        >
+          external site
+        </span>
+      </a>
     </div>
     <ul
       aria-label="Notes for day 1"
@@ -1094,7 +1131,7 @@ exports[`snapshots (T-127) > DaySection: day 1 of the proposed plan 1`] = `
         About 3 km of walking today
         <button
           aria-label="Source: Calculated"
-          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring border-line bg-sand-200"
+          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring border-line bg-tint-200"
           data-slot="tooltip-trigger"
           data-source="calculated"
           data-state="closed"
@@ -1163,13 +1200,13 @@ exports[`snapshots (T-127) > DaySection: day 1 of the proposed plan 1`] = `
       </li>
     </ul>
     <div
-      aria-labelledby="_r_dg_"
+      aria-labelledby="_r_dh_"
       class="flex flex-col"
       role="group"
     >
       <h3
         class="mb-2 text-caption font-medium tracking-wide text-ink-600 uppercase"
-        id="_r_dg_"
+        id="_r_dh_"
       >
         Morning
       </h3>
@@ -1183,7 +1220,7 @@ exports[`snapshots (T-127) > DaySection: day 1 of the proposed plan 1`] = `
         >
           <article
             aria-labelledby="act_01-name"
-            class="flex scroll-mt-24 flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-sm outline-none focus:ring-2 focus:ring-ring"
+            class="lift flex scroll-mt-24 flex-col gap-3 rounded-card border border-line bg-surface p-5 shadow-sm outline-none focus:ring-2 focus:ring-ring"
             data-activity="act_01"
             tabindex="-1"
           >
@@ -1469,7 +1506,7 @@ exports[`snapshots (T-127) > DaySection: day 1 of the proposed plan 1`] = `
               class="flex flex-col gap-1.5"
             >
               <span
-                class="inline-flex h-6 items-center rounded-full bg-sand-200 px-2.5 text-caption text-ink-900"
+                class="inline-flex h-6 items-center rounded-full bg-tint-200 px-2.5 text-caption text-ink-900"
               >
                 Because you like history
               </span>
@@ -1569,13 +1606,13 @@ exports[`snapshots (T-127) > DaySection: day 1 of the proposed plan 1`] = `
       </div>
     </div>
     <div
-      aria-labelledby="_r_dl_"
+      aria-labelledby="_r_dm_"
       class="flex flex-col"
       role="group"
     >
       <h3
         class="mb-2 text-caption font-medium tracking-wide text-ink-600 uppercase"
-        id="_r_dl_"
+        id="_r_dm_"
       >
         Afternoon
       </h3>
@@ -1644,7 +1681,7 @@ exports[`snapshots (T-127) > DaySection: day 1 of the proposed plan 1`] = `
                 </span>
                 <button
                   aria-label="Source: Calculated"
-                  class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring border-line bg-sand-200"
+                  class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring border-line bg-tint-200"
                   data-slot="tooltip-trigger"
                   data-source="calculated"
                   data-state="closed"
@@ -1769,7 +1806,7 @@ exports[`snapshots (T-127) > DaySection: day 1 of the proposed plan 1`] = `
           </div>
           <article
             aria-labelledby="act_02-name"
-            class="flex scroll-mt-24 flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-sm outline-none focus:ring-2 focus:ring-ring"
+            class="lift flex scroll-mt-24 flex-col gap-3 rounded-card border border-line bg-surface p-5 shadow-sm outline-none focus:ring-2 focus:ring-ring"
             data-activity="act_02"
             tabindex="-1"
           >
@@ -1999,7 +2036,7 @@ exports[`snapshots (T-127) > DaySection: day 1 of the proposed plan 1`] = `
               class="flex flex-col gap-1.5"
             >
               <span
-                class="inline-flex h-6 items-center rounded-full bg-sand-200 px-2.5 text-caption text-ink-900"
+                class="inline-flex h-6 items-center rounded-full bg-tint-200 px-2.5 text-caption text-ink-900"
               >
                 Because you like photography
               </span>
@@ -2099,13 +2136,13 @@ exports[`snapshots (T-127) > DaySection: day 1 of the proposed plan 1`] = `
       </div>
     </div>
     <div
-      aria-labelledby="_r_ds_"
+      aria-labelledby="_r_dt_"
       class="flex flex-col"
       role="group"
     >
       <h3
         class="mb-2 text-caption font-medium tracking-wide text-ink-600 uppercase"
-        id="_r_ds_"
+        id="_r_dt_"
       >
         Evening
       </h3>
@@ -2174,7 +2211,7 @@ exports[`snapshots (T-127) > TravelLeg as a straight-line estimate 1`] = `
         </span>
         <button
           aria-label="Source: Calculated"
-          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring border-line bg-sand-200"
+          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring border-line bg-tint-200"
           data-slot="tooltip-trigger"
           data-source="calculated"
           data-state="closed"
@@ -2260,7 +2297,7 @@ exports[`snapshots (T-127) > TravelLeg as a straight-line estimate 1`] = `
         </span>
         <button
           aria-label="Source: Calculated"
-          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring border-line bg-sand-200"
+          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring border-line bg-tint-200"
           data-slot="tooltip-trigger"
           data-source="calculated"
           data-state="closed"
@@ -2396,7 +2433,7 @@ exports[`snapshots (T-127) > TravelLeg from OSRM 1`] = `
         </span>
         <button
           aria-label="Source: Calculated"
-          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring border-line bg-sand-200"
+          class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 text-caption text-ink-900 [&_svg]:size-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring border-line bg-tint-200"
           data-slot="tooltip-trigger"
           data-source="calculated"
           data-state="closed"
@@ -2656,6 +2693,43 @@ exports[`snapshots (T-127) > WeatherStrip: a forecast 1`] = `
       </span>
       Forecast
     </button>
+    <a
+      aria-label="Weather data by Open-Meteo.com (external site, opens in a new tab)"
+      class="inline-flex items-center gap-1 text-small text-primary underline-offset-4 hover:underline flex-wrap"
+      href="https://open-meteo.com/"
+      rel="noopener noreferrer"
+      target="_blank"
+    >
+      Weather data by Open-Meteo.com
+      <svg
+        aria-hidden="true"
+        class="lucide lucide-external-link size-3.5"
+        fill="none"
+        height="24"
+        stroke="currentColor"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        stroke-width="2"
+        viewBox="0 0 24 24"
+        width="24"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <path
+          d="M15 3h6v6"
+        />
+        <path
+          d="M10 14 21 3"
+        />
+        <path
+          d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"
+        />
+      </svg>
+      <span
+        class="text-caption text-ink-600"
+      >
+        external site
+      </span>
+    </a>
   </div>
 </DocumentFragment>
 `;
@@ -2768,6 +2842,43 @@ exports[`snapshots (T-127) > WeatherStrip: typical for these dates 1`] = `
       </span>
       Typical for these dates
     </button>
+    <a
+      aria-label="Weather data by Open-Meteo.com (external site, opens in a new tab)"
+      class="inline-flex items-center gap-1 text-small text-primary underline-offset-4 hover:underline flex-wrap"
+      href="https://open-meteo.com/"
+      rel="noopener noreferrer"
+      target="_blank"
+    >
+      Weather data by Open-Meteo.com
+      <svg
+        aria-hidden="true"
+        class="lucide lucide-external-link size-3.5"
+        fill="none"
+        height="24"
+        stroke="currentColor"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        stroke-width="2"
+        viewBox="0 0 24 24"
+        width="24"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <path
+          d="M15 3h6v6"
+        />
+        <path
+          d="M10 14 21 3"
+        />
+        <path
+          d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"
+        />
+      </svg>
+      <span
+        class="text-caption text-ink-600"
+      >
+        external site
+      </span>
+    </a>
   </div>
 </DocumentFragment>
 `;

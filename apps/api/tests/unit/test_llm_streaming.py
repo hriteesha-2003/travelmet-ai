@@ -54,7 +54,13 @@ def client() -> Iterator[httpx.AsyncClient]:
     run(http.aclose())
 
 
-def ollama(client: httpx.AsyncClient, retries: int = 2) -> OllamaProvider:
+def ollama(
+    client: httpx.AsyncClient, retries: int = 2, capabilities: list[str] | None = None
+) -> OllamaProvider:
+    """Call inside a respx mock: Ollama also says what the model can do (`/api/show`)."""
+    respx.post(f"{OLLAMA}/api/show").respond(
+        json={"capabilities": capabilities or ["completion", "tools"]}
+    )
     return OllamaProvider(transport(client, retries), base_url=OLLAMA, model="qwen3:4b")
 
 
@@ -134,6 +140,52 @@ def test_ollama_streams_each_piece_in_order(client: httpx.AsyncClient) -> None:
     assert sent["stream"] is True and sent["think"] is False and "format" not in sent
     assert sent["options"] == {"temperature": 0.3, "num_predict": 400}
     assert sent["messages"][1] == {"role": "user", "content": "When does it open?"}
+
+
+def thinking_lines() -> list[str]:
+    """An always-reasoning model with `think: true`: the reasoning in `thinking`."""
+    reasoning = [
+        {"role": "assistant", "content": "", "thinking": "The user asks when it opens. "},
+        {"role": "assistant", "content": "", "thinking": "The itinerary says 8."},
+    ]
+    lines = [json.dumps({"model": "qwen3:4b", "message": m, "done": False}) for m in reasoning]
+    return [*lines, *ollama_lines()]
+
+
+@respx.mock
+def test_a_reasoning_model_streams_only_its_answer(client: httpx.AsyncClient) -> None:
+    """qwen3:4b reasons whatever `think` says: its template opens <think> in the prompt.
+    With `think: true` Ollama keeps the reasoning apart, and the traveller never sees it."""
+    route = respx.post(f"{OLLAMA}/api/chat").respond(200, text=body(thinking_lines()))
+    provider = ollama(client, capabilities=["completion", "tools", "thinking"])
+    collect = Collect()
+    response = run(provider.stream_text(MESSAGES, OPTIONS, collect))
+
+    assert collect.pieces == PIECES
+    assert response.content == "Amber Fort opens at 8."
+    sent = json.loads(route.calls.last.request.content)
+    assert sent["think"] is True
+    assert sent["options"]["num_predict"] == 400 + 1024  # room for the reasoning first
+
+
+@respx.mock
+def test_the_model_is_asked_about_once(client: httpx.AsyncClient) -> None:
+    respx.post(f"{OLLAMA}/api/chat").respond(200, text=body(ollama_lines()))
+    provider = ollama(client)
+    run(provider.stream_text(MESSAGES, OPTIONS, Collect()))
+    run(provider.stream_text(MESSAGES, OPTIONS, Collect()))
+    assert sum(call.request.url.path == "/api/show" for call in respx.calls) == 1
+
+
+@respx.mock
+def test_if_ollama_cannot_say_the_answer_streams_as_before(client: httpx.AsyncClient) -> None:
+    respx.post(f"{OLLAMA}/api/show").respond(404, json={"error": "not found"})
+    route = respx.post(f"{OLLAMA}/api/chat").respond(200, text=body(ollama_lines()))
+    provider = OllamaProvider(transport(client), base_url=OLLAMA, model="qwen3:4b")
+    response = run(provider.stream_text(MESSAGES, OPTIONS, Collect()))
+
+    assert response.content == "Amber Fort opens at 8."
+    assert json.loads(route.calls.last.request.content)["think"] is False
 
 
 @respx.mock

@@ -23,12 +23,17 @@ const STATE_NAME: Record<Stage["state"], string> = {
 
 function StageRow({ stage }: { stage: Stage }) {
   return (
-    <li className="flex gap-3 py-2" data-node={stage.node} data-state={stage.state}>
-      <span className="mt-0.5">
+    <li
+      className="group relative flex gap-4 py-3 before:absolute before:top-12 before:-bottom-3 before:left-[1.0625rem] before:w-0.5 before:rounded-full before:bg-line last:before:hidden data-[state=done]:before:bg-brand-gradient"
+      data-node={stage.node}
+      data-state={stage.state}
+    >
+      {/* A stop on the route (§14): filled when its event has arrived, never before. */}
+      <span className="relative z-10 flex size-9 shrink-0 items-center justify-center rounded-full border border-line bg-surface shadow-sm transition-shadow duration-(--duration-panel) group-data-[state=done]:border-moss-600/50 group-data-[state=failed]:border-coral-700 group-data-[state=retrying]:border-amber-500 group-data-[state=running]:border-brand-600 group-data-[state=running]:shadow-glow">
         <StageIcon state={stage.state} />
       </span>
-      <div className="min-w-0">
-        <p className={stage.state === "done" ? "text-small text-ink-600" : "text-body text-ink-900"}>
+      <div className="min-w-0 self-center">
+        <p className={stage.state === "done" ? "text-small text-ink-600" : "text-body font-semibold text-ink-900"}>
           <span className="sr-only">{STATE_NAME[stage.state]}: </span>
           {stage.label}
         </p>
@@ -154,7 +159,10 @@ function PlanningView({ jobId, tripId, trip }: { jobId: string; tripId: string; 
       {progress.stages.length === 0 && !outcome ? (
         <p className="mt-6 text-body text-ink-600">Waiting for the planner to start…</p>
       ) : (
-        <ol aria-label="Planning stages" className="mt-6 divide-y divide-line">
+        <ol
+          aria-label="Planning stages"
+          className="mt-8 flex flex-col rounded-sheet border border-line bg-surface p-5 shadow-md sm:p-7"
+        >
           {progress.stages.map((stage) => (
             <StageRow key={stage.node} stage={stage} />
           ))}
@@ -181,7 +189,7 @@ export function PlanningPage() {
   const trip = useTrip(tripId);
   return (
     <div className="min-h-screen">
-      <header className="border-b border-line bg-surface px-6 py-4">
+      <header className="glass border-x-0 border-t-0 border-b-line/70 px-6 py-3">
         <Link to="/dashboard" className={buttonVariants({ variant: "ghost", size: "sm" })}>
           <ArrowLeft aria-hidden="true" />
           Your trips

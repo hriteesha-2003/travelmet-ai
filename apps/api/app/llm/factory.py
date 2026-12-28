@@ -1,5 +1,6 @@
 """Choose the provider from configuration (PLAN-12): LLM_PROVIDER, LLM_MODEL,
-LLM_BASE_URL, LLM_API_KEY, LLM_TIMEOUT_S, LLM_RETRIES.
+LLM_BASE_URL, LLM_API_KEY, LLM_TIMEOUT_S, LLM_RETRIES, and for Ollama
+LLM_CONTEXT_TOKENS.
 """
 
 import httpx
@@ -24,4 +25,9 @@ def make_llm_provider(settings: Settings, client: httpx.AsyncClient) -> LlmProvi
             model=settings.llm_model,
             api_key=settings.llm_api_key,
         )
-    return OllamaProvider(transport, base_url=settings.llm_base_url, model=settings.llm_model)
+    return OllamaProvider(
+        transport,
+        base_url=settings.llm_base_url,
+        model=settings.llm_model,
+        context_tokens=settings.llm_context_tokens,
+    )

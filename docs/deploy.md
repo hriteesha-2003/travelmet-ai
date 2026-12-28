@@ -7,6 +7,7 @@ can run on free tiers with no LLM.
 Which hosts to use is your choice. §20.1 names Vercel, Netlify or Cloudflare Pages for
 the web, Render, Fly.io or Railway for containers, MongoDB Atlas and Upstash. Free
 tiers change: check sleeping, hour caps and card requirements before you pick one.
+What they said on 2026-12-26 is under [Free tiers](#free-tiers).
 
 ## What runs
 
@@ -23,6 +24,54 @@ host can proxy `/api/*` to the API on the same origin, *streaming* responses. If
 buffers, the planning page falls back to polling every 3 s, which still works. If the
 host can't proxy at all, use the web image.
 
+## Free tiers
+
+What each plan page said on 2026-12-26. Plans change, so read them again before you sign
+up ([A-13](assumptions.md#a-13-free-hosting-tiers)).
+
+| Host | The free plan | For this app |
+| --- | --- | --- |
+| Render | Web services spin down after 15 minutes without traffic, and take about a minute to wake. 750 free instance hours a month per workspace, 512 MB of memory. Only static sites, web services, Postgres and Key Value can use free instances. | The web image and the API run free. The first visit after a quiet spell waits about a minute. A worker can't run free. |
+| Railway | $5 of usage a month, up to 1 vCPU and 0.5 GB per service, 1 project, 3 services, no custom domains. Services sleep after 5 to 10 minutes without outbound traffic. No card. | The web, the API and a worker fit in 3 services. A worker that polls Redis keeps itself awake and spends the credit. |
+| Fly.io | Without a card: $1 of credit for 7 days, and each Machine stops after 5 minutes of running. With a card: $5 of usage a month. | Needs a card for a demo that stays up. |
+| MongoDB Atlas | The Free cluster (formerly M0): 512 MB, 100 operations a second, 500 connections, 10 GB in and 10 GB out a week. Paused after 30 days with no connections. | Enough for the seeded demo. After a month with no visits, resume the cluster. |
+| Upstash Redis | 250 MB, 500,000 commands and 10 GB a month, one database. The page doesn't say what happens at the limit. | Enough with planning off. Not enough with a worker running (below). |
+| Vercel, Netlify, Cloudflare Pages | Vercel's Hobby plan includes rewrites and a reverse proxy. Netlify's Free plan has a 300-credit limit. Cloudflare Pages takes up to 100 header rules. None of the three pricing pages says whether a free site can proxy `/api/*` to another host, streaming. | Only if the host can proxy (above). The web image needs none of this. |
+
+**With planning on**, the free tiers stop fitting in three places:
+
+- The worker can't run on Render's free plan.
+- arq checks the queue every 0.5 s, and the worker records its health every 10 s. That
+  is about 190,000 Redis commands a day with no plan running, so Upstash's 500,000 a
+  month last under 3 days. Use a Redis plan without that cap.
+- Open-Meteo counts its free limits per IP address, and says shared hosts (Vercel,
+  Netlify, Render) may reach them sooner. Its free API is also for non-commercial use
+  only ([A-04](assumptions.md#a-04-open-meteo)).
+
+## Render
+
+[`render.yaml`](../render.yaml) is a Blueprint for Render, Atlas and Upstash, all on free
+plans, with planning off. Render deploys from the GitHub repository, so the commit must be
+pushed first.
+
+1. **Atlas:** create a free cluster and a database user. Under Network Access, allow
+   `0.0.0.0/0`: Render's free services have no fixed outbound address. Copy the
+   `mongodb+srv://…` connection string.
+2. **Upstash:** create a Redis database in a region near Singapore. Copy its `rediss://…` URL.
+3. **Render:** New → Blueprint, pick this repository. Render reads `render.yaml` and
+   asks for the values it marks `sync: false`:
+   - `MONGODB_URL` and `REDIS_URL` from steps 1 and 2;
+   - `WEB_ORIGINS`: `["https://travelmet-web.onrender.com"]` (the web service's URL);
+   - `API_UPSTREAM`: `https://travelmet-api.onrender.com` (the API service's URL);
+   - `CONTACT_EMAIL`: your own operator address.
+
+   If Render gave a service another name or URL, use the URLs its dashboard shows.
+4. **Seed** Atlas from a checkout of the same commit (Release, step 3 below).
+5. **Smoke test** `https://travelmet-web.onrender.com` (Release, step 5 below).
+
+Free services sleep after 15 minutes without traffic: the first visit after that waits
+about a minute while both wake.
+
 ## Settings
 
 **API and worker** (the same values for both; every name is in `.env.example`):
@@ -35,7 +84,7 @@ host can't proxy at all, use the web image.
 | `REDIS_URL` | From Upstash (`rediss://…`). |
 | `WEB_ORIGINS` | The public web origin as JSON, e.g. `["https://travelmet.example.com"]`. It is used for CORS and the CSRF check on refresh and logout. In production, startup refuses any origin that isn't https. |
 | `COOKIE_SECURE` | `true`. Startup refuses `false` in production. |
-| `CONTACT_EMAIL` | The **operator's** contact address, sent in the User-Agent to Photon, Overpass, OSRM and the other public services (DATA-12). Choose it yourself. |
+| `CONTACT_EMAIL` | The **operator's** contact address, sent in the User-Agent to Photon, Overpass, OSRM and the other public services (DATA-12). Choose it yourself. Set it if planning is on: without a contact, Wikimedia answered 429 after about ten requests in a minute, so most stops lose their description and photo (ADR 0069). |
 | `LLM_DAILY_GENERATION_CAP` | `0`: planning off (§20.1). Set a number only with a hosted LLM that has a hard spend cap. Then also set `LLM_PROVIDER`, `LLM_MODEL`, `LLM_BASE_URL` and `LLM_API_KEY`, and run the worker. |
 | `DEMO_LIVE_GENERATION` | `false` (the default). The demo account stays read-only. |
 
@@ -48,7 +97,7 @@ user per minute.
 ## Release (§20.4)
 
 1. **CI green** on the commit you deploy: lint, types, unit and integration tests,
-   the robustness evaluation, the layout check at 360 px, and the axe checks.
+   the robustness evaluation, the layout check at 360, 768 and 1280 px, and the axe checks.
 2. **Release checklist**, by hand:
    - a local end-to-end run with Ollama;
    - the keyboard pass in `docs/accessibility.md`, with the result recorded there.

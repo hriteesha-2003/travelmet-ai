@@ -18,7 +18,7 @@ const badgeVariants = cva(
         success: "border-moss-600/40 bg-moss-600/10 text-ink-900",
         warning: "border-amber-500/50 bg-amber-500/15 text-ink-900",
         danger: "border-coral-500/50 bg-coral-500/10 text-ink-900",
-        sand: "bg-sand-200 text-ink-900",
+        sand: "bg-tint-200 text-ink-900",
         outline:
           "border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",

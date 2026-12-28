@@ -6,16 +6,26 @@ recorded data.
 """
 
 import asyncio
+from datetime import timedelta
 from typing import Any
 
+import httpx
 import pytest
 import respx
 
 from app.core.config import Settings
 from app.core.licences import allowed_licence
 from app.integrations.base import make_http_client
-from app.integrations.cache import NoCache
-from app.integrations.wiki import COMMONS, SUMMARY, WIKIDATA, About, WikiSource
+from app.integrations.cache import Cache, NoCache
+from app.integrations.wiki import (
+    COMMONS,
+    MIN_INTERVAL_S,
+    PAUSE_S,
+    SUMMARY,
+    WIKIDATA,
+    About,
+    WikiSource,
+)
 
 SETTINGS = Settings(app_env="test", adapter_backoff_s=0)
 QID = "Q1092538"
@@ -74,10 +84,22 @@ SUMMARY_BODY = {
 }
 
 
-def about() -> About | None:
+class MemoryCache:
+    def __init__(self) -> None:
+        self.store: dict[str, Any] = {}
+
+    async def get(self, key: str) -> Any | None:
+        return self.store.get(key)
+
+    async def set(self, key: str, *, provider: str, value: Any, ttl: timedelta) -> None:
+        self.store[key] = value
+
+
+def about(cache: Cache | None = None) -> About | None:
     async def go() -> About | None:
         async with make_http_client(SETTINGS) as client:
-            return await WikiSource(client=client, cache=NoCache(), settings=SETTINGS).about(QID)
+            source = WikiSource(client=client, cache=cache or NoCache(), settings=SETTINGS)
+            return await source.about(QID)
 
     return asyncio.run(go())
 
@@ -145,6 +167,18 @@ def test_a_photo_with_no_author_to_credit_is_not_kept() -> None:
 
 
 @respx.mock
+def test_a_montage_crediting_its_own_file_page_is_not_kept() -> None:
+    """Jaipur's city montage credits "see above. Compilation: …": no one, on our page."""
+    respx.get(WIKIDATA).respond(json=entity())
+    respx.get(SUMMARY + "Amber_Fort").respond(json=SUMMARY_BODY)
+    respx.get(COMMONS).respond(
+        json=commons("CC BY-SA 4.0", artist="see above. Compilation: Someone")
+    )
+    found = about()
+    assert found is not None and found.photo is None and found.description is not None
+
+
+@respx.mock
 def test_without_a_wikipedia_article_the_wikidata_description_is_used() -> None:
     respx.get(WIKIDATA).respond(json=entity(title=None, image=None))
     found = about()
@@ -158,6 +192,65 @@ def test_without_a_wikipedia_article_the_wikidata_description_is_used() -> None:
 def test_a_failure_gives_nothing_and_never_raises() -> None:
     respx.get(WIKIDATA).respond(status_code=503)
     assert about() is None
+
+
+@respx.mock
+def test_a_complete_answer_is_kept() -> None:
+    respx.get(WIKIDATA).respond(json=entity())
+    respx.get(SUMMARY + "Amber_Fort").respond(json=SUMMARY_BODY)
+    respx.get(COMMONS).respond(json=commons("CC BY-SA 4.0"))
+    cache = MemoryCache()
+    assert about(cache) is not None
+    assert len(cache.store) == 1
+
+
+@respx.mock
+def test_an_answer_that_lost_a_part_is_used_once_and_not_kept() -> None:
+    """A Wikidata line in place of a summary that failed must not stay for 30 days."""
+    respx.get(WIKIDATA).respond(json=entity())
+    respx.get(SUMMARY + "Amber_Fort").respond(status_code=503)
+    respx.get(COMMONS).respond(json=commons("CC BY-SA 4.0"))
+    cache = MemoryCache()
+    found = about(cache)
+    assert found is not None and found.photo is not None
+    assert found.description is not None and found.description.source.type == "wikidata"
+    assert cache.store == {}
+
+
+@respx.mock
+def test_after_a_429_wikimedia_is_not_asked_again_for_a_minute() -> None:
+    """ADR 0069: no retry at once (Wikimedia asks for 5 s or more), and nothing sent
+    while its per-minute limit is spent; the stops go without, and are not cached."""
+    route = respx.get(WIKIDATA).mock(
+        side_effect=[httpx.Response(429), httpx.Response(200, json=entity(title=None, image=None))]
+    )
+    now = [1000.0]
+    cache = MemoryCache()
+
+    async def go() -> tuple[About | None, About | None, int, About | None]:
+        async with make_http_client(SETTINGS) as client:
+            source = WikiSource(client=client, cache=cache, settings=SETTINGS, clock=lambda: now[0])
+            first = await source.about(QID)
+            now[0] += PAUSE_S - 1
+            second = await source.about("Q42")
+            calls = route.call_count
+            now[0] += 1
+            third = await source.about(QID)
+            return first, second, calls, third
+
+    first, second, calls_in_pause, third = asyncio.run(go())
+    assert first is None and second is None
+    assert calls_in_pause == 1  # the 429 itself, not retried; nothing during the pause
+    assert third is not None and third.description is not None
+    assert route.call_count == 2
+    assert len(cache.store) == 1  # only the answer after the pause
+
+
+def test_requests_stay_within_wikimedias_published_limits() -> None:
+    # 200 a minute for an identified client, and below 5 a second (ADR 0069).
+    assert 60 / MIN_INTERVAL_S <= 200
+    assert 1 / MIN_INTERVAL_S < 5
+    assert PAUSE_S >= 60
 
 
 def test_a_malformed_id_is_not_requested() -> None:

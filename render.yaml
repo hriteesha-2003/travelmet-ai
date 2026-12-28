@@ -1,0 +1,54 @@
+# Render Blueprint for the public demo (docs/deploy.md, §20.1, T-409): the API and the web
+# image on Render's free plan, MongoDB on Atlas and Redis on Upstash. Planning is off
+# (LLM_DAILY_GENERATION_CAP=0), so no worker and no model run here.
+#
+# Values marked `sync: false` are asked for when the Blueprint is created in Render's
+# dashboard; nothing secret is kept in this file. Steps: docs/deploy.md#render.
+services:
+  - type: web
+    name: travelmet-api
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: apps/api
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true # 256 bits, made by Render once
+      - key: MONGODB_URL # Atlas: mongodb+srv://…
+        sync: false
+      - key: MONGODB_DB
+        value: travelmet
+      - key: REDIS_URL # Upstash: rediss://…
+        sync: false
+      - key: WEB_ORIGINS # the web service's URL as JSON: ["https://travelmet-web.onrender.com"]
+        sync: false
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: CONTACT_EMAIL # the operator's own address, for Wikimedia and the map services
+        sync: false
+      - key: LLM_DAILY_GENERATION_CAP
+        value: "0" # planning off: the demo shows its seeded trips
+      - key: DEMO_LIVE_GENERATION
+        value: "false"
+      - key: EMBED_MODEL
+        value: "" # no model here (ADR 0072)
+
+  - type: web
+    name: travelmet-web
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: apps/web
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: "8080" # nginx listens on 8080 (apps/web/nginx.conf.template)
+      - key: API_UPSTREAM # the API service's URL: https://travelmet-api.onrender.com
+        sync: false

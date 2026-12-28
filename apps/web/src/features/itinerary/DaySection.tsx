@@ -68,7 +68,11 @@ export function DaySection({ day, issues = [] }: { day: Day; issues?: Issue[] })
     <section id={dayAnchor(day.day)} aria-labelledby={headingId} className="scroll-mt-20 flex flex-col gap-4">
       <header className="flex flex-col gap-1">
         <h2 id={headingId} className="flex items-center gap-2 text-h2 text-ink-900">
-          <span aria-hidden="true" className="size-3 rounded-full" style={{ backgroundColor: dayColour(day.day) }} />
+          <span
+            aria-hidden="true"
+            className="size-4 rounded-full shadow-md ring-4 ring-surface"
+            style={{ backgroundColor: dayColour(day.day) }}
+          />
           Day {day.day}
           <span className="text-body font-normal text-ink-600">· {dayDate(day.date)}</span>
         </h2>

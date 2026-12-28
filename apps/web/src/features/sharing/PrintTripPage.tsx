@@ -80,7 +80,7 @@ export function PrintTripPage() {
 
   return (
     <div className="min-h-screen">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-6 py-4 print:hidden">
+      <header className="flex flex-wrap items-center justify-between gap-3 glass border-x-0 border-t-0 border-b-line/70 px-6 py-3 print:hidden">
         <Link to={`/trips/${tripId}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>
           <ArrowLeft aria-hidden="true" />
           Back to the trip

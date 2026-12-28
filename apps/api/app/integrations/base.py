@@ -76,6 +76,7 @@ async def get_json(
     retries: int,
     backoff_s: float,
     throttle: Throttle | None = None,
+    retry_rate_limited: bool = True,
 ) -> Any | Unavailable:
     """GET a JSON document with timeout, retries and backoff. Never raises."""
     return await request_json(
@@ -88,6 +89,7 @@ async def get_json(
         retries=retries,
         backoff_s=backoff_s,
         throttle=throttle,
+        retry_rate_limited=retry_rate_limited,
     )
 
 
@@ -103,10 +105,13 @@ async def request_json(
     retries: int,
     backoff_s: float,
     throttle: Throttle | None = None,
+    retry_rate_limited: bool = True,
 ) -> Any | Unavailable:
     """Fetch a JSON document with timeout, retries and backoff. Never raises.
 
     Retries timeouts, connection errors, 429 and 5xx; other 4xx answers are final.
+    With `retry_rate_limited=False` a 429 is final too, for a provider that asks for a
+    longer wait than any backoff here (Wikimedia, ADR 0069).
     """
     attempts = retries + 1
     last: Unavailable = Unavailable(provider, "provider_error", "No attempt was made.")
@@ -138,7 +143,9 @@ async def request_json(
             reason = "provider_rate_limited" if response.status_code == 429 else "provider_error"
             last = Unavailable(provider, reason, f"{provider} answered {response.status_code}.")
             outcome = str(response.status_code)
-            retryable = response.status_code in RETRYABLE_STATUS
+            retryable = response.status_code in RETRYABLE_STATUS and (
+                retry_rate_limited or response.status_code != 429
+            )
         logger.info(
             "adapter_attempt_failed",
             extra={

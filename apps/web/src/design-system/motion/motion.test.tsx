@@ -1,6 +1,6 @@
 // T-405 (§14's motion map, NFR-007, AC-26): Motion in its five places, and the OS
 // setting for reduced motion takes all of it away.
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import L from "leaflet";
 import { animate } from "motion/mini";
 import { domMax, LazyMotion, MotionGlobalConfig } from "motion/react";
@@ -14,6 +14,7 @@ import { StageIcon } from "@/features/planning/StageIcon";
 import { ASHA, fakeApi, ok, renderApp, session, SIGNED_OUT } from "@/test/app";
 import { goldenVersion, jaipurTrip } from "@/test/fixtures";
 
+import { Reveal } from "./Reveal";
 import { PAGE } from "./tokens";
 
 // Motion's small build, watched: the page and the map pin call it directly.
@@ -263,5 +264,67 @@ describe("a map pin and its card", () => {
     // Leaflet's own first fit, as the map is made, has no view to move from.
     expect(fit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ animate: false }));
     expect(fit.mock.calls.some(([, options]) => options?.animate === true)).toBe(false);
+  });
+});
+
+describe("a block scrolled into view (ADR 0071)", () => {
+  /** An IntersectionObserver the test drives: `show()` scrolls every watched block into view. */
+  function observer() {
+    const watched: { callback: IntersectionObserverCallback; targets: Element[] }[] = [];
+    class FakeObserver {
+      targets: Element[] = [];
+      constructor(public callback: IntersectionObserverCallback) {
+        watched.push(this);
+      }
+      observe(target: Element) {
+        this.targets.push(target);
+      }
+      disconnect() {
+        this.targets = [];
+      }
+      unobserve() {}
+      takeRecords() {
+        return [];
+      }
+    }
+    vi.stubGlobal("IntersectionObserver", FakeObserver);
+    return {
+      show() {
+        for (const o of watched) {
+          const entries = o.targets.map((target) => ({ isIntersecting: true, target }) as IntersectionObserverEntry);
+          if (entries.length) o.callback(entries, o as unknown as IntersectionObserver);
+        }
+      },
+    };
+  }
+
+  it("waits out of sight, then rises into place and leaves no style behind", async () => {
+    reducedMotion(false);
+    slowly();
+    const io = observer();
+    render(<Reveal className="card">Hello</Reveal>);
+    const block = screen.getByText("Hello");
+
+    expect(block.style.opacity).toBe("0"); // below the fold: not yet seen
+    act(() => io.show());
+    expect(ofElement(block)).toHaveLength(1);
+    await waitFor(() => expect(settled(block)).toBe(true));
+    expect(block.getAttribute("style") ?? "").toBe("");
+  });
+
+  it("is simply there under reduced motion", () => {
+    reducedMotion(true);
+    observer();
+    render(<Reveal>Still</Reveal>);
+    const block = screen.getByText("Still");
+    expect(block.style.opacity).toBe("");
+    expect(ofElement(block)).toHaveLength(0);
+  });
+
+  it("is simply there where the browser can't watch the scroll", () => {
+    reducedMotion(false);
+    vi.stubGlobal("IntersectionObserver", undefined);
+    render(<Reveal>Old browser</Reveal>);
+    expect(screen.getByText("Old browser").style.opacity).toBe("");
   });
 });

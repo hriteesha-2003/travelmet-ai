@@ -46,6 +46,8 @@ services:
       REDIS_URL: redis://redis:6379/0
       LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434}
       LLM_MODEL: ${LLM_MODEL:-qwen3:4b}
+      LLM_CONTEXT_TOKENS: ${LLM_CONTEXT_TOKENS:-16384}
+      EMBED_MODEL: ${EMBED_MODEL-nomic-embed-text}
       # Empty = a random key per start (sign-ins end when the container restarts).
       JWT_SECRET: ${JWT_SECRET:-}
     extra_hosts:
@@ -65,6 +67,8 @@ services:
       REDIS_URL: redis://redis:6379/0
       LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434}
       LLM_MODEL: ${LLM_MODEL:-qwen3:4b}
+      LLM_CONTEXT_TOKENS: ${LLM_CONTEXT_TOKENS:-16384}
+      EMBED_MODEL: ${EMBED_MODEL-nomic-embed-text}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     healthcheck:
@@ -90,6 +94,7 @@ services:
   # Optional: Ollama in a container, for machines without a native install.
   # Use with: LLM_BASE_URL=http://ollama:11434 docker compose --profile ollama up -d
   # then: docker compose exec ollama ollama pull qwen3:4b
+  #  and: docker compose exec ollama ollama pull nomic-embed-text   (ADR 0072)
   ollama:
     image: ollama/ollama
     profiles: ["ollama"]

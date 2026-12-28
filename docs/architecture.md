@@ -303,7 +303,7 @@ React with TypeScript, Tailwind and shadcn/ui on Radix. Routes are in
 - **Checks:**
   - axe on every P0 screen and contrast from the tokens (ADR 0030, and
     [accessibility.md](accessibility.md));
-  - no sideways scroll at 360 px in headless Chrome (ADR 0031).
+  - no sideways scroll at 360, 768 and 1280 px in headless Chrome (ADR 0031, AC-16).
 
 **Shared fixtures.** `packages/contracts/fixtures/itinerary/` holds golden plans.
 The API's schema tests validate them, and the web tests render them, so both sides
@@ -334,6 +334,23 @@ traveller would enter it, and the outcome it must reach.
   overwritten. The report is generated from the latest full run, compared with the
   one before it, and never edited by hand. **No baseline has been run yet**, so there
   are no quality numbers.
+- **The model server.** Start Ollama with a 16K-token default window, so code that
+  sends no `num_ctx` (the M2 code) gets the same window as code that does (ADR 0070),
+  and with one request at a time:
+
+  ```bash
+  OLLAMA_CONTEXT_LENGTH=16384 OLLAMA_NUM_PARALLEL=1 ollama serve
+  ```
+
+  Short of memory, add `OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0`, which
+  halves the cache. Use the same settings for every run a report compares.
+- **Without a GPU.** A Planner call takes 7–9 minutes on a 4-core laptop CPU (A-09), past
+  the 300 s `LLM_TIMEOUT_S` default. Raise it for every run a report compares, and say
+  so in the report, with the runs a case:
+
+  ```bash
+  LLM_TIMEOUT_S=1800 python scripts/run_eval.py --runs 1 --gpu "none"
+  ```
 - **Two suites run only when asked for.** They run like the quality suite, but never
   in the default run:
   - **Long trips, E31–E33** (`eval/long-trips.yaml`, `--suite long`): 8–14 days
@@ -343,7 +360,8 @@ traveller would enter it, and the outcome it must reach.
     and Bangkok (ADR 0067). The runner skips a destination until a person has
     marked it Curated.
 - **The final run is compared with the M2 baseline (T-414).** The baseline wasn't run
-  during M2, so it is run now from the M2 code, commit `2e1735f`. Both runs use the
+  during M2, so it is run now from the M2 code, commit `f8eb332` (ADR 0068 names it
+  `2e1735f`, its ID before the commits' author was changed to the owner's personal account). Both runs use the
   same recordings, model and machine, so the code is the only difference (ADR 0068).
   The report compares only the cases both runs have, and names any other setting that
   changed. From the repository root, with a model configured:
@@ -352,14 +370,14 @@ traveller would enter it, and the outcome it must reach.
   REPO=$PWD
   (cd apps/api && .venv/bin/python scripts/run_eval.py --record --gpu "none")
   git add eval && git commit -m "Evaluation recordings"   # the final run starts clean
-  git worktree add ../travelmet-m2 2e1735f                 # the code as M2 left it
+  git worktree add ../travelmet-m2 f8eb332                 # the code as M2 left it
   cp -r eval/fixtures ../travelmet-m2/eval/                # the same recordings
   (cd ../travelmet-m2/apps/api &&
     "$REPO/apps/api/.venv/bin/python" scripts/run_eval.py --gpu "none")
-  cp ../travelmet-m2/eval/results/*-2e1735f.json eval/results/
+  cp ../travelmet-m2/eval/results/*-f8eb332.json eval/results/
   (cd apps/api && .venv/bin/python scripts/run_eval.py --gpu "none")   # the final run
   (cd apps/api && .venv/bin/python scripts/eval_report.py \
-    ../../eval/results/<final>.json --previous ../../eval/results/<date>-2e1735f.json \
+    ../../eval/results/<final>.json --previous ../../eval/results/<date>-f8eb332.json \
     --previous-name "the M2 baseline")
   git worktree remove --force ../travelmet-m2   # then commit eval/results and the report
   ```

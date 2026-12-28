@@ -11,7 +11,7 @@ export function DemoBanner() {
   return (
     <aside
       aria-label="Demo"
-      className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-sand-200 px-6 py-3 text-small text-ink-900"
+      className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-tint-200 px-6 py-3 text-small text-ink-900"
     >
       <p className="flex items-center gap-2">
         <Eye aria-hidden="true" className="size-4 shrink-0" />

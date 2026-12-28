@@ -22,7 +22,7 @@ function EmptyState({ title, description, action, icon, className }: StateProps)
         className
       )}
     >
-      <span className="flex size-12 items-center justify-center rounded-full bg-sand-200 text-ink-900">
+      <span className="flex size-12 items-center justify-center rounded-full bg-tint-200 text-ink-900">
         {icon ?? <Compass aria-hidden="true" />}
       </span>
       <h3 className="text-h3 text-ink-900">{title}</h3>

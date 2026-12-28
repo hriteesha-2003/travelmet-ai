@@ -9,6 +9,7 @@ centre: {lat: 22.5726, lon: 88.3639}
 radius_km: 10
 currency: INR
 time_zone: Asia/Kolkata
+wikidata: Q1348  # checked on Wikidata on 2026-12-27 (enwiki "Kolkata")
 reviewed_at: 2026-12-16
 reviewer: Travelmet first draft, approved by the developer on 2026-12-18
 audit:

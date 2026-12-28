@@ -41,6 +41,7 @@ function fakeApi(
   coverageReply: Reply = json(503, {
     error: { code: "places_unavailable", message: "Busy" },
   }),
+  found: DestinationSuggestion[] = [JAIPUR],
 ) {
   const posts: unknown[] = [];
   vi.stubGlobal(
@@ -48,7 +49,7 @@ function fakeApi(
     vi.fn(async (url: string, init: RequestInit = {}) => {
       let reply: Reply = json(404, {});
       if (url.startsWith("/api/v1/destinations/search"))
-        reply = json(200, { items: [JAIPUR] });
+        reply = json(200, { items: found });
       if (url.startsWith("/api/v1/destinations/coverage"))
         reply = coverageReply;
       if (url === "/api/v1/trips" && init.method === "POST") {
@@ -88,12 +89,34 @@ async function renderPage() {
 const form = () => document.getElementById("create-trip") as HTMLFormElement;
 const save = () => act(() => void fireEvent.submit(form()));
 
-async function pickDestination() {
+async function pickDestination(query = "jaipur", option = "Rajasthan, India") {
   const input = screen.getByLabelText("Destination");
   fireEvent.focus(input);
-  fireEvent.change(input, { target: { value: "jaipur" } });
-  fireEvent.click(await screen.findByText("Rajasthan, India"));
+  fireEvent.change(input, { target: { value: query } });
+  fireEvent.click(await screen.findByText(option));
 }
+
+/** A launch destination as the search returns it: curated, so no coverage call (§8.7). */
+const launch = (
+  name: string,
+  region: string,
+  country: string,
+  country_code: string,
+  lat: number,
+  lon: number,
+  zone: string,
+): DestinationSuggestion => ({
+  ...JAIPUR,
+  name,
+  region,
+  country,
+  country_code,
+  lat,
+  lon,
+  osm_id: `R-${name}`,
+  time_zone: { value: zone, source: { type: "derived", name: "tz", status: "verified" } },
+  coverage: { tier: "curated", curated_slug: name.toLowerCase() },
+});
 
 /** Opens the calendar and clicks a start and an end day. */
 async function pickDates(start: Date, end: Date) {
@@ -212,6 +235,41 @@ describe("Create Trip (T-110)", () => {
       },
     ]);
   }, 15_000); // types through the whole form: slow when the suite runs in parallel
+
+  // AC-02: a 1–7 day trip to each launch destination, its coverage tier shown before saving.
+  it.each([
+    ["Kolkata", launch("Kolkata", "West Bengal", "India", "IN", 22.5726, 88.3639, "Asia/Kolkata"), "West Bengal, India", 1],
+    ["Jaipur", launch("Jaipur", "Rajasthan", "India", "IN", 26.9155, 75.819, "Asia/Kolkata"), "Rajasthan, India", 4],
+    ["Singapore", launch("Singapore", "Central", "Singapore", "SG", 1.2903, 103.852, "Asia/Singapore"), "Central, Singapore", 7],
+  ])(
+    "creates a trip to %s, Curated, for the days chosen (AC-02)",
+    async (_, place, option, days) => {
+      const posts = fakeApi(json(201, { id: "t1", destination: { name: place.name } }), undefined, [place]);
+      const router = await renderPage();
+      const start = addDays(new Date(), 20);
+
+      await pickDestination(place.name.toLowerCase(), option);
+      await pickDates(start, addDays(start, days - 1));
+      fireEvent.change(screen.getByLabelText("Budget for the whole trip"), {
+        target: { value: "40000" },
+      });
+      fireEvent.click(screen.getByRole("radio", { name: /Cultural/ }));
+      fireEvent.click(screen.getByRole("button", { name: /History/ }));
+
+      const summary = within(screen.getByRole("complementary", { name: "Trip summary" }));
+      expect(summary.getByText(`${place.name}, ${option}`)).toBeInTheDocument();
+      expect(summary.getByText("Curated")).toBeInTheDocument();
+      expect(summary.getByText(new RegExp(`${days} days?`))).toBeInTheDocument();
+
+      await save();
+
+      await waitFor(() => expect(router.state.location.pathname).toBe("/dashboard"));
+      expect(posts).toMatchObject([{ destination: place, days }]);
+      const calls = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
+      expect(calls.some((url) => url.startsWith("/api/v1/destinations/coverage"))).toBe(false);
+    },
+    15_000, // types through the form: slow when the suite runs in parallel
+  );
 
   it("shows the API's field errors beside the field", async () => {
     fakeApi(

@@ -67,10 +67,13 @@ from app.integrations.fx import FrankfurterRates  # noqa: E402
 from app.integrations.places import OverpassPlaces  # noqa: E402
 from app.integrations.routing import OsrmRouting  # noqa: E402
 from app.integrations.weather import OpenMeteoWeather  # noqa: E402
+from app.llm.embeddings import make_embedding_provider  # noqa: E402
 from app.llm.factory import make_llm_provider  # noqa: E402
 from app.llm.structured import REPAIR_PROMPT  # noqa: E402
 from app.modules.destinations.dataset import DATA_DIR, DEFAULTS_FILE, load_dataset  # noqa: E402
 from app.modules.destinations.schemas import SupportedDestination  # noqa: E402
+from app.modules.embeddings.repository import MemoryVectorStore  # noqa: E402
+from app.modules.embeddings.service import Embeddings  # noqa: E402
 from app.planning.nodes.planner import OPTIONS  # noqa: E402
 from app.planning.prompt import SYSTEM_PROMPT  # noqa: E402
 
@@ -190,7 +193,12 @@ async def _quality(
                     fixtures[name] = Fixture.new(path, datetime.now(UTC))  # every ask misses
             return fixtures[name]
 
+        # ADR 0072: the same semantic ranking as the worker, its vectors kept for the session.
+        embedder = make_embedding_provider(settings, http)
         env = Environment(
+            similarity=Embeddings(embedder, MemoryVectorStore(), lambda: datetime.now(UTC))
+            if embedder
+            else None,
             provider=lambda: make_llm_provider(settings, http),
             fixture=fixture,
             live=live,
@@ -252,6 +260,7 @@ def _config(
         "model_used": model_used,
         "provider": settings.llm_provider,
         "model": settings.llm_model,
+        "embedding_model": settings.embed_model if model_used else None,  # ADR 0072
         "quantisation": details.get("quantization_level"),
         "parameter_size": details.get("parameter_size"),
         "temperature": OPTIONS.temperature,

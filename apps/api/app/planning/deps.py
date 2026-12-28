@@ -89,6 +89,15 @@ class Wiki(Protocol):
     async def about(self, qid: str) -> About | None: ...
 
 
+class Similarity(Protocol):
+    """ADR 0072: how close each place's description is to the trip, by meaning
+    (app/modules/embeddings/service.py)."""
+
+    async def similarity(
+        self, query: str, documents: dict[str, str]
+    ) -> dict[str, float] | Unavailable: ...
+
+
 class Ratings(Protocol):
     """The user's ratings (app/modules/feedback/repository.py), for PERS-02's signals."""
 
@@ -120,6 +129,8 @@ class Services:
     # T-307: the user's ratings, for what they've taught us (PERS-02). None plans without
     # them: evaluation runs and most tests.
     feedback: Ratings | None = None
+    # ADR 0072: semantic ranking of places. None ranks by tags, notability and distance.
+    similarity: Similarity | None = None
 
 
 @dataclass(frozen=True)

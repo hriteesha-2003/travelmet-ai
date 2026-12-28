@@ -502,13 +502,14 @@ const SCREENS = [
   // T-408: a shared trip (S13), the share dialog with a link made, and the page to print.
   ...[
     ["S13 shared trip", []],
-    ["S13 shared trip, map shown", [{ click: "Show the map" }]],
-  ].map(([name, steps]) => ({
+    ["S13 shared trip, map shown", [{ click: "Show the map" }], 1280], // from xl up the map is always shown
+  ].map(([name, steps, below]) => ({
     name,
     path: `/shared/${SHARE_TOKEN}`,
     api: { ...anonymous, [`GET /shared/${SHARE_TOKEN}`]: ok(sharedPlan()) },
     ready: "City Palace",
     steps,
+    below,
   })),
   { name: "S13 a link that doesn't work", path: "/shared/stopped", api: anonymous, ready: "This link doesn't work" },
   {
@@ -553,7 +554,7 @@ const SCREENS = [
     },
     ready: "Reading your trip",
   },
-];
+].filter((screen) => screen.below == null || WIDTH < screen.below); // `below`: a control only narrower screens have
 
 /** Runs in the page before the app: answers /api/* from `replies`, as fakeApi does. */
 function fakeApiSource(replies) {

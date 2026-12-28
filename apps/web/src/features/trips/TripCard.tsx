@@ -28,10 +28,17 @@ export function TripCard({ trip }: { trip: Trip }) {
   return (
     <article
       aria-labelledby={`trip-${trip.id}`}
-      className="flex flex-col gap-3 rounded-card border border-line bg-surface p-5 shadow-sm"
+      className="lift relative flex h-full flex-col gap-3 overflow-hidden rounded-card border border-line bg-surface p-5 pt-6 shadow-sm"
     >
+      <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1.5 bg-brand-gradient" />
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+        <span
+          aria-hidden="true"
+          className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-gradient text-h3 font-bold text-white shadow-glow"
+        >
+          {trip.destination.name.slice(0, 1).toUpperCase()}
+        </span>
+        <div className="min-w-0 flex-1">
           <h3 id={`trip-${trip.id}`} className="truncate font-display text-h3 text-ink-900">
             {trip.destination.name}
           </h3>
