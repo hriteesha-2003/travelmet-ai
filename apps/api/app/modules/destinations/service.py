@@ -14,7 +14,7 @@ from app.core.errors import AppError, DependencyDown
 from app.core.provenance import Fact, SourceRef, unavailable
 from app.core.rate_limit import RateLimiter, rate_limited
 from app.integrations.base import Unavailable
-from app.integrations.geocoding import PhotonGeocoder, Place
+from app.integrations.geocoding import PhotonGeocoder, Place, TimeZone
 from app.modules.destinations.dataset import curated_source
 from app.modules.destinations.repository import CuratedArea, DestinationRepository
 from app.modules.destinations.schemas import (
@@ -119,6 +119,11 @@ async def search(
     )
     result = await geocoder.search(query, limit=limit)
     if isinstance(result, Unavailable):
+        # Photon refuses some hosts' shared addresses (seen on Render's free plan): the
+        # curated destinations are still found by name, from our own datasets.
+        found = await curated_by_name(repo, query, limit, now=now)
+        if found:
+            return found
         raise AppError(
             503,
             "geocoding_unavailable",
@@ -132,6 +137,36 @@ async def search(
             for place in places
         ]
     )
+
+
+CURATED_LIST = "Travelmet's curated destinations"
+
+
+async def curated_by_name(
+    repo: DestinationRepository, query: str, limit: int, *, now: datetime
+) -> DestinationSearchResponse | None:
+    """The curated destinations whose name starts with the query, as suggestions, when
+    the geocoder can't answer. Their centre and time zone come from the dataset."""
+    wanted = query.strip().casefold()
+    if len(wanted) < 2:
+        return None
+    areas = [a for a in await repo.featured() if a.name.casefold().startswith(wanted)][:limit]
+    if not areas:
+        return None
+    source = SourceRef(type="curated", name=CURATED_LIST, retrieved_at=now, status="verified",
+                       confidence="high")  # fmt: skip
+    curated = await repo.curated_areas()
+    items = []
+    for area in areas:
+        place = Place(
+            name=area.name, region=None, country=area.country, country_code=area.country_code,
+            lat=area.lat, lon=area.lon, kind="city", osm_id=None,
+            time_zone=TimeZone(value=area.time_zone, source=source), source=source,
+        )  # fmt: skip
+        items.append(
+            DestinationSuggestion(**place.model_dump(), coverage=coverage_for(place, curated))
+        )
+    return DestinationSearchResponse(items=items)
 
 
 CHEAPEST = "Cheapest plan at this stay tier"

@@ -50,6 +50,7 @@ class FeaturedArea:
     lon: float
     time_zone: str | None
     wikidata: str | None
+    country_code: str | None = None
 
 
 class DestinationRepository:
@@ -84,7 +85,15 @@ class DestinationRepository:
         found: list[FeaturedArea] = []
         cursor = self._col.find(
             {"tier": "curated"},
-            {"slug": 1, "name": 1, "country": 1, "centre": 1, "time_zone": 1, "wikidata": 1},
+            {
+                "slug": 1,
+                "name": 1,
+                "country": 1,
+                "country_code": 1,
+                "centre": 1,
+                "time_zone": 1,
+                "wikidata": 1,
+            },  # fmt: skip
         )
         async for doc in cursor:
             centre = doc.get("centre") or {}
@@ -99,6 +108,9 @@ class DestinationRepository:
                     lon=float(centre["lon"]),
                     time_zone=doc.get("time_zone"),
                     wikidata=doc.get("wikidata"),
+                    country_code=code.upper()
+                    if isinstance(code := doc.get("country_code"), str)
+                    else None,
                 )
             )
         return sorted(found, key=lambda area: area.name.casefold())

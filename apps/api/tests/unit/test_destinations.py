@@ -22,7 +22,7 @@ from app.integrations.base import Unavailable
 from app.integrations.geocoding import Place, TimeZone, get_geocoder
 from app.modules.auth.repository import UserRecord, get_user_repository
 from app.modules.auth.tokens import create_access_token
-from app.modules.destinations.repository import CuratedArea, get_destination_repo
+from app.modules.destinations.repository import CuratedArea, FeaturedArea, get_destination_repo
 from app.modules.destinations.service import coverage_for, distance_km
 
 SETTINGS = Settings(app_env="test", jwt_secret=SecretStr("d" * 64))
@@ -73,6 +73,14 @@ class FakeRepo:
 
     async def curated_names(self) -> list[tuple[str, str, str | None]]:
         return [(a.slug, a.slug.title(), "India") for a in self.areas]
+
+    async def featured(self) -> list[FeaturedArea]:
+        return [
+            FeaturedArea(
+                a.slug, a.slug.title(), "India", a.lat, a.lon, "Asia/Kolkata", None, a.country_code
+            )
+            for a in self.areas
+        ]
 
 
 class FakeUsers:
@@ -188,6 +196,24 @@ def test_geocoder_down_is_503_with_stable_code(app: FastAPI) -> None:
     error = response.json()["error"]
     assert error["code"] == "geocoding_unavailable"
     assert "Photon" not in error["message"]  # the provider's detail stays in the logs
+
+
+def test_with_the_geocoder_down_curated_cities_are_still_found_by_name(app: FastAPI) -> None:
+    """Photon refused Render's shared address: the launch cities stay searchable."""
+    down = Unavailable("photon", "geocoding_unavailable", "Photon did not answer")
+    client = make_client(app, FakeGeocoder(down), [JAIPUR_AREA])
+
+    response = client.get("/api/v1/destinations/search?q=Jai", headers=auth())
+
+    assert response.status_code == 200
+    (jaipur,) = response.json()["items"]
+    assert (jaipur["name"], jaipur["lat"], jaipur["lon"]) == ("Jaipur", 26.9124, 75.7873)
+    assert jaipur["time_zone"]["value"] == "Asia/Kolkata"
+    assert jaipur["source"]["type"] == "curated"
+    assert jaipur["coverage"]["tier"] == "curated"
+    # Nothing curated by that name: still the honest 503.
+    other = client.get("/api/v1/destinations/search?q=kashmir", headers=auth())
+    assert other.status_code == 503
 
 
 def test_supported_destinations_are_the_curated_ones(app: FastAPI) -> None:
