@@ -45,7 +45,7 @@ export function TripReviewPage() {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b border-line bg-surface px-6 py-4">
+      <header className="glass border-x-0 border-t-0 border-b-line/70 px-6 py-3">
         <Link to="/dashboard" className={buttonVariants({ variant: "ghost", size: "sm" })}>
           <ArrowLeft aria-hidden="true" />
           Your trips

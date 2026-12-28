@@ -48,22 +48,22 @@ const TEXT_PAIRS: [string, string, string][] = [
   ["ink-900", "surface", "text on cards"],
   ["ink-600", "paper", "secondary text on the app background"],
   ["ink-600", "surface", "secondary text on cards"],
-  ["teal-600", "surface", "links on cards"],
-  ["teal-600", "paper", "links on the app background"],
-  ["ink-900", "teal-50", "text in selected states"],
-  ["ink-900", "sand-200", "chips and editorial blocks"],
+  ["brand-600", "surface", "links on cards"],
+  ["brand-600", "paper", "links on the app background"],
+  ["ink-900", "brand-50", "text in selected states"],
+  ["ink-900", "tint-200", "chips and editorial blocks"],
   ["coral-700", "surface", "danger and error text"],
   // T-406: the rest of the pairs the code uses.
   ["coral-700", "paper", "form errors on the app background"],
   ["paper", "ink-900", "selected view and day buttons, tooltips"],
   ["ink-600", "muted", "inactive tabs"],
-  ["ink-600", "teal-50", "secondary text in selected states"],
+  ["ink-600", "brand-50", "secondary text in selected states"],
 ];
 
 // Non-text (WCAG 1.4.11, 3:1): [colour, background, what it is].
 const NON_TEXT: [string, string, string][] = [
-  ["teal-600", "paper", "the focus outline and rings"],
-  ["teal-600", "surface", "the focus outline and rings on cards"],
+  ["brand-600", "paper", "the focus outline and rings"],
+  ["brand-600", "surface", "the focus outline and rings on cards"],
   ["moss-600", "paper", "a finished planning stage's check"],
   ["moss-600", "surface", "a finished planning stage's check on a card"],
 ];
@@ -75,9 +75,9 @@ const NON_TEXT: [string, string, string][] = [
 const CHECKED_TEXT = new Set([
   "ink-900", "foreground", "card-foreground", "popover-foreground", "accent-foreground", "secondary-foreground",
   "ink-600", "muted-foreground",
-  "teal-600", "primary",
+  "brand-600", "primary",
   "coral-700", "destructive",
-  "white", "primary-foreground", "destructive-foreground", // on teal-600 and coral-700 fills
+  "white", "primary-foreground", "destructive-foreground", // on brand-600 and coral-700 fills
   "paper", "background", // on ink-900
   "moss-600", // an icon: NON_TEXT
 ]);
@@ -89,13 +89,13 @@ function sourceFiles(dir: string): string[] {
 }
 
 const TEXT_COLOUR = new RegExp(
-  "\\btext-((?:ink|teal|coral|moss|amber|sky|sand|day|paper|surface|line|white|black|primary|secondary|muted|accent|" +
+  "\\btext-((?:ink|brand|coral|moss|amber|sky|tint|day|paper|surface|line|white|black|primary|secondary|muted|accent|" +
     "destructive|foreground|background|card|popover)[a-z0-9-]*(?:/\\d+)?)",
   "g",
 );
 
 const ON_WHITE_TEXT: [string, string][] = [
-  ["teal-600", "primary button"],
+  ["brand-600", "primary button"],
   ["coral-700", "danger button"],
 ];
 
@@ -119,8 +119,8 @@ describe("design tokens meet WCAG AA for text (4.5:1)", () => {
   });
 
   it("white hero and sign-in text stays readable where it crosses the 10% circles", () => {
-    for (const circle of ["teal-50", "sand-200"]) {
-      expect(contrast(WHITE, over(token(circle), 0.1, token("teal-600")))).toBeGreaterThanOrEqual(4.5);
+    for (const circle of ["brand-50", "tint-200"]) {
+      expect(contrast(WHITE, over(token(circle), 0.1, token("brand-600")))).toBeGreaterThanOrEqual(4.5);
     }
   });
 

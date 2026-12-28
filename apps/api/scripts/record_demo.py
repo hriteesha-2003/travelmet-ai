@@ -81,20 +81,35 @@ class Recorder:
     def __init__(self, api: str) -> None:
         self.http = httpx.Client(base_url=f"{api.rstrip('/')}/api/v1", timeout=60)
         self.token = ""
+        self.account: dict[str, str] = {}
 
     def call(self, method: str, path: str, **kwargs: Any) -> Any:
-        headers = {"Authorization": f"Bearer {self.token}"} if self.token else {}
-        response = self.http.request(method, path, headers=headers, **kwargs)
+        response = self._send(method, path, **kwargs)
+        # An access token lasts 15 minutes, and on a CPU three plans take longer: the
+        # first recording here lost its token while Jaipur was planning. Sign in again.
+        if response.status_code == 401 and self.account:
+            self.sign_in()
+            response = self._send(method, path, **kwargs)
         if response.status_code >= 400:
             raise SystemExit(f"{method} {path}: {response.status_code} {response.text[:300]}")
         return response.json() if response.content else None
 
+    def _send(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
+        headers = {"Authorization": f"Bearer {self.token}"} if self.token else {}
+        return self.http.request(method, path, headers=headers, **kwargs)
+
     def sign_up(self) -> None:
         email = f"recorder-{secrets.token_hex(6)}@example.com"
-        password = secrets.token_urlsafe(24)
-        account = {"email": email, "password": password}
+        account = {"email": email, "password": secrets.token_urlsafe(24)}
         self.call("POST", "/auth/register", json={"name": "Demo recorder", **account})
-        self.token = self.call("POST", "/auth/login", json=account)["access_token"]
+        self.account = account
+        self.sign_in()
+
+    def sign_in(self) -> None:
+        response = self._send("POST", "/auth/login", json=self.account)
+        if response.status_code >= 400:
+            raise SystemExit(f"POST /auth/login: {response.status_code} {response.text[:300]}")
+        self.token = response.json()["access_token"]
 
     def wait(self, job_id: str) -> dict[str, Any]:
         deadline = time.monotonic() + TIMEOUT_S

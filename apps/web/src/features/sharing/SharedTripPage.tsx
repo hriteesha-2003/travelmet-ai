@@ -39,7 +39,7 @@ function PlanYourOwn() {
   return (
     <section
       aria-labelledby="plan-your-own"
-      className="flex flex-col items-start gap-3 rounded-card border border-line bg-teal-50 p-6"
+      className="flex flex-col items-start gap-3 rounded-card border border-line bg-brand-50 p-6"
     >
       <h2 id="plan-your-own" className="font-display text-h2 text-ink-900">
         Want a trip like this?
@@ -76,7 +76,7 @@ function SharedTrip({ shared }: { shared: SharedPlan }) {
     <EstimateOwner.Provider value="theirs">
       <div className="flex flex-col gap-8">
         <header className="flex flex-col gap-1">
-          <p className="text-small font-medium text-teal-600">A shared trip · read-only</p>
+          <p className="text-small font-medium text-brand-600">A shared trip · read-only</p>
           <h1 className="font-display text-display-sm text-ink-900 md:text-display">{name}</h1>
           {place && <p className="text-body text-ink-600">{place}</p>}
           <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-small text-ink-900">

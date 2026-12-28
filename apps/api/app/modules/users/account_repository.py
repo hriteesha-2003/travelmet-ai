@@ -54,6 +54,7 @@ BY_JOB: dict[str, str] = {
 # Collections with nobody's data in them, and why.
 SHARED: dict[str, str] = {
     "cache": "provider answers (places, routes, weather, rates), keyed by the question",
+    "embeddings": "vectors of place texts, keyed by a hash of model and text (ADR 0072)",
     "destinations": "the curated datasets, the same for everyone",
 }
 

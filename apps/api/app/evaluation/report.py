@@ -27,6 +27,7 @@ NOT_RUN = {"not_curated": "the destination isn't marked Curated yet (§8.8 step 
 SETTINGS = (
     ("provider", "Provider"),
     ("model", "Model"),
+    ("embedding_model", "Embedding model"),
     ("quantisation", "Quantisation"),
     ("parameter_size", "Parameters"),
     ("temperature", "Temperature"),

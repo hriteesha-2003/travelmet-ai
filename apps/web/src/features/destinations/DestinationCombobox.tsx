@@ -177,11 +177,11 @@ export function DestinationCombobox({
                   key={itemKey(place, index)}
                   value={itemKey(place, index)}
                   onSelect={() => pick(place)}
-                  className="flex cursor-pointer items-start gap-2 rounded-sm px-2 py-2 text-sm data-[selected=true]:bg-sand-200"
+                  className="flex cursor-pointer items-start gap-2 rounded-sm px-2 py-2 text-sm data-[selected=true]:bg-tint-200"
                 >
                   <MapPin
                     aria-hidden="true"
-                    className="mt-0.5 size-4 shrink-0 text-teal-600"
+                    className="mt-0.5 size-4 shrink-0 text-brand-600"
                   />
                   <span className="min-w-0 flex-1">
                     <span className="block font-medium text-ink-900">

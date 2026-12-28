@@ -29,6 +29,7 @@ from app.modules.auth import resets_repository, sessions_repository
 from app.modules.auth import router as auth
 from app.modules.destinations import repository as destinations_repository
 from app.modules.destinations import router as destinations
+from app.modules.embeddings import repository as embeddings_repository
 from app.modules.feedback import repository as feedback_repository
 from app.modules.feedback import router as feedback
 from app.modules.itinerary import repository as versions_repository
@@ -61,6 +62,7 @@ INDEXES: dict[str, list[IndexModel]] = {
     conversations_repository.COLLECTION: conversations_repository.INDEXES,  # P1 (T-301)
     feedback_repository.COLLECTION: feedback_repository.INDEXES,  # P1 (T-306)
     shares_repository.COLLECTION: shares_repository.INDEXES,  # P2 (T-408)
+    embeddings_repository.COLLECTION: embeddings_repository.INDEXES,  # ADR 0072; the worker writes
     **checkpointer.INDEXES,  # the planning graph's checkpoints (T-121); the worker writes them
 }
 

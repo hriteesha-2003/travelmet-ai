@@ -50,14 +50,14 @@ export function ForgotPasswordPage() {
       subtitle={
         <>
           Remembered it?{" "}
-          <Link to="/login" className="font-medium text-teal-600 hover:underline">
+          <Link to="/login" className="font-medium text-brand-600 hover:underline">
             Log in
           </Link>
         </>
       }
     >
       {sent ? (
-        <div role="status" className="flex flex-col gap-3 rounded-input bg-teal-50 px-4 py-4 text-ink-900">
+        <div role="status" className="flex flex-col gap-3 rounded-input bg-brand-50 px-4 py-4 text-ink-900">
           <p className="font-medium">Check your email.</p>
           <p className="text-small">
             If there's an account for {email.trim()}, we've sent it a link to choose a new password. The link works

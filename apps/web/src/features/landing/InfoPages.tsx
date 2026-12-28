@@ -63,7 +63,7 @@ export function AboutPage() {
       <section className="flex flex-col gap-3">
         <HealthStatus />
         <p className="text-small text-ink-600">
-          For developers: the <Link to="/styleguide" className="font-medium text-teal-600 hover:underline">styleguide</Link>{" "}
+          For developers: the <Link to="/styleguide" className="font-medium text-brand-600 hover:underline">styleguide</Link>{" "}
           shows the design tokens and components.
         </p>
       </section>
@@ -105,7 +105,7 @@ export function PrivacyPage() {
       </Part>
       <Part title="Other services">
         <p>
-          To plan a trip, the server asks the data services named on the <Link to="/about" className="font-medium text-teal-600 hover:underline">About</Link>{" "}
+          To plan a trip, the server asks the data services named on the <Link to="/about" className="font-medium text-brand-600 hover:underline">About</Link>{" "}
           page about places, routes, weather and exchange rates. It sends them what you searched for and the
           places in your trip, not who you are. The map in your browser loads its tiles from OpenStreetMap.
         </p>
@@ -129,7 +129,7 @@ export function TermsPage() {
       <Part title="The data in your plans">
         <p>
           Map and place data is © OpenStreetMap contributors and available under the Open Database License.
-          Weather data is from Open-Meteo.com under CC BY 4.0. The <Link to="/about" className="font-medium text-teal-600 hover:underline">About</Link>{" "}
+          Weather data is from Open-Meteo.com under CC BY 4.0. The <Link to="/about" className="font-medium text-brand-600 hover:underline">About</Link>{" "}
           page lists every source.
         </p>
       </Part>
@@ -145,10 +145,10 @@ export function NotFoundPage() {
       intro="There's nothing at this address. The link may be mistyped, or the page may have moved."
     >
       <p className="flex flex-wrap gap-x-6 gap-y-2">
-        <Link to="/" className="font-medium text-teal-600 hover:underline">
+        <Link to="/" className="font-medium text-brand-600 hover:underline">
           Go to the home page
         </Link>
-        <Link to="/dashboard" className="font-medium text-teal-600 hover:underline">
+        <Link to="/dashboard" className="font-medium text-brand-600 hover:underline">
           Go to your trips
         </Link>
       </p>

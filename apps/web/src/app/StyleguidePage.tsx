@@ -69,11 +69,11 @@ const COLOURS: { token: string; hex: string; use: string; dark?: boolean }[] = [
   { token: "ink-900", hex: "#14213D", use: "Headings, primary text", dark: true },
   { token: "ink-600", hex: "#4A5568", use: "Body secondary", dark: true },
   { token: "line", hex: "#E6DFD3", use: "Borders, dividers" },
-  { token: "teal-600", hex: "#0F766E", use: "Primary actions, links, focus", dark: true },
-  { token: "teal-50", hex: "#E6F4F2", use: "Selected states" },
+  { token: "brand-600", hex: "#0F766E", use: "Primary actions, links, focus", dark: true },
+  { token: "brand-50", hex: "#E6F4F2", use: "Selected states" },
   { token: "coral-500", hex: "#E76F51", use: "Accent, over budget", dark: true },
   { token: "coral-700", hex: "#B23A1E", use: "Danger text and buttons (added)", dark: true },
-  { token: "sand-200", hex: "#EADBC8", use: "Tags, editorial blocks" },
+  { token: "tint-200", hex: "#EADBC8", use: "Tags, editorial blocks" },
   { token: "sky-500", hex: "#4C8BF5", use: "Info, weather", dark: true },
   { token: "moss-600", hex: "#5B7F4A", use: "Success, verified", dark: true },
   { token: "amber-500", hex: "#D69E2E", use: "Warning, estimated" },
@@ -112,7 +112,7 @@ export function StyleguidePage() {
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-10 px-6 py-10">
       <header className="flex flex-col gap-2">
-        <Link to="/" className="text-small text-teal-600 hover:underline">
+        <Link to="/" className="text-small text-brand-600 hover:underline">
           ← Home
         </Link>
         <h1 className="font-display text-display-sm text-ink-900 md:text-display">Styleguide</h1>
@@ -172,7 +172,7 @@ export function StyleguidePage() {
             ["rounded-full", "full · pills"],
           ].map(([cls, label]) => (
             <div key={cls} className="flex flex-col items-center gap-2">
-              <div className={`size-16 border border-line bg-teal-50 ${cls}`} />
+              <div className={`size-16 border border-line bg-brand-50 ${cls}`} />
               <span className="text-caption text-ink-600">{label}</span>
             </div>
           ))}
@@ -336,7 +336,7 @@ export function StyleguidePage() {
               <AvatarFallback>HP</AvatarFallback>
             </Avatar>
             <Avatar className="size-12">
-              <AvatarFallback className="bg-teal-50 text-teal-600">TM</AvatarFallback>
+              <AvatarFallback className="bg-brand-50 text-brand-600">TM</AvatarFallback>
             </Avatar>
           </Section>
 

@@ -588,6 +588,7 @@ class World:
     wiki: Any = None  # T-207: a fake WikiSource, when a test wants descriptions
     stop_requested: Any = None  # T-208: async () -> bool, asked between nodes
     feedback: Any = None  # T-307: a FakeRatings, when a test wants learned signals
+    similarity: Any = None  # ADR 0072: a fake Similarity, when a test wants semantic ranking
 
     def __post_init__(self) -> None:
         # One store per world, so what a run writes (the current version) stays visible.
@@ -607,6 +608,7 @@ class World:
             default_radius_m=10_000,
             wiki=self.wiki,
             feedback=self.feedback,
+            similarity=self.similarity,
         )
 
     def job(self, worker_try: int = 1) -> JobContext:

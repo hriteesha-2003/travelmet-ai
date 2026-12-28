@@ -11,7 +11,7 @@ const LOOK: Record<CoverageTier, { icon: ReactNode; className: string }> = {
   curated: { icon: <CircleCheck />, className: "border-moss-600/40 bg-moss-600/10" },
   map_only: { icon: <MapPinned />, className: "border-sky-500/40 bg-sky-500/10" },
   insufficient: { icon: <MapPinOff />, className: "border-amber-500/50 bg-amber-500/10" },
-  unchecked: { icon: <CircleHelp />, className: "border-line bg-sand-200/60" },
+  unchecked: { icon: <CircleHelp />, className: "border-line bg-tint-200/60" },
 };
 
 /**

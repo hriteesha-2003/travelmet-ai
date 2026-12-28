@@ -216,11 +216,12 @@ export function ItineraryWorkspace({
   return (
     <EditingContext.Provider value={editing}>
     <div ref={root} className="flex flex-col gap-6">
-      <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+      {/* ADR 0071: the trip's title band. Gradient text is display size: 3:1 or more. */}
+      <header className="flex flex-col gap-4 rounded-sheet border border-line bg-surface bg-soft-gradient p-6 shadow-sm md:p-8 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="font-display text-display-sm text-ink-900 md:text-display">
-              {name}
+              <span className="text-gradient">{name}</span>
             </h1>
             {status}
           </div>

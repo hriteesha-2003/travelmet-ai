@@ -2,29 +2,33 @@
 @import "tw-animate-css";
 
 /* ==========================================================================
-   Travelmet design tokens (blueprint §14). Light theme.
-   Names match the blueprint, so `bg-paper`, `text-ink-900`, `border-line`,
-   `bg-teal-600`, `rounded-card`, `text-h1`, `font-display` all work in classes.
+   Travelmet design tokens: the vibrant-gradient look (ADR 0071, which changes the
+   palette, display font, radii and shadows of blueprint §14). Light theme.
+   `bg-paper`, `text-ink-900`, `border-line`, `bg-brand-600`, `rounded-card`,
+   `text-h1`, `font-display` all work in classes; so do the utilities at the end:
+   `bg-brand-gradient`, `bg-hero-gradient`, `text-gradient`, `glass`, `shadow-glow`.
    Every text/background pair used for text must pass WCAG AA (4.5:1);
    src/design-system/tokens.test.ts checks the pairs listed there.
    ========================================================================== */
 @theme {
   /* Colour */
-  --color-paper: #f7f3ec;
+  --color-paper: #f6f5fd; /* a cool lavender white */
   --color-surface: #ffffff;
-  --color-ink-900: #14213d;
-  --color-ink-600: #4a5568;
-  --color-line: #e6dfd3;
-  --color-teal-600: #0f766e;
-  --color-teal-50: #e6f4f2;
-  --color-coral-500: #e76f51;
-  --color-sand-200: #eadbc8;
-  --color-sky-500: #4c8bf5;
-  --color-moss-600: #5b7f4a;
-  --color-amber-500: #d69e2e;
-  /* Added (not in §14): darker coral for text and filled danger buttons, because
-     coral-500 with white text is below 4.5:1 and coral is never body text on paper. */
-  --color-coral-700: #b23a1e;
+  --color-ink-900: #0f172a;
+  --color-ink-600: #4b5163;
+  --color-line: #e4e1f5;
+  --color-brand-600: #5b3fe0; /* indigo violet: primary actions, links, focus */
+  --color-brand-50: #efedff; /* selected states */
+  --color-violet-500: #8b5cf6; /* decoration only: gradients, glows */
+  --color-fuchsia-500: #d946ef; /* decoration only */
+  --color-coral-500: #fb7185; /* accent, highlights, over budget; never text */
+  --color-tint-200: #ece8ff; /* tags, editorial blocks */
+  --color-sky-500: #0ea5e9;
+  --color-moss-600: #059669;
+  --color-amber-500: #f59e0b;
+  /* Darker coral for text and filled danger buttons: coral-500 with white text is
+     below 4.5:1, and coral is never body text on paper. */
+  --color-coral-700: #be123c;
 
   /* Day palette: 7 colour-blind-safe hues (Okabe–Ito) for map markers and day chips. */
   --color-day-1: #0072b2;
@@ -37,7 +41,8 @@
 
   /* Typography */
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Fraunces Variable", ui-serif, Georgia, serif;
+  /* Display: heavy, tight Inter (the base rule below sets weight and tracking). */
+  --font-display: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
 
   --text-display: 3.5rem; /* 56/60 desktop; components use text-display-sm below 768 px */
   --text-display--line-height: 3.75rem;
@@ -60,10 +65,16 @@
   --text-caption--line-height: 1rem;
   --text-caption--letter-spacing: 0.02em;
 
-  /* Radius: 6 inputs and chips, 12 cards, 20 sheets and modals */
-  --radius-input: 6px;
-  --radius-card: 12px;
-  --radius-sheet: 20px;
+  /* Radius: 10 inputs and chips, 18 cards, 28 sheets and modals */
+  --radius-input: 10px;
+  --radius-card: 18px;
+  --radius-sheet: 28px;
+
+  /* Shadows: soft and tinted with the brand colour */
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.05), 0 4px 14px -6px rgb(91 63 224 / 0.12);
+  --shadow-md: 0 2px 4px rgb(15 23 42 / 0.05), 0 14px 32px -12px rgb(91 63 224 / 0.25);
+  --shadow-lg: 0 4px 8px rgb(15 23 42 / 0.06), 0 28px 60px -16px rgb(91 63 224 / 0.32);
+  --shadow-glow: 0 12px 40px -10px rgb(124 58 237 / 0.55);
 
   /* Motion */
   --ease-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -80,20 +91,20 @@
   --card-foreground: var(--color-ink-900);
   --popover: var(--color-surface);
   --popover-foreground: var(--color-ink-900);
-  --primary: var(--color-teal-600);
+  --primary: var(--color-brand-600);
   --primary-foreground: #ffffff;
-  --secondary: var(--color-sand-200);
+  --secondary: var(--color-tint-200);
   --secondary-foreground: var(--color-ink-900);
-  --muted: #efe9df;
+  --muted: #f0eefa;
   --muted-foreground: var(--color-ink-600);
-  --accent: var(--color-teal-50);
+  --accent: var(--color-brand-50);
   --accent-foreground: var(--color-ink-900);
   --destructive: var(--color-coral-700);
   --destructive-foreground: #ffffff;
   --border: var(--color-line);
   --input: var(--color-line);
-  --ring: var(--color-teal-600);
-  --radius: 6px;
+  --ring: var(--color-brand-600);
+  --radius: 10px;
 }
 
 @theme inline {
@@ -130,6 +141,13 @@
   }
   body {
     @apply bg-background font-sans text-body text-foreground antialiased;
+    /* Soft colour washes behind every page; under 12% opacity, so text pairs checked
+       on paper still hold (tokens.test.ts). */
+    background-image:
+      radial-gradient(60rem 40rem at -10% -10%, rgb(139 92 246 / 0.12), transparent 60%),
+      radial-gradient(50rem 36rem at 110% 0%, rgb(217 70 239 / 0.09), transparent 60%),
+      radial-gradient(60rem 40rem at 50% 120%, rgb(14 165 233 / 0.08), transparent 60%);
+    background-attachment: fixed;
     /* T-407, NFR-012: a long word (a place name, a URL in a note) wraps instead of
        widening the page at 360 px. Headings may break anywhere: one long name in a
        display size is wider than a phone. */
@@ -139,12 +157,17 @@
   h2,
   h3 {
     overflow-wrap: anywhere;
+    letter-spacing: -0.02em;
+  }
+  .font-display {
+    font-weight: 800;
+    letter-spacing: -0.035em;
   }
   /* NFR-007, T-406: a visible focus outline wherever a component has no focus style of
-     its own (links, <summary>, plain buttons). Solid teal-600 is 5:1 on paper and on
+     its own (links, <summary>, plain buttons). Solid brand-600 is 6:1 on paper and on
      cards; WCAG 1.4.11 asks 3:1. Components that draw a ring use outline-none. */
   :focus-visible {
-    outline: 2px solid var(--color-teal-600);
+    outline: 2px solid var(--color-brand-600);
     outline-offset: 2px;
   }
   /* T-407, WCAG 2.4.11: the phone summary bar (S5) and the review bar (S7) are fixed or
@@ -175,10 +198,78 @@
     }
     body {
       background: white;
+      background-image: none;
     }
     article[data-activity],
     li[data-line] {
       break-inside: avoid;
     }
   }
+}
+
+/* ==========================================================================
+   The vibrant-gradient look (ADR 0071). Text on a gradient is white, and every
+   stop of a gradient that carries text is 5.5:1 or more with white.
+   ========================================================================== */
+@utility bg-brand-gradient {
+  background-image: linear-gradient(135deg, #4f46e5 0%, #7c3aed 55%, #a21caf 100%);
+}
+@utility bg-hero-gradient {
+  background-image:
+    radial-gradient(40rem 30rem at 85% 10%, rgb(217 70 239 / 0.45), transparent 60%),
+    radial-gradient(36rem 28rem at 0% 100%, rgb(14 165 233 / 0.35), transparent 60%),
+    linear-gradient(135deg, #1e1b4b 0%, #4c1d95 50%, #831843 100%);
+}
+@utility bg-soft-gradient {
+  background-image: linear-gradient(135deg, #efedff 0%, #f5e8ff 50%, #ffe9f1 100%);
+}
+/* Gradient text for large display words; each stop is 4.9:1 or more on paper. */
+@utility text-gradient {
+  background-image: linear-gradient(90deg, #4f46e5, #9333ea 50%, #be185d);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+/* Frosted glass over a gradient or a photo. */
+@utility glass {
+  background-color: rgb(255 255 255 / 0.78);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgb(255 255 255 / 0.65);
+}
+@utility glass-dark {
+  background-color: rgb(255 255 255 / 0.1);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  border: 1px solid rgb(255 255 255 / 0.22);
+}
+/* A card that lifts a little on hover; no motion under prefers-reduced-motion. */
+@utility lift {
+  transition:
+    transform var(--duration-panel) var(--ease-soft),
+    box-shadow var(--duration-panel) var(--ease-soft);
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+  }
+}
+/* Gradient text on the dark hero: light stops, 9:1 or more on its darkest colours. */
+@utility text-gradient-light {
+  background-image: linear-gradient(90deg, #c7d2fe, #f0abfc 50%, #fecdd3);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+/* Icon tiles: a white icon is 5:1 or more on every stop. */
+@utility bg-tile-ocean {
+  background-image: linear-gradient(135deg, #0369a1, #4f46e5);
+}
+@utility bg-tile-sunset {
+  background-image: linear-gradient(135deg, #be185d, #c2410c);
+}
+@utility bg-tile-forest {
+  background-image: linear-gradient(135deg, #047857, #0e7490);
+}
+@utility bg-tile-grape {
+  background-image: linear-gradient(135deg, #6d28d9, #a21caf);
 }

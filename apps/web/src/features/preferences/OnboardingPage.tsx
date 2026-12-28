@@ -65,7 +65,7 @@ export function OnboardingPage() {
 
   return (
     <div className="min-h-screen">
-      <header className="flex items-center justify-between gap-4 border-b border-line bg-surface px-6 py-4">
+      <header className="flex items-center justify-between gap-4 glass border-x-0 border-t-0 border-b-line/70 px-6 py-3">
         <span className="font-display text-h3 text-ink-900">Travelmet AI</span>
         <Button variant="ghost" size="sm" asChild>
           <Link to={next} replace>
@@ -86,10 +86,10 @@ export function OnboardingPage() {
             aria-valuemax={STEPS.length}
             aria-valuenow={step}
             aria-valuetext={review ? "All questions answered" : `Question ${step + 1} of ${STEPS.length}`}
-            className="h-2 overflow-hidden rounded-full bg-sand-200"
+            className="h-2 overflow-hidden rounded-full bg-tint-200"
           >
             <div
-              className="h-full rounded-full bg-teal-600 transition-[width] duration-(--duration-panel) ease-soft"
+              className="h-full rounded-full bg-brand-600 transition-[width] duration-(--duration-panel) ease-soft"
               style={{ width: `${(step / STEPS.length) * 100}%` }}
             />
           </div>

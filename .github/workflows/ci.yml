@@ -146,6 +146,12 @@ jobs:
       - name: No horizontal scroll at 360 px, nothing blocked by the CSP (T-407, T-412)
         run: npm run check:layout
 
+      # AC-16 names three widths: the tablet and desktop layouts get the same check.
+      - name: The same at 768 and 1280 px (AC-16)
+        run: |
+          npm run check:layout -- --width 768
+          npm run check:layout -- --width 1280
+
   web-image:
     name: web image (security headers)
     runs-on: ubuntu-latest

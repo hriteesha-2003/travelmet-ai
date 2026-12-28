@@ -62,11 +62,18 @@ def leg_mode(transport: Transport, distance_m: float) -> LegMode:
     return "transit" if transport == "public_transit" else "taxi"
 
 
-# Score = INTEREST_WEIGHT × interest match + NEAR_WEIGHT × closeness to the centre, where
-# interest match is the share of the trip's interests the place serves and closeness
-# falls from 1 at the centre to 0 at the edge of the search radius.
-INTEREST_WEIGHT = 0.7
-NEAR_WEIGHT = 0.3
+# Score = INTEREST_WEIGHT × interest match + MEANING_WEIGHT × semantic match
+#       + NOTABLE_WEIGHT × notability + NEAR_WEIGHT × closeness to the centre (ADR 0072):
+# - interest match: the share of the trip's interests the place serves, by its tags;
+# - semantic match: how close the place's description is to the trip's style and
+#   interests, by embedding, scaled to 0–1 across the trip's places (0 without a model);
+# - notability: 1 with a Wikipedia or Wikidata entry, ½ when tagged as a sight or a
+#   heritage site, else 0 — what makes a city's famous places outrank a market stall;
+# - closeness: 1 at the centre, falling to 0 at the edge of the search radius.
+INTEREST_WEIGHT = 0.45
+MEANING_WEIGHT = 0.2
+NOTABLE_WEIGHT = 0.2
+NEAR_WEIGHT = 0.15
 # PERS-02 (T-307): a kind of place the traveller's ratings agree they like scores this
 # much higher, one they agree they don't this much lower (app/modules/feedback/signals.py).
 # Enough to reorder places of similar merit, not to put an unwanted kind first.

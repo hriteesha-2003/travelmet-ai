@@ -60,7 +60,7 @@ function UtilisationRing({ used, over, budgetText }: { used: number; over: boole
       className="relative size-32 shrink-0"
     >
       <svg viewBox="0 0 120 120" aria-hidden="true" className="size-full -rotate-90">
-        <circle cx="60" cy="60" r={r} fill="none" strokeWidth="12" className="stroke-sand-200" />
+        <circle cx="60" cy="60" r={r} fill="none" strokeWidth="12" className="stroke-tint-200" />
         <circle
           cx="60"
           cy="60"
@@ -163,8 +163,8 @@ function Line({ line, total }: { line: BudgetLine; total: number }) {
       </div>
       {value && (
         <div className="flex items-center gap-3">
-          <div aria-hidden="true" className="h-2 flex-1 overflow-hidden rounded-full bg-sand-200">
-            <div className="h-full rounded-full bg-teal-600" style={{ width: `${share * 100}%` }} />
+          <div aria-hidden="true" className="h-2 flex-1 overflow-hidden rounded-full bg-tint-200">
+            <div className="h-full rounded-full bg-brand-600" style={{ width: `${share * 100}%` }} />
           </div>
           <span className="tabular w-10 text-right text-caption text-ink-600">
             <span className="sr-only">Share of the total: </span>

@@ -78,6 +78,67 @@ describe("the landing page", () => {
     }
   });
 
+  it("shows each city live from the API: its photo, summary and today's forecast (ADR 0073)", async () => {
+    const commons = { type: "wikimedia_commons", name: "Wikimedia Commons", status: "verified" };
+    fakeApi({
+      "POST /auth/refresh": SIGNED_OUT,
+      "GET /destinations/featured": ok([
+        {
+          slug: "kolkata",
+          name: "Kolkata",
+          country: "India",
+          description: {
+            text: "Kolkata is the capital of the Indian state of West Bengal.",
+            source: { type: "wikipedia", name: "Wikipedia", status: "verified", url: "https://en.wikipedia.org/wiki/Kolkata" },
+          },
+          photo: {
+            url: "https://upload.wikimedia.org/thumb/kolkata.jpg",
+            file_page: "https://commons.wikimedia.org/wiki/File:Kolkata.jpg",
+            author: "A. Photographer",
+            licence: "CC BY-SA 4.0",
+            source: commons,
+          },
+          weather: {
+            date: "2027-01-03",
+            t_max_c: 27.6,
+            t_min_c: 15.2,
+            rain_prob: 10,
+            summary: "Mainly clear",
+            source: { type: "api_live", name: "Open-Meteo", status: "forecast" },
+          },
+        },
+        { slug: "singapore", name: "Singapore", country: "Singapore", description: null, photo: null, weather: null },
+      ]),
+    });
+    renderApp("/");
+
+    const grid = await screen.findByRole("region", { name: "Planned in full, costs included" });
+    const kolkata = await within(grid).findByRole("article", { name: "Kolkata" });
+    const weather = within(kolkata).getByText("Forecast · Open-Meteo").closest("p");
+    expect(weather).toHaveTextContent("Today 28° / 15° · Mainly clear");
+    expect(weather).toHaveTextContent("10% chance of rain");
+    expect(within(kolkata).getByText(/capital of the Indian state/)).toBeInTheDocument();
+    expect(within(kolkata).getByRole("link", { name: /From Wikipedia/ })).toHaveAttribute(
+      "href",
+      "https://en.wikipedia.org/wiki/Kolkata",
+    );
+    expect(within(kolkata).getByRole("img")).toHaveAttribute("src", "https://upload.wikimedia.org/thumb/kolkata.jpg");
+    expect(
+      within(kolkata).getByRole("link", { name: "A. Photographer, on Wikimedia Commons (opens in a new tab)" }),
+    ).toHaveAttribute("href", "https://commons.wikimedia.org/wiki/File:Kolkata.jpg");
+    expect(within(kolkata).getByRole("link", { name: "Plan a trip to Kolkata" })).toHaveAttribute(
+      "href",
+      "/trips/new?destination=Kolkata&travellers=2",
+    );
+
+    // What the API couldn't fetch: the bundled photo and line, and no weather at all.
+    const singapore = within(grid).getByRole("article", { name: "Singapore" });
+    expect(within(singapore).queryByText(/Today/)).not.toBeInTheDocument();
+    const bundled = LAUNCH_DESTINATIONS.find((d) => d.slug === "singapore")!;
+    expect(within(singapore).getByText(bundled.line)).toBeInTheDocument();
+    expect(within(singapore).getByRole("img").getAttribute("alt")).toBe(bundled.photo.alt);
+  });
+
   it("shows every photo with its author and licence beside it (DATA-11)", async () => {
     fakeApi({ "POST /auth/refresh": SIGNED_OUT });
     renderApp("/");

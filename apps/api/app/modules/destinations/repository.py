@@ -39,6 +39,19 @@ class CuratedArea:
     radius_km: float
 
 
+@dataclass(frozen=True)
+class FeaturedArea:
+    """A curated destination as the landing page shows it (ADR 0073)."""
+
+    slug: str
+    name: str
+    country: str | None
+    lat: float
+    lon: float
+    time_zone: str | None
+    wikidata: str | None
+
+
 class DestinationRepository:
     def __init__(self, db: Database) -> None:
         self._col = db[COLLECTION]
@@ -65,6 +78,30 @@ class DestinationRepository:
                 )
             )
         return areas
+
+    async def featured(self) -> list[FeaturedArea]:
+        """The curated destinations, by name, with what the landing page shows of each."""
+        found: list[FeaturedArea] = []
+        cursor = self._col.find(
+            {"tier": "curated"},
+            {"slug": 1, "name": 1, "country": 1, "centre": 1, "time_zone": 1, "wikidata": 1},
+        )
+        async for doc in cursor:
+            centre = doc.get("centre") or {}
+            if not isinstance(doc.get("name"), str) or "lat" not in centre or "lon" not in centre:
+                continue  # incomplete dataset: never shown
+            found.append(
+                FeaturedArea(
+                    slug=doc["slug"],
+                    name=doc["name"],
+                    country=doc.get("country"),
+                    lat=float(centre["lat"]),
+                    lon=float(centre["lon"]),
+                    time_zone=doc.get("time_zone"),
+                    wikidata=doc.get("wikidata"),
+                )
+            )
+        return sorted(found, key=lambda area: area.name.casefold())
 
     async def curated_names(self) -> list[tuple[str, str, str | None]]:
         """(slug, display name, country) of each curated destination, by name."""

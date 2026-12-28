@@ -1,0 +1,249 @@
+"""ADR 0072: places ranked by meaning and notability, not only by tags and distance.
+
+The embedding providers are mocked with respx in each API's own shape; the service is
+tested with a fake provider that counts what it embeds; the research step with a fake
+similarity service, so each signal can be moved alone.
+"""
+
+import asyncio
+import json
+from collections.abc import Iterator
+from datetime import UTC, datetime
+from typing import Any
+
+import httpx
+import pytest
+import respx
+from langgraph.runtime import Runtime
+from pydantic import SecretStr
+
+from app.core.config import Settings
+from app.integrations.base import Unavailable
+from app.llm.base import LlmError, Transport
+from app.llm.embeddings import OllamaEmbeddings, OpenAICompatibleEmbeddings, make_embedding_provider
+from app.modules.embeddings.repository import MemoryVectorStore, vector_key
+from app.modules.embeddings.service import Embeddings, cosine
+from app.planning.deps import PlanDeps
+from app.planning.nodes.context import load_context
+from app.planning.nodes.research import notability, place_text, research_places, trip_query
+from app.planning.state import PlanState
+from tests.unit.planning_fakes import FakePlaces, World, filler, place, places_result
+
+OLLAMA = "http://ollama.test"
+HOSTED = "https://llm.test/api/v1"
+NOW = datetime(2027, 1, 3, 10, 12, tzinfo=UTC)
+
+
+def run(coro: Any) -> Any:
+    return asyncio.run(coro)
+
+
+def transport(client: httpx.AsyncClient) -> Transport:
+    return Transport(client=client, timeout_s=5, retries=0, backoff_s=0)
+
+
+@pytest.fixture
+def client() -> Iterator[httpx.AsyncClient]:
+    http = httpx.AsyncClient()
+    yield http
+    run(http.aclose())
+
+
+# --- The providers ---------------------------------------------------------------------------
+
+
+@respx.mock
+def test_ollama_embeds_a_batch_in_order(client: httpx.AsyncClient) -> None:
+    route = respx.post(f"{OLLAMA}/api/embed").respond(json={"embeddings": [[1, 0], [0.5, 0.5]]})
+    provider = OllamaEmbeddings(transport(client), base_url=f"{OLLAMA}/", model="nomic-embed-text")
+
+    assert run(provider.embed(["a", "b"])) == [[1.0, 0.0], [0.5, 0.5]]
+    sent = json.loads(route.calls.last.request.content)
+    assert sent == {"model": "nomic-embed-text", "input": ["a", "b"], "truncate": True}
+
+
+@respx.mock
+def test_a_wrong_number_of_vectors_is_an_error(client: httpx.AsyncClient) -> None:
+    respx.post(f"{OLLAMA}/api/embed").respond(json={"embeddings": [[1, 0]]})
+    provider = OllamaEmbeddings(transport(client), base_url=OLLAMA, model="nomic-embed-text")
+    with pytest.raises(LlmError) as caught:
+        run(provider.embed(["a", "b"]))
+    assert caught.value.code == "llm_bad_response"
+
+
+@respx.mock
+def test_an_openai_compatible_api_is_read_by_index(client: httpx.AsyncClient) -> None:
+    route = respx.post(f"{HOSTED}/embeddings").respond(
+        json={"data": [{"index": 1, "embedding": [0, 1]}, {"index": 0, "embedding": [1, 0]}]}
+    )
+    provider = OpenAICompatibleEmbeddings(
+        transport(client), base_url=HOSTED, model="vendor/embed", api_key=SecretStr("sk-test")
+    )
+
+    assert run(provider.embed(["first", "second"])) == [[1.0, 0.0], [0.0, 1.0]]
+    request = route.calls.last.request
+    assert request.headers["authorization"] == "Bearer sk-test"
+    assert json.loads(request.content) == {"model": "vendor/embed", "input": ["first", "second"]}
+
+
+def test_no_embedding_model_means_no_provider(client: httpx.AsyncClient) -> None:
+    assert make_embedding_provider(Settings(embed_model=""), client) is None
+    assert isinstance(make_embedding_provider(Settings(), client), OllamaEmbeddings)
+
+
+# --- The service -----------------------------------------------------------------------------
+
+
+class CountingProvider:
+    """Vectors from a table; counts every text it is asked to embed."""
+
+    def __init__(self, table: dict[str, list[float]], model: str = "nomic-embed-text") -> None:
+        self.table, self._model = table, model
+        self.asked: list[str] = []
+
+    @property
+    def model(self) -> str:
+        return self._model
+
+    async def embed(self, texts: list[str]) -> list[list[float]]:
+        self.asked.extend(texts)
+        return [self.table[t] for t in texts]
+
+
+class FailingProvider(CountingProvider):
+    async def embed(self, texts: list[str]) -> list[list[float]]:
+        raise LlmError("llm_unavailable", "connection refused", "ollama")
+
+
+TABLE = {
+    "search_query: history": [1.0, 0.0],
+    "search_document: fort": [0.9, 0.1],
+    "search_document: mall": [0.1, 0.9],
+}
+
+
+def test_similarity_is_the_cosine_with_nomic_task_prefixes() -> None:
+    provider = CountingProvider(TABLE)
+    service = Embeddings(provider, MemoryVectorStore(), lambda: NOW)
+
+    found = run(service.similarity("history", {"a": "fort", "b": "mall"}))
+
+    assert isinstance(found, dict)
+    assert found["a"] == round(cosine([1.0, 0.0], [0.9, 0.1]), 6)
+    assert found["a"] > found["b"]
+    assert provider.asked == [
+        "search_query: history",
+        "search_document: fort",
+        "search_document: mall",
+    ]
+
+
+def test_stored_vectors_are_not_embedded_again() -> None:
+    provider, store = CountingProvider(TABLE), MemoryVectorStore()
+    service = Embeddings(provider, store, lambda: NOW)
+    run(service.similarity("history", {"a": "fort"}))
+    provider.asked.clear()
+
+    run(service.similarity("history", {"a": "fort", "b": "mall"}))
+
+    assert provider.asked == ["search_document: mall"]  # only the new text
+    assert vector_key("nomic-embed-text", "search_document: fort") in store.vectors
+
+
+def test_a_model_that_does_not_answer_is_unavailable() -> None:
+    service = Embeddings(FailingProvider({}), MemoryVectorStore(), lambda: NOW)
+    found = run(service.similarity("history", {"a": "fort"}))
+    assert isinstance(found, Unavailable)
+    assert found.reason == "embeddings_unavailable"
+
+
+# --- Ranking ---------------------------------------------------------------------------------
+
+
+class FakeSimilarity:
+    def __init__(self, scores: dict[str, float] | Unavailable) -> None:
+        self.scores = scores
+        self.asked: list[tuple[str, dict[str, str]]] = []
+
+    async def similarity(
+        self, query: str, documents: dict[str, str]
+    ) -> dict[str, float] | Unavailable:
+        self.asked.append((query, documents))
+        if isinstance(self.scores, Unavailable):
+            return self.scores
+        return {key: self.scores.get(key, 0.0) for key in documents}
+
+
+FORT = place("osm:way/10", "Old Fort", "attraction", tags={"historic": "fort"})
+STALL = place("osm:way/11", "Corner Stall", "attraction")
+
+
+def world_with(*places: Any, similarity: Any = None) -> World:
+    world = World(similarity=similarity)
+    world.places = FakePlaces(
+        places_result([*places, *filler("attraction", 30), *filler("food", 30, start=5000)])
+    )
+    return world
+
+
+def candidates(world: World) -> dict[str, Any]:
+    state: PlanState = {}
+    runtime: Runtime[PlanDeps] = world.runtime()
+    state.update(asyncio.run(load_context(state, runtime)))
+    found = asyncio.run(research_places(state, runtime))["candidates"]
+    return {c.name: c for c in found.attractions + found.food}
+
+
+def test_meaning_lifts_the_place_closer_to_the_trip() -> None:
+    plain = candidates(world_with(FORT, STALL))
+    assert plain["Old Fort"].score == plain["Corner Stall"].score  # same tags, same spot
+
+    similarity = FakeSimilarity({FORT.id: 0.8, STALL.id: 0.2})
+    ranked = candidates(world_with(FORT, STALL, similarity=similarity))
+
+    assert ranked["Old Fort"].score > ranked["Corner Stall"].score
+    query, documents = similarity.asked[0]
+    assert query == trip_query(_context(world_with()))
+    assert documents[FORT.id] == "Old Fort. attraction. fort"
+
+
+def _context(world: World) -> Any:
+    state: PlanState = {}
+    return asyncio.run(load_context(state, world.runtime()))["context"]
+
+
+def test_a_place_with_a_wikipedia_entry_outranks_one_without() -> None:
+    famous = place("osm:way/12", "Famous Gate", "attraction", tags={"wikidata": "Q1"})
+    found = candidates(world_with(famous, STALL))
+    assert found["Famous Gate"].score > found["Corner Stall"].score
+
+
+def test_without_the_model_places_are_ranked_as_without_one() -> None:
+    down = candidates(
+        world_with(
+            FORT,
+            STALL,
+            similarity=FakeSimilarity(Unavailable("ollama", "embeddings_unavailable", "down")),
+        )
+    )
+    none = candidates(world_with(FORT, STALL))
+    assert {n: c.score for n, c in down.items()} == {n: c.score for n, c in none.items()}
+
+
+def test_the_query_never_holds_the_travellers_notes() -> None:
+    world = world_with(FORT, STALL, similarity=FakeSimilarity({}))
+    world.trip["notes"] = "my passport number is in my bag"
+    candidates(world)
+    query, documents = world.similarity.asked[0]
+    assert "passport" not in query
+    assert all("passport" not in text for text in documents.values())
+
+
+def test_notability_and_place_text() -> None:
+    assert notability({"wikipedia": "en:Hawa Mahal"}) == 1.0
+    assert notability({"tourism": "attraction"}) == 0.5
+    assert notability({"heritage": "2"}) == 0.5
+    assert notability({"amenity": "marketplace"}) == 0.0
+    assert place_text(
+        place("osm:n/1", "Kalighat", "temple", tags={"building": "yes", "historic:en": "temple"})
+    ) == ("Kalighat. temple")

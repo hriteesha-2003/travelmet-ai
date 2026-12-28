@@ -1,8 +1,13 @@
 """Research places (§10.2): OpenStreetMap places around the destination → `candidates`.
 
 Every place gets a typical visit time from the curated durations and a score from
-interest match and distance from the centre (app/planning/rules.py). The best of
-each category are kept, best first, as many per trip day as clustering may need.
+interest match, semantic match, notability and distance from the centre
+(app/planning/rules.py, ADR 0072). The best of each category are kept, best first, as
+many per trip day as clustering may need.
+
+The semantic match embeds the trip (its style and interests) and each place (its name,
+kind and what OpenStreetMap says of it): never the traveller's notes. Without an
+embedding model, or when it doesn't answer, places are ranked without it.
 
 The places adapter retries twice itself (ADAPTER_RETRIES). If the places are still
 unavailable, or fewer than the Map-only minimums, the job fails `places_unavailable`:
@@ -25,7 +30,9 @@ from app.planning.rules import (
     ATTRACTIONS_PER_DAY,
     FOOD_PER_DAY,
     INTEREST_WEIGHT,
+    MEANING_WEIGHT,
     NEAR_WEIGHT,
+    NOTABLE_WEIGHT,
     SIGNAL_WEIGHT,
     interests_of,
 )
@@ -103,10 +110,13 @@ async def find_candidates(deps: PlanDeps, context: PlanContext) -> Candidates:
 
     durations, duration_source = await _durations(deps, context, services.clock())
     days = len(context.dates)
+    meaning = await _meaning(deps, context, [p for p in result.places if p.category in RANKED])
 
     def ranked(category: str, keep: int) -> list[Candidate]:
         pool = [
-            _candidate(p, context, result.radius_m, durations, duration_source)
+            _candidate(
+                p, context, result.radius_m, durations, duration_source, meaning.get(p.id, 0.0)
+            )
             for p in result.places
             if p.category == category
         ]
@@ -121,6 +131,62 @@ async def find_candidates(deps: PlanDeps, context: PlanContext) -> Candidates:
         radius_m=result.radius_m,
         retrieved_at=result.retrieved_at,
     )
+
+
+RANKED = ("attraction", "food")
+# What a place's description is made of: its name, kind, and these OpenStreetMap tags.
+DESCRIBING_TAGS = (
+    "historic",
+    "tourism",
+    "heritage",
+    "cuisine",
+    "amenity",
+    "building",
+    "description",
+)
+
+
+def place_text(place: Place) -> str:
+    """A place as the embedding model reads it, e.g. "Victoria Memorial. museum. memorial"."""
+    parts = [place.name, place.kind.replace("_", " ")]
+    for key in DESCRIBING_TAGS:
+        value = place.tags.get(f"{key}:en") or place.tags.get(key)
+        if value and value not in ("yes", "no"):
+            parts.append(value.replace(";", ", ").replace("_", " "))
+    return ". ".join(dict.fromkeys(parts))
+
+
+def trip_query(context: PlanContext) -> str:
+    """The trip as a search query: its style and interests, nothing the traveller wrote."""
+    interests = ", ".join(i.replace("_", " ") for i in context.interests) or "sightseeing"
+    return f"Places for a {context.style} trip to {context.destination}: {interests}."
+
+
+async def _meaning(deps: PlanDeps, context: PlanContext, places: list[Place]) -> dict[str, float]:
+    """Each place's semantic match to the trip, scaled to 0–1 across these places; empty
+    when there is no embedding model or it didn't answer."""
+    similarity = deps.services.similarity
+    if similarity is None or not places:
+        return {}
+    found = await similarity.similarity(trip_query(context), {p.id: place_text(p) for p in places})
+    if isinstance(found, Unavailable):
+        logger.info(
+            "ranked_without_meaning", extra={"job_id": deps.job.job_id, "reason": found.reason}
+        )
+        return {}
+    low, high = min(found.values()), max(found.values())
+    if high - low < 1e-9:
+        return {}
+    return {key: (value - low) / (high - low) for key, value in found.items()}
+
+
+def notability(tags: dict[str, str]) -> float:
+    """1 with a Wikipedia or Wikidata entry, ½ when tagged as a sight or heritage, else 0."""
+    if tags.get("wikidata") or tags.get("wikipedia"):
+        return 1.0
+    if tags.get("tourism") == "attraction" or tags.get("heritage"):
+        return 0.5
+    return 0.0
 
 
 async def _durations(
@@ -151,6 +217,7 @@ def _candidate(
     radius_m: int,
     durations: Durations,
     duration_source: SourceRef,
+    meaning: float = 0.0,
 ) -> Candidate:
     area = context.search
     distance = distance_km(area.lat, area.lon, place.lat, place.lon) * 1000
@@ -177,6 +244,13 @@ def _candidate(
             value=durations.minutes.get(place.kind, durations.default), source=duration_source
         ),
         distance_m=round(distance),
-        score=round(INTEREST_WEIGHT * match + NEAR_WEIGHT * closeness + learned, 4),
+        score=round(
+            INTEREST_WEIGHT * match
+            + MEANING_WEIGHT * meaning
+            + NOTABLE_WEIGHT * notability(place.tags)
+            + NEAR_WEIGHT * closeness
+            + learned,
+            4,
+        ),
         source=place.source,
     )
