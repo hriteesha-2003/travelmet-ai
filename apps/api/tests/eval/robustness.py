@@ -65,6 +65,7 @@ URL = "https://overpass.test/api/interpreter"
 SETTINGS = Settings(
     app_env="test",
     overpass_url=URL,
+    overpass_fallback_urls=[],  # this one server stands for every Overpass server (ADR 0076)
     adapter_backoff_s=0,
     overpass_min_interval_s=0,
     contact_email="ops@travelmet.test",

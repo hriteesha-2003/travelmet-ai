@@ -129,6 +129,9 @@ class Settings(BaseSettings):
     # there, so this is for a low-traffic demo (§21). Point it at a self-hosted or
     # commercial instance for anything more.
     overpass_url: str = "https://overpass-api.de/api/interpreter"
+    # ADR 0076: tried in order when the first fails or can't finish (overpass-api.de
+    # refuses some hosts' shared addresses, as Photon does).
+    overpass_fallback_urls: list[str] = ["https://overpass.private.coffee/api/interpreter"]
     overpass_timeout_s: float = 30.0  # §13.3; the query itself asks the server for 25 s
     overpass_min_interval_s: float = 5.0  # one batched query per destination anyway
     places_radius_m: int = 10_000  # §8.4: a destination's search radius defaults to 10 km
