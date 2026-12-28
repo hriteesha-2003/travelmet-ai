@@ -255,7 +255,12 @@ def test_endpoint_says_curated_for_a_curated_area(app: FastAPI) -> None:
     response = client_with(app, FakePlaces(), [JAIPUR_AREA]).get(
         "/api/v1/destinations/coverage?lat=26.92&lon=75.8&country_code=IN", headers=auth()
     )
-    assert response.json() == {"tier": "curated", "curated_slug": "jaipur", "counts": None}
+    assert response.json() == {
+        "tier": "curated",
+        "curated_slug": "jaipur",
+        "web_prices": False,
+        "counts": None,
+    }
 
 
 def test_endpoint_needs_sign_in_and_valid_coordinates(app: FastAPI) -> None:

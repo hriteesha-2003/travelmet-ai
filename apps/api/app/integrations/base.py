@@ -101,6 +101,8 @@ async def request_json(
     provider: str,
     params: list[tuple[str, str]] | None = None,
     form: dict[str, str] | None = None,  # sent as a form body (POST)
+    json_body: dict[str, Any] | None = None,  # or as JSON
+    headers: dict[str, str] | None = None,  # beside the client's own; never logged
     timeout_s: float,
     retries: int,
     backoff_s: float,
@@ -124,7 +126,13 @@ async def request_json(
         retryable = True
         try:
             response = await client.request(
-                method, url, params=tuple(params or ()), data=form, timeout=timeout_s
+                method,
+                url,
+                params=tuple(params or ()),
+                data=form,
+                json=json_body,
+                headers=headers,
+                timeout=timeout_s,
             )
         except httpx.TimeoutException:
             last = Unavailable(provider, "provider_timeout", f"{provider} did not answer in time.")

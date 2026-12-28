@@ -7,8 +7,9 @@ All in the destination's currency, in minor units, as low / typical / high:
   dataset's room occupancy).
 - Food: travellers × days × (breakfast + lunch + dinner) for the trip's meal tier.
 - Local transport, per leg between stops: free when walked (up to 1.5 km, or a walking
-  trip); a taxi fare per vehicle (ceil(travellers ÷ 4)); a transit fare per traveller,
-  capped per day at the day pass when there is one.
+  trip); a taxi fare per vehicle (ceil(travellers ÷ 4)), or, with only a price for a car
+  hired by the day (ADR 0078), one hire per vehicle on a day with rides;
+  a transit fare per traveller, capped per day at the day pass when there is one.
 - Activities: each sight's entry fee × travellers. Where domestic and foreign fees
   differ, the higher is used, since the trip doesn't say which applies (ADR 0013).
 - Buffer: 10% of the known subtotal.
@@ -212,6 +213,8 @@ def format_money(minor: int, currency: Currency) -> str:
 def _transport_day(route: list[str], costs: CostEstimates, people: int, travel: Travel) -> Line:
     taxis = math.ceil(people / TAXI_SEATS)
     fare, unknown, priced, transit_rides = Amount(), 0, 0, 0
+    car_day = costs.car_day.value if costs.car_day else None
+    hired = False
     sources: list[SourceRef] = []
     for hop in travel.hops(route):
         if hop.mode == "walk":
@@ -222,12 +225,18 @@ def _transport_day(route: list[str], costs: CostEstimates, people: int, travel: 
         if hop.mode == "transit":
             transit_rides += 1
             continue
-        if costs.taxi.value is None:
+        if costs.taxi.value is None and car_day is not None:
+            hired = True  # ADR 0078: one hire covers the day's rides
+            priced += 1
+        elif costs.taxi.value is None:
             unknown += 1
         else:
             fare += _taxi(costs.taxi.value, hop.distance_m).times(taxis)
             priced += 1
             sources.append(costs.taxi.source)
+    if hired and car_day is not None and costs.car_day is not None:
+        fare += Amount.of(car_day).times(taxis)
+        sources.append(costs.car_day.source)
     if transit_rides:
         ride = costs.transit_ride
         if ride is None or ride.value is None:

@@ -26,6 +26,7 @@ from app.integrations.fx import FrankfurterRates
 from app.integrations.places import OverpassPlaces
 from app.integrations.routing import OsrmRouting
 from app.integrations.weather import OpenMeteoWeather
+from app.integrations.web_search import TavilySearch
 from app.integrations.wiki import WikiSource
 from app.llm.calls import LlmClient, MongoCallLog
 from app.llm.embeddings import make_embedding_provider
@@ -80,6 +81,11 @@ async def startup(ctx: dict[str, Any]) -> None:
         default_radius_m=settings.places_radius_m,
         wiki=WikiSource(client=http, cache=cache, settings=settings),
         feedback=FeedbackRepository(db),  # T-307: learned signals (PERS-02)
+        web_search=(
+            TavilySearch(client=http, cache=cache, settings=settings, api_key=key)
+            if (key := settings.tavily_api_key)
+            else None
+        ),
         similarity=Embeddings(embedder, vectors, system_clock) if embedder else None,
     )
     jobs = JobRepository(db)

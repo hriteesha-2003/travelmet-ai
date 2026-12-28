@@ -23,6 +23,7 @@ SourceType = Literal[
     "cost_index",
     "curated",
     "api_live",
+    "web",  # ADR 0078: an amount written on a web page, checked against its text in code
     "derived",
     "user_input",
     "llm_generated",

@@ -590,6 +590,8 @@ class World:
     feedback: Any = None  # T-307: a FakeRatings, when a test wants learned signals
     similarity: Any = None  # ADR 0072: a fake Similarity, when a test wants semantic ranking
 
+    web_search: Any = None  # ADR 0078: a fake web search, when a test wants web prices
+
     def __post_init__(self) -> None:
         # One store per world, so what a run writes (the current version) stays visible.
         self.trip_store = FakeTrips(self.trip)
@@ -609,6 +611,7 @@ class World:
             wiki=self.wiki,
             feedback=self.feedback,
             similarity=self.similarity,
+            web_search=self.web_search,
         )
 
     def job(self, worker_try: int = 1) -> JobContext:

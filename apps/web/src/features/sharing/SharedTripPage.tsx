@@ -94,7 +94,14 @@ function SharedTrip({ shared }: { shared: SharedPlan }) {
           </ul>
         </header>
 
-        {shared.destination.tier === "map_only" && <CoverageBanner tier="map_only" />}
+        {shared.destination.tier === "map_only" && (
+          <CoverageBanner
+            tier="map_only"
+            webPrices={Boolean(
+              shared.cost?.lines.some((line) => line.amount.source.inputs?.some((ref) => ref.type === "web")),
+            )}
+          />
+        )}
 
         <div className="flex flex-col gap-8 xl:grid xl:grid-cols-12">
           <div className="flex flex-col gap-10 xl:col-span-7">

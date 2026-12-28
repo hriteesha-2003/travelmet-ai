@@ -11,6 +11,9 @@ from app.core.db import get_db
 from app.core.errors import AppError
 from app.main import create_app
 
+# The developer's own .env (a real TAVILY_API_KEY, say) must not change what tests do.
+Settings.model_config["env_file"] = None
+
 
 class FakeDb:
     """Stands in for MongoDB in unit tests. Only what the code under test calls."""

@@ -52,6 +52,26 @@ describe("BudgetView (S9, T-129)", () => {
     },
   );
 
+  it("links the pages a web price was read from (ADR 0078)", () => {
+    const version = goldenVersion("jaipur_proposed");
+    const page = (name: string) => ({ type: "web" as const, name, url: `https://${name}/costs`, status: "estimated" as const });
+    const web = {
+      type: "web" as const,
+      name: "Web prices: hotels",
+      status: "estimated" as const,
+      retrieved_at: "2026-12-28T10:00:00Z",
+      inputs: [page("one.example"), page("two.example")],
+    };
+    version.budget!.lines!.find((l) => l.category === "stay")!.amount.source.inputs = [web];
+    renderBudget(version);
+
+    const stay = within(line("stay") as HTMLElement);
+    expect(stay.getByRole("button", { name: "Source: Web estimate · Dec 2026" })).toBeInTheDocument();
+    const links = stay.getAllByRole("link");
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["https://one.example/costs", "https://two.example/costs"]);
+    expect(links[0]).toHaveAttribute("rel", "noopener noreferrer nofollow");
+  });
+
   it("formats the total with its range and the completeness note (BUD-07)", () => {
     renderBudget(goldenVersion("jaipur_proposed"));
     expect(screen.getByText("₹36,850")).toBeInTheDocument();

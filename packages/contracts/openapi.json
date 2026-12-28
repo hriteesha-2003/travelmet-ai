@@ -552,6 +552,12 @@
             ],
             "title": "Tier",
             "type": "string"
+          },
+          "web_prices": {
+            "default": false,
+            "description": "No curated prices, but estimates are searched for on the web (ADR 0078)",
+            "title": "Web Prices",
+            "type": "boolean"
           }
         },
         "required": [
@@ -3722,6 +3728,7 @@
               "cost_index",
               "curated",
               "api_live",
+              "web",
               "derived",
               "user_input",
               "llm_generated",
@@ -4885,6 +4892,16 @@
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
+          },
+          "web_rates": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WebRates"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -5045,6 +5062,90 @@
           "t_max_c"
         ],
         "title": "Weather",
+        "type": "object"
+      },
+      "WebRates": {
+        "additionalProperties": false,
+        "description": "ADR 0078: the prices read from web pages that this version's budget uses, for a\ndestination with no price index. Kept with the version, so an edit works its budget out\nagain from the same prices. In the destination's currency; entry fees are on the stops.",
+        "properties": {
+          "currency": {
+            "enum": [
+              "AUD",
+              "BRL",
+              "CAD",
+              "CHF",
+              "CNY",
+              "CZK",
+              "DKK",
+              "EUR",
+              "GBP",
+              "HKD",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "ISK",
+              "JPY",
+              "KRW",
+              "MXN",
+              "MYR",
+              "NOK",
+              "NZD",
+              "PHP",
+              "PLN",
+              "RON",
+              "SEK",
+              "SGD",
+              "THB",
+              "TRY",
+              "USD",
+              "ZAR"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "meals": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Fact_Money_"
+            },
+            "propertyNames": {
+              "enum": [
+                "breakfast",
+                "lunch",
+                "dinner"
+              ]
+            },
+            "title": "Meals",
+            "type": "object"
+          },
+          "room_occupancy": {
+            "minimum": 1.0,
+            "title": "Room Occupancy",
+            "type": "integer"
+          },
+          "stay_per_room_night": {
+            "$ref": "#/components/schemas/Fact_Money_"
+          },
+          "taxi_base": {
+            "$ref": "#/components/schemas/Fact_Money_"
+          },
+          "taxi_per_day": {
+            "$ref": "#/components/schemas/Fact_Money_"
+          },
+          "taxi_per_km": {
+            "$ref": "#/components/schemas/Fact_Money_"
+          }
+        },
+        "required": [
+          "currency",
+          "stay_per_room_night",
+          "room_occupancy",
+          "meals",
+          "taxi_base",
+          "taxi_per_km",
+          "taxi_per_day"
+        ],
+        "title": "WebRates",
         "type": "object"
       },
       "Why": {

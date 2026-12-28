@@ -153,8 +153,15 @@ class Settings(BaseSettings):
     frankfurter_base_url: str = "https://api.frankfurter.dev/v1"
     frankfurter_timeout_s: float = 8.0  # §13.3
     fx_cache_ttl_hours: int = 12  # §11.1
+    # Web prices (ADR 0078): with a Tavily key, destinations with no price index get
+    # estimates read from web pages. Unset: their prices are unavailable. About 8 searches
+    # a new destination; the free plan has 1,000 a month.
+    tavily_api_key: SecretStr | None = None  # never logged
+    tavily_base_url: str = "https://api.tavily.com"
+    tavily_timeout_s: float = 20.0
+    web_prices_cache_days: int = Field(default=7, ge=1)
 
-    @field_validator("jwt_secret", "llm_daily_generation_cap", mode="before")
+    @field_validator("jwt_secret", "llm_daily_generation_cap", "tavily_api_key", mode="before")
     @classmethod
     def _empty_is_unset(cls, value: object) -> object:
         # JWT_SECRET= (empty, as docker compose passes it through) means "not set".

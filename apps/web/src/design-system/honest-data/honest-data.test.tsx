@@ -147,6 +147,12 @@ describe("Coverage banner (§14, §8.7)", () => {
     expect(container).toHaveTextContent(meaning);
   });
 
+  it("says when a Map-only place is priced from the web (ADR 0078)", () => {
+    const { container } = render(<CoverageBanner tier="map_only" webPrices />);
+    expect(container).toHaveTextContent("Costs are estimated from prices found on the web");
+    expect(container).not.toHaveTextContent("Prices are unavailable");
+  });
+
   it("names where can be planned when a place is Insufficient", () => {
     render(
       <CoverageBanner

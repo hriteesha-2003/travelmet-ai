@@ -327,6 +327,7 @@ Every value the user sees comes from a named source, is calculated from sourced 
 | `curated` | Other curated defaults (visit durations, meal times) | "Typical" |
 | `api_live` | Returned by a live API call (OSRM, Open-Meteo, Frankfurter, Photon) | Provider name |
 | `derived` | Calculated by Travelmet from sourced inputs (totals, leg costs, straight-line distance) | "Calculated" |
+| `web` | Read from a web page by rule (ADR 0078) | "Web estimate · Dec 2026" |
 | `user_input` | Entered by the user | "Your estimate" |
 | `llm_generated` | Text written by the LLM (why lines, day titles) | "AI-written" |
 | `llm_estimate` | Reserved; not permitted for any field in V1 | — |
@@ -363,7 +364,7 @@ Every sourced value is stored as `{ value, source }`, where `source` has this st
 | Places | OpenStreetMap via Overpass | Name, category tags, coordinates, `opening_hours`, `fee`, `wikidata`, `website`, `wheelchair` | Coverage and tag completeness vary by city; public instances are rate-limited (verify current guidance) | Cache per destination; Insufficient tier if too few places | P0 |
 | Descriptions | Wikidata short description (CC0), then Wikipedia summary (CC BY-SA) | Only for places with a `wikidata` tag | Many places have no link; Wikipedia text needs attribution and licence notice | Category and OSM facts only ("Museum · wheelchair accessible") | P1 |
 | Images | Wikimedia Commons via Wikidata image property | File URL, author, licence, file page | Licence must be checked per file; never assume a Wikipedia image is reusable | Design-system category illustration, "no licensed photo" | P1 |
-| Stay prices | Curated cost index | Nightly range per tier (budget, mid-range, premium) per destination | Destination-level ranges, not hotel prices | `unavailable` (Map-only) or `user_input` (P1) | P0 |
+| Stay prices | Curated cost index | Nightly range per tier (budget, mid-range, premium) per destination | Destination-level ranges, not hotel prices | `user_input` (P1), `web` (ADR 0078), else `unavailable` (Map-only) | P0 |
 | Meal costs | Curated meal index | Per-meal range per tier | Not a specific restaurant's prices | Same as above | P0 |
 | Local transport | Curated transport index + OSRM distance | Fare rules per mode (base + per km, flat transit fare range, day pass) | Estimated fares, never live fares | Same as above | P0 |
 | Entry fees | Curated fee list for top attractions; OSM `fee=no` | Fee ranges for listed attractions; free when OSM says so | Most places have no fee data | `unavailable`, counted in completeness | P0 |
@@ -426,7 +427,7 @@ Any destination that geocodes can be planned. What the user gets depends on its 
 | Tier | Rule (starting thresholds within the search radius; tune after the audit) | What works | What does not |
 | --- | --- | --- | --- |
 | Curated | Has a valid curated dataset and passes the audit | Everything in P0 | — |
-| Map-only | ≥ 15 attractions and ≥ 15 food places in OSM, no curated dataset | Itinerary, map, routes, weather, why lines | Prices show unavailable; budget shows "cannot estimate"; P1 adds user-entered assumptions (TRIP-09) |
+| Map-only | ≥ 15 attractions and ≥ 15 food places in OSM, no curated dataset | Itinerary, map, routes, weather, why lines | Prices are web estimates with their links (ADR 0078); without a search key, or where none are found, they show unavailable and the budget "cannot estimate"; P1 adds user-entered assumptions (TRIP-09) |
 | Insufficient | Below the Map-only minimums | Trip can be saved | Generation is blocked with an explanation and a list of supported destinations |
 
 When coverage is partial inside a Curated destination (for example, no fee for one attraction), only that value is unavailable and the budget completeness note says how many items are unknown.
@@ -1433,7 +1434,7 @@ One answer per topic. Each row becomes an ADR in `docs/adr/` during M2 (T-410).
 | D-06 | Versioning | New version per generation, regeneration, applied proposal, restore, or first edit of an approved version; edits to a proposed version are in place | History without version explosion | 11.3 |
 | D-07 | Budget | Pure Python functions on integer minor units with low/typical/high; shared by worker and edit endpoint; no LLM | Numbers can never disagree or be invented | 8.5, 11, 18 |
 | D-08 | Provenance | Every factual field is `{value, source}` with a `SourceRef`; `llm_estimate` rejected in V1; `unavailable` needs a reason | Makes honesty enforceable by validators | 8.1–8.2, 11.4 |
-| D-09 | Prices | Curated indexes (stay, meals, transport, fees, durations) for 3 launch destinations; elsewhere Map-only with costs unavailable | Free APIs provide no prices | 8.3–8.7 |
+| D-09 | Prices | Curated indexes (stay, meals, transport, fees, durations) for 3 launch destinations; elsewhere Map-only: estimates read from web pages when a search key is set (ADR 0078), else costs unavailable | Free APIs provide no prices | 8.3–8.7 |
 | D-10 | Descriptions and images | Wikidata/Wikipedia text and Commons images with licence allowlist (P1); the LLM never writes descriptions | Licensed, attributable content only | 8.3, 8.9 |
 | D-11 | Routes | OSRM with cache; labelled `derived` fallbacks for walking, transit and failures; no transit routing claimed | Honest about what public routing can do | 8.3, 13.3, 15 |
 | D-12 | Weather | Forecast inside the window; same-dates historical average beyond; otherwise unavailable | Never a fictional forecast | 8.3, 15 |

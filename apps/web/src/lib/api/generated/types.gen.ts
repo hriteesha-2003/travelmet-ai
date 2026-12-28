@@ -262,6 +262,12 @@ export type Coverage = {
      * Tier
      */
     tier: 'curated' | 'map_only' | 'insufficient' | 'unchecked';
+    /**
+     * Web Prices
+     *
+     * No curated prices, but estimates are searched for on the web (ADR 0078)
+     */
+    web_prices?: boolean;
 };
 
 /**
@@ -1849,7 +1855,7 @@ export type SourceRef = {
     /**
      * Type
      */
-    type: 'osm' | 'wikidata' | 'wikipedia' | 'wikimedia_commons' | 'cost_index' | 'curated' | 'api_live' | 'derived' | 'user_input' | 'llm_generated' | 'llm_estimate' | 'unavailable';
+    type: 'osm' | 'wikidata' | 'wikipedia' | 'wikimedia_commons' | 'cost_index' | 'curated' | 'api_live' | 'web' | 'derived' | 'user_input' | 'llm_generated' | 'llm_estimate' | 'unavailable';
     /**
      * Url
      */
@@ -2363,6 +2369,7 @@ export type VersionRead = {
      * Version
      */
     version: number;
+    web_rates?: WebRates | null;
 };
 
 /**
@@ -2424,6 +2431,34 @@ export type Weather = {
      * T Min C
      */
     t_min_c?: number | null;
+};
+
+/**
+ * WebRates
+ *
+ * ADR 0078: the prices read from web pages that this version's budget uses, for a
+ * destination with no price index. Kept with the version, so an edit works its budget out
+ * again from the same prices. In the destination's currency; entry fees are on the stops.
+ */
+export type WebRates = {
+    /**
+     * Currency
+     */
+    currency: 'AUD' | 'BRL' | 'CAD' | 'CHF' | 'CNY' | 'CZK' | 'DKK' | 'EUR' | 'GBP' | 'HKD' | 'HUF' | 'IDR' | 'ILS' | 'INR' | 'ISK' | 'JPY' | 'KRW' | 'MXN' | 'MYR' | 'NOK' | 'NZD' | 'PHP' | 'PLN' | 'RON' | 'SEK' | 'SGD' | 'THB' | 'TRY' | 'USD' | 'ZAR';
+    /**
+     * Meals
+     */
+    meals: {
+        [key: string]: FactMoney;
+    };
+    /**
+     * Room Occupancy
+     */
+    room_occupancy: number;
+    stay_per_room_night: FactMoney;
+    taxi_base: FactMoney;
+    taxi_per_day: FactMoney;
+    taxi_per_km: FactMoney;
 };
 
 /**

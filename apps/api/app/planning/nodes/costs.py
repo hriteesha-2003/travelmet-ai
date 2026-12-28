@@ -1,4 +1,4 @@
-"""Cost estimates (§10.2, §8.5): curated prices and the exchange rate → `costs`.
+"""Cost estimates (§10.2, §8.5): curated or web prices and the exchange rate → `costs`.
 
 Rates per category (stay, meals, local transport) for the trip's tier, an entry fee
 per attraction candidate, and the conversion to the trip's currency. The budget
@@ -6,11 +6,12 @@ formulas themselves belong to the budget step (T-125).
 
 Never fails the job (§17): a value the dataset doesn't have stays unavailable with
 its reason; a destination without curated prices (Map-only) gets every value
-unavailable (`no_cost_data`); a failed exchange rate keeps the local currency and
-marks the conversion unavailable.
+unavailable (`no_cost_data`), unless the traveller gave their own (TRIP-09) or web pages
+have some (ADR 0078, app/planning/web_prices.py); a failed exchange rate keeps
+the local currency and marks the conversion unavailable.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, cast
@@ -22,7 +23,7 @@ from app.integrations.base import Unavailable
 from app.integrations.fx import NAME as FX_NAME
 from app.modules.destinations.dataset import Dataset, Range, Taxi, Value, curated_source
 from app.modules.destinations.dataset import Unavailable as Missing
-from app.modules.itinerary.schemas import Money
+from app.modules.itinerary.schemas import Money, WebRates
 from app.modules.trips.options import ZERO_DECIMAL, Currency, StayTier
 from app.planning.deps import PlanDeps, Rates, step
 from app.planning.state import (
@@ -37,6 +38,7 @@ from app.planning.state import (
     PlanState,
     UserCosts,
 )
+from app.planning.web_prices import NO_WEB_PRICE, PAID_KINDS, WEB, find_prices
 
 NODE = "estimate_costs"
 MEALS: tuple[Meal, ...] = ("breakfast", "lunch", "dinner")
@@ -48,7 +50,9 @@ ROOM_OCCUPANCY = 2  # §8.4: adults per room
 async def estimate_costs(state: PlanState, runtime: Runtime[PlanDeps]) -> PlanState:
     deps = runtime.context
     context, candidates = state["context"], state["candidates"]
-    async with step(deps, NODE, "Estimating costs from our price index"):  # §S6
+    web = _uses_web(deps, context)
+    started = "Searching the web for prices" if web else "Estimating costs from our price index"
+    async with step(deps, NODE, started):  # §S6
         costs = await estimate(deps, context, candidates)
     await deps.job.progress.node("completed", NODE, *summary(costs, context))
     return {"costs": costs}
@@ -59,6 +63,10 @@ async def estimate(deps: PlanDeps, context: PlanContext, candidates: Candidates)
     dataset = None
     if context.costs_available and context.dataset_slug:
         dataset = await services.destinations.dataset(context.dataset_slug)
+    if dataset is None and _uses_web(deps, context):
+        found = await _from_the_web(deps, context, candidates.attractions)
+        if found is not None:
+            return found
     if dataset is None:
         return no_cost_data(
             candidates.attractions, user_costs(context.cost_assumptions, context.currency)
@@ -108,6 +116,74 @@ def cost_estimates(
         ),
         fees=[_entry_fee(c, fees, currency, source) for c in attractions],
         fx=fx,
+    )
+
+
+def _uses_web(deps: PlanDeps, context: PlanContext) -> bool:
+    """ADR 0078: only without curated prices, and never over the traveller's own figures."""
+    return (
+        deps.services.web_search is not None
+        and not context.dataset_slug
+        and not any(v is not None for v in (context.cost_assumptions or {}).values())
+    )
+
+
+async def _from_the_web(
+    deps: PlanDeps, context: PlanContext, attractions: list[Candidate]
+) -> CostEstimates | None:
+    services = deps.services
+    assert services.web_search is not None
+    paid = [
+        c for c in attractions
+        if c.tags.get("fee") != "no" and (c.kind in PAID_KINDS or c.tags.get("fee"))
+    ]  # fmt: skip
+    found = await find_prices(
+        services.web_search,
+        destination=context.destination,
+        country=context.country,
+        country_code=context.country_code,
+        stay_tier=context.stay_tier,
+        sights=[(c.id, c.name) for c in paid],
+    )
+    if found is None:
+        return None
+    fx = await _conversion(services.rates, found.rates.currency, context.currency)
+    return web_costs(found.rates, found.fees, attractions, fx=fx)
+
+
+def web_costs(
+    rates: WebRates,
+    fees: Mapping[str, tuple[Fact[Money], Fact[Money]]],
+    attractions: Sequence[Candidate],
+    *,
+    fx: Conversion | None,
+) -> CostEstimates:
+    """ADR 0078: web prices in the shape the budget reads. Pure, so an edit uses it too."""
+    currency, base, per_km = rates.currency, rates.taxi_base, rates.taxi_per_km
+    missing = SourceRef(type="web", name=WEB, status="estimated")  # names the missing fees
+    return CostEstimates(
+        currency=currency,
+        stay_per_room_night=rates.stay_per_room_night,
+        room_occupancy=rates.room_occupancy,
+        meals=dict(rates.meals),
+        taxi=Fact[FareRule](
+            value=FareRule(base=base.value, base_km=Decimal(0), per_km=per_km.value)
+            if base.value and per_km.value
+            else None,
+            source=per_km.source if base.value else unavailable(base.source.name, NO_WEB_PRICE),
+        ),
+        auto_rickshaw=None,
+        transit_ride=None,
+        transit_day_pass=None,
+        car_day=rates.taxi_per_day,
+        fees=[
+            EntryFee(place_id=c.id, domestic=fees[c.id][0], foreign=fees[c.id][1])
+            if c.id in fees
+            else _entry_fee(c, {}, currency, missing)
+            for c in attractions
+        ],
+        fx=fx,
+        web_rates=rates,
     )
 
 
@@ -180,6 +256,8 @@ def summary(costs: CostEstimates, context: PlanContext) -> tuple[str, dict[str, 
     fx = costs.fx
     converted = fx is not None and fx.rate.value is not None
     message = f"{priced} items priced, {missing} unavailable"
+    if costs.web_rates is not None:
+        message = f"{priced} prices found on the web, {missing} unavailable"
     if not converted:
         message += f"; conversion to {context.currency} unavailable"
     return message, {

@@ -159,6 +159,7 @@ async def read_context(deps: PlanDeps) -> PlanContext:
         trip_id=trip.id,
         destination=place.name,
         country_code=place.country_code,
+        country=place.country,
         tz=place.tz,
         tier=place.tier,
         dataset_slug=dataset.slug if dataset else None,

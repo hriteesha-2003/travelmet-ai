@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import type { SupportedDestination } from "@/lib/api/generated";
 import { cn } from "@/lib/utils";
 
-import { COVERAGE, type CoverageTier } from "./coverage";
+import { COVERAGE, WEB_PRICES_MEANING, type CoverageTier } from "./coverage";
 import { CoverageBadge } from "./CoverageBadge";
 
 const LOOK: Record<CoverageTier, { icon: ReactNode; className: string }> = {
@@ -23,12 +23,15 @@ export function CoverageBanner({
   tier,
   detail,
   supported,
+  webPrices = false,
   className,
 }: {
   tier: CoverageTier;
   /** A line under the meaning, such as the OSM counts the tier came from. */
   detail?: string | null;
   supported?: SupportedDestination[];
+  /** Its costs come from web pages instead of a curated index (ADR 0078). */
+  webPrices?: boolean;
   className?: string;
 }) {
   const look = LOOK[tier];
@@ -42,7 +45,7 @@ export function CoverageBanner({
       </span>
       <div className="flex min-w-0 flex-col gap-1">
         <CoverageBadge tier={tier} />
-        <p>{COVERAGE[tier].meaning}</p>
+        <p>{webPrices ? WEB_PRICES_MEANING : COVERAGE[tier].meaning}</p>
         {detail && <p className="text-caption text-ink-600">{detail}</p>}
         {tier === "insufficient" && supported && supported.length > 0 && (
           <p>

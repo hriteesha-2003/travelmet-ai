@@ -244,7 +244,9 @@ export function ItineraryWorkspace({
       </header>
 
       {/* §14: a Map-only itinerary says so at the top; prices are unavailable throughout. */}
-      {trip.destination.tier === "map_only" && <CoverageBanner tier="map_only" />}
+      {trip.destination.tier === "map_only" && (
+        <CoverageBanner tier="map_only" webPrices={Boolean(version.web_rates)} />
+      )}
 
       {!split && viewSwitch}
 

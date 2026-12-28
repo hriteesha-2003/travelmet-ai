@@ -87,6 +87,7 @@ To add one, copy the shape of the latest, number it next, and list it here:
 | [0075](0075-planning-on-the-free-deployment.md) | Planning on the free deployment, with Gemini and the worker in the API container |
 | [0076](0076-overpass-mirror.md) | An Overpass mirror when the first server fails |
 | [0077](0077-seeded-places-cache.md) | Seeding the places cache for the curated destinations |
+| [0078](0078-web-prices.md) | Web prices for destinations with no price index |
 
 ## The final decisions of §25
 
@@ -103,7 +104,7 @@ task, so this table shows where each decision is recorded.
 | D-06 | A new version per generation (edits and restore are not built yet) | [0016](0016-save-version-and-idempotent-versions.md) |
 | D-07 | Budget in Python on integer minor units | [0016](0016-save-version-and-idempotent-versions.md), [0021](0021-budget-view.md) |
 | D-08 | Every factual field is `{value, source}` | [0033](0033-every-fact-has-a-source.md) |
-| D-09 | Curated prices for 3 destinations; Map-only elsewhere | [0009](0009-coverage-tiers-checked-on-selection.md), [0010](0010-curated-datasets-and-coverage-audit.md) |
+| D-09 | Curated prices for 3 destinations; web estimates elsewhere ([0078](0078-web-prices.md)) | [0009](0009-coverage-tiers-checked-on-selection.md), [0010](0010-curated-datasets-and-coverage-audit.md) |
 | D-10 | Descriptions and images from Wikidata, Wikipedia and Commons (P1) | [0036](0036-descriptions-and-images.md) |
 | D-11 | Routes from OSRM, labelled fallbacks | [0007](0007-routing-osrm-and-straight-line-fallback.md) |
 | D-12 | Weather: forecast, same-dates average, or unavailable | [0008](0008-weather-open-meteo-forecast-and-10-year-average.md) |

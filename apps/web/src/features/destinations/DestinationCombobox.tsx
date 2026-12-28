@@ -215,7 +215,11 @@ export function DestinationCombobox({
             <span>Checking map coverage…</span>
           ) : (
             // §14: the coverage banner, shown when a trip is created.
-            <CoverageBanner tier={value.coverage.tier} detail={coverageCounts(value.coverage)} />
+            <CoverageBanner
+              tier={value.coverage.tier}
+              detail={coverageCounts(value.coverage)}
+              webPrices={value.coverage.web_prices}
+            />
           )}
         </div>
       )}

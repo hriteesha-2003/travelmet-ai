@@ -48,6 +48,7 @@ services:
       LLM_MODEL: ${LLM_MODEL:-qwen3:4b}
       LLM_CONTEXT_TOKENS: ${LLM_CONTEXT_TOKENS:-16384}
       EMBED_MODEL: ${EMBED_MODEL-nomic-embed-text}
+      TAVILY_API_KEY: ${TAVILY_API_KEY:-}
       # Empty = a random key per start (sign-ins end when the container restarts).
       JWT_SECRET: ${JWT_SECRET:-}
     extra_hosts:
@@ -69,6 +70,7 @@ services:
       LLM_MODEL: ${LLM_MODEL:-qwen3:4b}
       LLM_CONTEXT_TOKENS: ${LLM_CONTEXT_TOKENS:-16384}
       EMBED_MODEL: ${EMBED_MODEL-nomic-embed-text}
+      TAVILY_API_KEY: ${TAVILY_API_KEY:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     healthcheck:

@@ -24,6 +24,7 @@ from app.llm.base import LlmError
 from app.llm.calls import LlmClient
 from app.modules.destinations.dataset import Dataset, Defaults
 from app.modules.itinerary.repository import SavedVersion
+from app.planning.web_prices import WebSearch
 from app.planning.workflow import LLM_FAILURES, JobContext, PlanningFailed, llm_failure_code
 
 
@@ -131,6 +132,8 @@ class Services:
     feedback: Ratings | None = None
     # ADR 0072: semantic ranking of places. None ranks by tags, notability and distance.
     similarity: Similarity | None = None
+    # ADR 0078: prices from web pages where there is no price index. None: unavailable.
+    web_search: WebSearch | None = None
 
 
 @dataclass(frozen=True)

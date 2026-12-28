@@ -30,6 +30,10 @@ class Coverage(BaseModel):
     curated_slug: str | None = Field(
         default=None, description="The curated dataset this place matched, when tier is curated"
     )
+    web_prices: bool = Field(
+        default=False,
+        description="No curated prices, but estimates are searched for on the web (ADR 0078)",
+    )
     counts: PlaceCounts | None = Field(
         default=None, description="Map-only / Insufficient: the counts the tier came from"
     )
