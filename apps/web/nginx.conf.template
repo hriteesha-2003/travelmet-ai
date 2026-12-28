@@ -93,7 +93,9 @@ server {
         include /etc/nginx/security-headers.conf;
         add_header Cache-Control "no-cache";
         add_header X-Robots-Tag "noindex, nofollow" always;
-        try_files $uri $uri/ /index.html;
+        # The page itself, served here: a fallback URI (try_files' last argument) would
+        # redirect to `location /`, whose headers drop X-Robots-Tag.
+        try_files /index.html =404;
     }
 
     # Client-side routes (/styleguide, /trips/...) all load index.html.
