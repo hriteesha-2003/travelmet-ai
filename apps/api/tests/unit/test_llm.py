@@ -459,3 +459,29 @@ def test_a_hosted_api_that_rejects_seed_is_sent_none(client: httpx.AsyncClient) 
     )
     run(provider.generate_structured(MESSAGES, SCHEMA, GenerateOptions(seed=7)))
     assert "seed" not in json.loads(route.calls.last.request.content)
+
+
+@respx.mock
+def test_without_schema_constraints_only_types_and_enums_are_sent(
+    client: httpx.AsyncClient,
+) -> None:
+    """Gemini: "too many states for serving" with length and range limits (ADR 0075)."""
+    route = respx.post(f"{HOSTED}/chat/completions").respond(json=hosted_ok(ANSWER, False))
+    provider = OpenAICompatibleProvider(
+        transport(client), base_url=HOSTED, model="gemini", schema_constraints=False
+    )
+    schema = {
+        "type": "object",
+        "properties": {
+            "id": {"type": "string", "enum": ["a", "b"], "maxLength": 9},
+            "n": {"type": "integer", "minimum": 1},
+            "xs": {"type": "array", "maxItems": 3},
+        },
+    }
+    run(provider.generate_structured(MESSAGES, schema, GenerateOptions()))
+    sent = json.loads(route.calls.last.request.content)["response_format"]["json_schema"]["schema"]
+    assert sent["properties"] == {
+        "id": {"type": "string", "enum": ["a", "b"]},
+        "n": {"type": "integer"},
+        "xs": {"type": "array"},
+    }

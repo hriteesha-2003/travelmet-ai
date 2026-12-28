@@ -45,9 +45,11 @@ class OpenAICompatibleProvider:
         model: str,
         api_key: SecretStr | None = None,
         send_seed: bool = True,
+        schema_constraints: bool = True,
     ) -> None:
         self._transport = transport
         self._send_seed = send_seed
+        self._schema_constraints = schema_constraints
         self._url = f"{base_url.rstrip('/')}/chat/completions"
         self._model = model
         self._api_key = api_key
@@ -71,7 +73,12 @@ class OpenAICompatibleProvider:
             **self._body(messages, opts),
             "response_format": {
                 "type": "json_schema",
-                "json_schema": {"name": opts.schema_name, "schema": output_schema},
+                "json_schema": {
+                    "name": opts.schema_name,
+                    "schema": output_schema
+                    if self._schema_constraints
+                    else without_constraints(output_schema),
+                },
             },
         }
         data, latency_ms = await post_json(
@@ -173,6 +180,23 @@ class OpenAICompatibleProvider:
         if self._api_key is None:
             return {}
         return {"Authorization": f"Bearer {self._api_key.get_secret_value()}"}
+
+
+# Gemini refuses a schema with these ("too many states for serving", ADR 0075). The answer
+# is validated against the full model in code either way (app/llm/structured.py).
+CONSTRAINTS = frozenset(
+    {"maxLength", "minLength", "pattern", "maximum", "minimum", "exclusiveMaximum",
+     "exclusiveMinimum", "maxItems", "minItems", "format"}
+)  # fmt: skip
+
+
+def without_constraints(schema: Any) -> Any:
+    """The schema without length, range, pattern and count limits; enums and types stay."""
+    if isinstance(schema, dict):
+        return {k: without_constraints(v) for k, v in schema.items() if k not in CONSTRAINTS}
+    if isinstance(schema, list):
+        return [without_constraints(v) for v in schema]
+    return schema
 
 
 def _first_choice(data: Any) -> dict[str, Any] | None:

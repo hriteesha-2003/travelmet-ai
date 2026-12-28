@@ -42,6 +42,8 @@ services:
         value: gemini-3.5-flash # 2.5 is closed to new users (checked 2026-12-28)
       - key: LLM_SEND_SEED
         value: "false" # Gemini rejects `seed`
+      - key: LLM_SCHEMA_CONSTRAINTS
+        value: "false" # Gemini refuses the Planner's schema with its length and range limits
       - key: LLM_API_KEY # from Google AI Studio; set in Render's dashboard, never here
         sync: false
       - key: LLM_DAILY_GENERATION_CAP

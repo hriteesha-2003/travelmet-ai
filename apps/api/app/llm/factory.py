@@ -25,6 +25,7 @@ def make_llm_provider(settings: Settings, client: httpx.AsyncClient) -> LlmProvi
             model=settings.llm_model,
             api_key=settings.llm_api_key,
             send_seed=settings.llm_send_seed,
+            schema_constraints=settings.llm_schema_constraints,
         )
     return OllamaProvider(
         transport,

@@ -78,7 +78,7 @@ about a minute while both wake.
 
 ```bash
 read -rs LLM_API_KEY && export LLM_API_KEY LLM_PROVIDER=openai_compatible \
-  LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai LLM_MODEL=gemini-3.5-flash LLM_SEND_SEED=false
+  LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai LLM_MODEL=gemini-3.5-flash LLM_SEND_SEED=false LLM_SCHEMA_CONSTRAINTS=false
 .venv/bin/python scripts/check_ollama.py   # the provider check; any LLM_PROVIDER
 ```
 
