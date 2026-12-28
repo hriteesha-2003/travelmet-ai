@@ -1,0 +1,107 @@
+# Serves the built React app and forwards API calls to the API, so the browser talks
+# to one origin (the refresh cookie and the event stream stay same-origin).
+#
+# A template: at start, the nginx image fills in ${API_UPSTREAM} from the environment
+# (default http://api:8000, the compose service; set it to the API's URL elsewhere,
+# e.g. https://travelmet-api.example.com). nginx's own $variables are left alone.
+
+# The access log leaves out the secrets that travel in addresses (§16.8, T-408): a
+# share link's token (/shared/<token>, and the API call its page makes) and a reset
+# link's ?token=. The Referer is scrubbed the same way, because a page opened from a
+# share link sends its own address with every request it makes here. Each is
+# written as [token]. src/app/security-headers.test.ts runs these patterns.
+map $request_uri $logged_uri {
+    "~^(?<head>(?:/api/v1)?/shared/)[^/?]+(?<tail>.*)$" "${head}[token]${tail}";
+    "~^(?<head>[^?]*[?](?:[^#]*&)?token=)[^&#]*(?<tail>.*)$" "${head}[token]${tail}";
+    default $request_uri;
+}
+map $http_referer $logged_referer {
+    "~^(?<head>https?://[^/]+(?:/api/v1)?/shared/)[^/?#]+(?<tail>.*)$" "${head}[token]${tail}";
+    "~^(?<head>[^?#]*[?](?:[^#]*&)?token=)[^&#]*(?<tail>.*)$" "${head}[token]${tail}";
+    default $http_referer;
+}
+log_format scrubbed '$remote_addr - $remote_user [$time_local] '
+                    '"$request_method $logged_uri $server_protocol" $status $body_bytes_sent '
+                    '"$logged_referer" "$http_user_agent"';
+
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+
+    # Don't advertise the nginx version.
+    server_tokens off;
+
+    access_log /var/log/nginx/access.log scrubbed;
+
+    # API: everything under /api (the API serves /api/v1/...), passed through
+    # unchanged, same as the Vite dev proxy.
+    location /api/ {
+        proxy_pass ${API_UPSTREAM};
+        proxy_http_version 1.1;
+        # The upstream's own name: a hosted API is routed by it. The browser's host
+        # travels in X-Forwarded-Host. SNI for an https upstream.
+        proxy_set_header Host $proxy_host;
+        proxy_ssl_server_name on;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # Server-sent events (planning progress, M1) must stream, not buffer.
+        proxy_buffering off;
+        proxy_read_timeout 300s;
+    }
+
+    # Plain /health too, for quick checks from a browser or curl.
+    location = /health {
+        proxy_pass ${API_UPSTREAM};
+        proxy_http_version 1.1;
+        # The upstream's own name: a hosted API is routed by it. The browser's host
+        # travels in X-Forwarded-Host. SNI for an https upstream.
+        proxy_set_header Host $proxy_host;
+        proxy_ssl_server_name on;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # Server-sent events (planning progress, M1) must stream, not buffer.
+        proxy_buffering off;
+        proxy_read_timeout 300s;
+    }
+
+    # The app's pages and files carry the security headers (§16.7, T-412). Each
+    # location that sets a header must include them: nginx drops inherited
+    # add_header lines from a location that has its own.
+
+    # Hashed build assets never change, so browsers can cache them for a year.
+    location /assets/ {
+        include /etc/nginx/security-headers.conf;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        # The scripts and styles go out compressed: about a third of their size
+        # (NFR-001, T-411). Only here, the build's own files. An API answer is never
+        # compressed, because a compressed answer that holds a secret next to text
+        # someone else chose can give the secret away by its length (BREACH).
+        gzip on;
+        gzip_types text/css application/javascript text/javascript;
+        gzip_comp_level 6;
+        gzip_min_length 1024;
+        gzip_vary on;
+        try_files $uri =404;
+    }
+
+    # A shared trip (S13, T-408): the app's page, kept out of search engines. A link
+    # is for the people it was sent to.
+    location /shared/ {
+        include /etc/nginx/security-headers.conf;
+        add_header Cache-Control "no-cache";
+        add_header X-Robots-Tag "noindex, nofollow" always;
+        # The page itself, served here: a fallback URI (try_files' last argument) would
+        # redirect to `location /`, whose headers drop X-Robots-Tag.
+        try_files /index.html =404;
+    }
+
+    # Client-side routes (/styleguide, /trips/...) all load index.html.
+    location / {
+        include /etc/nginx/security-headers.conf;
+        add_header Cache-Control "no-cache";
+        try_files $uri $uri/ /index.html;
+    }
+}

@@ -5,8 +5,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.core.provenance import SourceRef
+from app.core.provenance import Fact, SourceRef
 from app.integrations.geocoding import Place
+from app.modules.trips.options import Currency, StayTier
 
 # §8.7. "unchecked": not a curated destination, and the OSM place counts for the
 # Map-only / Insufficient split could not be read yet (T-134). Never guessed.
@@ -45,3 +46,30 @@ class DestinationSuggestion(Place):
 
 class DestinationSearchResponse(BaseModel):
     items: list[DestinationSuggestion]
+
+
+class BandAmounts(BaseModel):
+    """Each budget band as an amount: the band × the cheapest plan, rounded up to a whole
+    unit of the currency. Minor units."""
+
+    tight: Fact[int]
+    moderate: Fact[int]
+    generous: Fact[int]
+
+
+class CheapestPlan(BaseModel):
+    """The cheapest plan a curated destination allows at a stay tier (§19.1, PREF-03):
+    stay and food, with the 10% buffer, from its cost index, and each budget band as an
+    amount. The trip form suggests the saved band's. A suggestion, never a price."""
+
+    slug: str
+    days: int
+    travellers: int
+    stay_tier: StayTier
+    currency: Currency
+    amount_minor: Fact[int] = Field(
+        description="In `currency`'s minor units; unavailable when the dataset has no price"
+    )
+    by_band: BandAmounts = Field(
+        description="Each band × `amount_minor`; unavailable when `amount_minor` is"
+    )

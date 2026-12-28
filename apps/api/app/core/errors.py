@@ -47,6 +47,19 @@ class AppError(Exception):
         self.headers = headers
 
 
+class DependencyDown(Exception):
+    """A service the request needs (Redis: queue, rate limits) could not be reached.
+
+    Raised by adapters; services decide whether to fail with `service_unavailable()` or
+    carry on without it.
+    """
+
+
+def service_unavailable() -> AppError:
+    """§17: a dependency is down → 503 `service_unavailable`."""
+    return AppError(503, "service_unavailable", "Service temporarily unavailable.")
+
+
 def error_response(
     status_code: int,
     code: str,

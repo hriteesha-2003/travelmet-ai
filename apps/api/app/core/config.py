@@ -4,13 +4,24 @@ Every variable is documented in the repository's `.env.example`. Values come
 from the process environment or a local, git-ignored `.env` file.
 """
 
+import re
 import secrets
 from functools import lru_cache
 from typing import Annotated, Literal
 
 from fastapi import Depends, Request
-from pydantic import SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from app.modules.trips.options import MAX_DAYS, P0_MAX_DAYS
+
+# A results file's name (app/evaluation/results.py): a full run, or one suite or chosen
+# cases, e.g. 2027-01-05-abc1234-long.json (T-414).
+_RESULTS_NAME = re.compile(
+    r"\d{4}-\d{2}-\d{2}-[0-9a-f]{7,40}(-(quality|robustness|long|added|cases))?\.json"
+)
+# An origin as browsers send it: scheme, host, optional port; no path, no trailing slash.
+_ORIGIN = re.compile(r"https?://[A-Za-z0-9.-]+(:\d{1,5})?")
 
 
 class Settings(BaseSettings):
@@ -27,13 +38,50 @@ class Settings(BaseSettings):
     # Host port 6380 maps to the compose Redis (see docker-compose.yml).
     redis_url: str = "redis://localhost:6380/0"
 
-    # LLM provider (blueprint §10.7). The adapter itself arrives in T-117.
+    # LLM provider (blueprint §10.7, T-117: app/llm/). Local Ollama is the default; a
+    # hosted OpenAI-compatible provider is opt-in and its data terms must be checked
+    # first (§16.6). For OpenRouter: LLM_BASE_URL=https://openrouter.ai/api/v1.
     llm_provider: Literal["ollama", "openai_compatible"] = "ollama"
     # Spike result (A-08/A-09): qwen3:4b is ~205 s per Planner call on this CPU,
     # qwen3:8b ~325 s. The default dev model is still to be confirmed.
     llm_model: str = "qwen3:4b"
     llm_base_url: str = "http://localhost:11434"
     llm_timeout_s: float = 300.0
+    llm_api_key: SecretStr | None = None  # hosted providers only; never logged
+    # Connection errors, 429 and 5xx are retried (§13.3: 2 transport retries). A timeout
+    # is not: a local model that ran out of time would only time out again.
+    llm_retries: int = 2
+
+    # --- Generation jobs (T-119, §13, §16.3) ---
+    job_timeout_s: float = 600.0  # whole job (§13.3); the job then fails job_timeout
+    generation_limit: int = 5  # generations per user per window (PLAT-06)
+    generation_window_s: int = 3600
+    # The whole server's cap on plans in any 24 hours, across every user (§20.3, K11).
+    # Unset: no cap (local development). 0: planning is off, as on the public demo by
+    # default (§20.1). N: set it with a hosted LLM, below its spend cap.
+    llm_daily_generation_cap: int | None = Field(default=None, ge=0)
+    # Destination autocomplete (§16.3, T-404): searches per user per window. The web app
+    # waits for a pause in typing, so a person typing normally stays well under it.
+    autocomplete_limit: int = 60
+    autocomplete_window_s: int = 60
+    # The trip assistant (T-303, PLAT-09): questions per user per window, every trip.
+    chat_limit: int = 30
+    chat_window_s: int = 3600
+    # The demo account may start generations only when this is on (§16.2, §20).
+    # Off by default: the public demo shows seeded trips and calls no LLM (AC-13).
+    demo_live_generation: bool = False
+    # TRIP-10 (T-215): 8–14 day trips. On only with LONG_TRIPS_EVALUATION, the results
+    # file (eval/results/<date>-<commit>-long.json for a run of that suite) of the
+    # documented run that showed they plan well enough; CI checks the run and its
+    # report exist (ADR 0055).
+    long_trips_enabled: bool = False
+    long_trips_evaluation: str | None = None
+    # Jobs one worker runs at once. Low because a local CPU model serves one plan at a time.
+    worker_max_jobs: int = 2
+    # Event stream (T-120): how often an open stream re-reads MongoDB when the Redis
+    # doorbell is quiet, and how often a quiet stream sends a keepalive comment.
+    sse_poll_s: float = 2.0
+    sse_keepalive_s: float = 15.0
 
     # --- Auth (§16.1) ---
     # HS256 signing key for access tokens: at least 32 random bytes. Required in
@@ -43,7 +91,8 @@ class Settings(BaseSettings):
     jwt_secret: SecretStr | None = None
     access_token_ttl_s: int = 15 * 60
     refresh_token_ttl_days: int = 7
-    # Origins allowed to call the cookie-bearing endpoints (CSRF check, §16.1).
+    # The web app's origins (§16.1, §16.7): the only ones CORS allows, and the only ones
+    # the cookie-bearing endpoints accept (CSRF check). Exact origins, never "*".
     # Env var takes a JSON list: WEB_ORIGINS='["https://travelmet.example"]'
     web_origins: list[str] = ["http://localhost:5173", "http://localhost:8080"]
     # Secure cookies work on http://localhost too (browsers treat it as secure).
@@ -87,11 +136,21 @@ class Settings(BaseSettings):
     frankfurter_timeout_s: float = 8.0  # §13.3
     fx_cache_ttl_hours: int = 12  # §11.1
 
-    @field_validator("jwt_secret", mode="before")
+    @field_validator("jwt_secret", "llm_daily_generation_cap", mode="before")
     @classmethod
     def _empty_is_unset(cls, value: object) -> object:
         # JWT_SECRET= (empty, as docker compose passes it through) means "not set".
         return None if value == "" else value
+
+    @field_validator("web_origins")
+    @classmethod
+    def _exact_origins(cls, origins: list[str]) -> list[str]:
+        # Browsers send "scheme://host[:port]", nothing more; anything else would match
+        # no request (and "*" would let any site call the API with the user's cookie).
+        for origin in origins:
+            if not _ORIGIN.fullmatch(origin):
+                raise ValueError(f"WEB_ORIGINS: {origin!r} is not an exact origin")
+        return origins
 
     @model_validator(mode="after")
     def _jwt_secret_ready(self) -> "Settings":
@@ -102,6 +161,35 @@ class Settings(BaseSettings):
         if len(self.jwt_secret.get_secret_value().encode()) < 32:
             raise ValueError("JWT_SECRET must be at least 32 bytes")
         return self
+
+    @model_validator(mode="after")
+    def _production_is_https(self) -> "Settings":
+        # §16.1, §16.7, T-412: a deployment's web app is served over https, so its
+        # origins are https and the refresh cookie is Secure. The local defaults
+        # (http://localhost) would let the CSRF check and CORS accept the wrong origin.
+        if self.app_env == "production":
+            plain = [origin for origin in self.web_origins if not origin.startswith("https://")]
+            if plain:
+                raise ValueError(f"WEB_ORIGINS must be https in production, not {plain}")
+            if not self.cookie_secure:
+                raise ValueError("COOKIE_SECURE must be true in production")
+        return self
+
+    @model_validator(mode="after")
+    def _long_trips_documented(self) -> "Settings":
+        if self.long_trips_enabled and not (
+            self.long_trips_evaluation and _RESULTS_NAME.fullmatch(self.long_trips_evaluation)
+        ):
+            raise ValueError(
+                "LONG_TRIPS_ENABLED needs LONG_TRIPS_EVALUATION: the documented evaluation "
+                "run's results file, e.g. 2027-01-05-abc1234-long.json (TRIP-10)"
+            )
+        return self
+
+    @property
+    def max_trip_days(self) -> int:
+        """The longest trip this server plans (D-24, TRIP-10)."""
+        return MAX_DAYS if self.long_trips_enabled else P0_MAX_DAYS
 
     @property
     def jwt_key(self) -> str:

@@ -1,6 +1,161 @@
 {
   "components": {
     "schemas": {
+      "Activity": {
+        "additionalProperties": false,
+        "properties": {
+          "cost": {
+            "$ref": "#/components/schemas/Fact_Money_"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Description"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "duration_min": {
+            "$ref": "#/components/schemas/Fact_int_"
+          },
+          "id": {
+            "pattern": "^act_[A-Za-z0-9]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "leg_from_previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Leg"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/Link"
+            },
+            "maxItems": 5,
+            "title": "Links",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Photo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pinned": {
+            "default": false,
+            "title": "Pinned",
+            "type": "boolean"
+          },
+          "place": {
+            "$ref": "#/components/schemas/Place"
+          },
+          "slot": {
+            "enum": [
+              "morning",
+              "afternoon",
+              "evening"
+            ],
+            "title": "Slot",
+            "type": "string"
+          },
+          "start": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Start",
+            "type": "string"
+          },
+          "why": {
+            "$ref": "#/components/schemas/Why"
+          }
+        },
+        "required": [
+          "id",
+          "slot",
+          "start",
+          "place",
+          "duration_min",
+          "cost",
+          "why"
+        ],
+        "title": "Activity",
+        "type": "object"
+      },
+      "ActivityTarget": {
+        "additionalProperties": false,
+        "description": "A stop in one version of a plan: stop ids are unique only within a version.",
+        "properties": {
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_\\-]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "activity",
+            "title": "Type",
+            "type": "string"
+          },
+          "version_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_\\-]+$",
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "version_id"
+        ],
+        "title": "ActivityTarget",
+        "type": "object"
+      },
+      "BandAmounts": {
+        "description": "Each budget band as an amount: the band × the cheapest plan, rounded up to a whole\nunit of the currency. Minor units.",
+        "properties": {
+          "generous": {
+            "$ref": "#/components/schemas/Fact_int_"
+          },
+          "moderate": {
+            "$ref": "#/components/schemas/Fact_int_"
+          },
+          "tight": {
+            "$ref": "#/components/schemas/Fact_int_"
+          }
+        },
+        "required": [
+          "tight",
+          "moderate",
+          "generous"
+        ],
+        "title": "BandAmounts",
+        "type": "object"
+      },
       "Budget": {
         "additionalProperties": false,
         "properties": {
@@ -55,6 +210,314 @@
         "title": "Budget",
         "type": "object"
       },
+      "BudgetLine": {
+        "additionalProperties": false,
+        "description": "One §8.5 line (BUD-01, BUD-03). `amount` is unavailable when nothing in the line\nhas a price; otherwise it is what is known, with `unknown_items` left out.",
+        "properties": {
+          "amount": {
+            "$ref": "#/components/schemas/Fact_Money_"
+          },
+          "category": {
+            "enum": [
+              "stay",
+              "food",
+              "transport",
+              "activities",
+              "buffer"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "unknown_items": {
+            "minimum": 0.0,
+            "title": "Unknown Items",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category",
+          "amount",
+          "unknown_items"
+        ],
+        "title": "BudgetLine",
+        "type": "object"
+      },
+      "CandidateList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "near": {
+            "title": "Near",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "near",
+          "items"
+        ],
+        "title": "CandidateList",
+        "type": "object"
+      },
+      "CandidateRead": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "enum": [
+              "attraction",
+              "food"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "distance_m": {
+            "$ref": "#/components/schemas/Fact_int_"
+          },
+          "duration_min": {
+            "$ref": "#/components/schemas/Fact_int_"
+          },
+          "fee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Fact_Money_"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/Link"
+            },
+            "maxItems": 5,
+            "title": "Links",
+            "type": "array"
+          },
+          "place": {
+            "$ref": "#/components/schemas/Place"
+          },
+          "why": {
+            "$ref": "#/components/schemas/Why"
+          }
+        },
+        "required": [
+          "place",
+          "category",
+          "duration_min",
+          "why",
+          "distance_m"
+        ],
+        "title": "CandidateRead",
+        "type": "object"
+      },
+      "ChangePasswordRequest": {
+        "additionalProperties": false,
+        "description": "AUTH-05: the current password, then the new one.",
+        "properties": {
+          "current_password": {
+            "format": "password",
+            "maxLength": 1024,
+            "title": "Current Password",
+            "type": "string",
+            "writeOnly": true
+          },
+          "new_password": {
+            "format": "password",
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "New Password",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "ChangePasswordRequest",
+        "type": "object"
+      },
+      "CheapestPlan": {
+        "description": "The cheapest plan a curated destination allows at a stay tier (§19.1, PREF-03):\nstay and food, with the 10% buffer, from its cost index, and each budget band as an\namount. The trip form suggests the saved band's. A suggestion, never a price.",
+        "properties": {
+          "amount_minor": {
+            "$ref": "#/components/schemas/Fact_int_",
+            "description": "In `currency`'s minor units; unavailable when the dataset has no price"
+          },
+          "by_band": {
+            "$ref": "#/components/schemas/BandAmounts",
+            "description": "Each band × `amount_minor`; unavailable when `amount_minor` is"
+          },
+          "currency": {
+            "enum": [
+              "AUD",
+              "BRL",
+              "CAD",
+              "CHF",
+              "CNY",
+              "CZK",
+              "DKK",
+              "EUR",
+              "GBP",
+              "HKD",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "ISK",
+              "JPY",
+              "KRW",
+              "MXN",
+              "MYR",
+              "NOK",
+              "NZD",
+              "PHP",
+              "PLN",
+              "RON",
+              "SEK",
+              "SGD",
+              "THB",
+              "TRY",
+              "USD",
+              "ZAR"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "stay_tier": {
+            "enum": [
+              "budget",
+              "mid_range",
+              "premium"
+            ],
+            "title": "Stay Tier",
+            "type": "string"
+          },
+          "travellers": {
+            "title": "Travellers",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slug",
+          "days",
+          "travellers",
+          "stay_tier",
+          "currency",
+          "amount_minor",
+          "by_band"
+        ],
+        "title": "CheapestPlan",
+        "type": "object"
+      },
+      "Conversation": {
+        "description": "GET /trips/{id}/assistant/messages: the trip's chat, oldest first.",
+        "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/Message"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "trip_id": {
+            "title": "Trip Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "trip_id",
+          "messages",
+          "updated_at"
+        ],
+        "title": "Conversation",
+        "type": "object"
+      },
+      "CostAssumptions": {
+        "additionalProperties": false,
+        "description": "TRIP-09 (T-214): the traveller's own estimates for a destination we have no\nprices for (Map-only), in minor units of the trip's budget currency. Stored and\nshown as `user_input` (\"Your estimate\"); each may be left out.",
+        "properties": {
+          "food_per_person_day_minor": {
+            "anyOf": [
+              {
+                "maximum": 1000000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food Per Person Day Minor"
+          },
+          "stay_per_night_minor": {
+            "anyOf": [
+              {
+                "maximum": 1000000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The whole group",
+            "title": "Stay Per Night Minor"
+          },
+          "transport_per_day_minor": {
+            "anyOf": [
+              {
+                "maximum": 1000000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The whole group",
+            "title": "Transport Per Day Minor"
+          }
+        },
+        "title": "CostAssumptions",
+        "type": "object"
+      },
       "Coverage": {
         "properties": {
           "counts": {
@@ -95,6 +558,148 @@
           "tier"
         ],
         "title": "Coverage",
+        "type": "object"
+      },
+      "Day": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "day": {
+            "maximum": 14.0,
+            "minimum": 1.0,
+            "title": "Day",
+            "type": "integer"
+          },
+          "notes": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Fact_str_"
+                },
+                {
+                  "$ref": "#/components/schemas/Prose"
+                }
+              ]
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "route": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DayRoute"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/Activity"
+            },
+            "title": "Slots",
+            "type": "array"
+          },
+          "title": {
+            "$ref": "#/components/schemas/Prose"
+          },
+          "weather": {
+            "$ref": "#/components/schemas/Fact_Weather_"
+          }
+        },
+        "required": [
+          "day",
+          "date",
+          "title",
+          "weather",
+          "slots"
+        ],
+        "title": "Day",
+        "type": "object"
+      },
+      "DayRoute": {
+        "additionalProperties": false,
+        "description": "The day's line through its stops in order, for the map (MAP-02, T-125).",
+        "properties": {
+          "approximate": {
+            "title": "Approximate",
+            "type": "boolean"
+          },
+          "coordinates": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "minItems": 2,
+            "title": "Coordinates",
+            "type": "array"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          }
+        },
+        "required": [
+          "coordinates",
+          "approximate",
+          "source"
+        ],
+        "title": "DayRoute",
+        "type": "object"
+      },
+      "DerivedFrom": {
+        "additionalProperties": false,
+        "description": "The version an edit, restore or assistant change started from (§11.3, T-201).",
+        "properties": {
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          },
+          "version_id": {
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version_id",
+          "version"
+        ],
+        "title": "DerivedFrom",
+        "type": "object"
+      },
+      "Description": {
+        "additionalProperties": false,
+        "description": "About the place (DATA-03): Wikipedia's excerpt or Wikidata's short description,\nnever edited by the LLM. Its source carries the licence and link (§8.9).",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          },
+          "text": {
+            "maxLength": 700,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "source"
+        ],
+        "title": "Description",
         "type": "object"
       },
       "DestinationInput": {
@@ -322,6 +927,383 @@
         "title": "ErrorEnvelope",
         "type": "object"
       },
+      "Fact_Money_": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "value",
+          "source"
+        ],
+        "title": "Fact[Money]",
+        "type": "object"
+      },
+      "Fact_Weather_": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Weather"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "value",
+          "source"
+        ],
+        "title": "Fact[Weather]",
+        "type": "object"
+      },
+      "Fact_float_": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "source"
+        ],
+        "title": "Fact[float]",
+        "type": "object"
+      },
+      "Fact_int_": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "source"
+        ],
+        "title": "Fact[int]",
+        "type": "object"
+      },
+      "Fact_str_": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "source"
+        ],
+        "title": "Fact[str]",
+        "type": "object"
+      },
+      "Feedback": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RatedPlace"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rating": {
+            "enum": [
+              "up",
+              "down"
+            ],
+            "title": "Rating",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "my_interest",
+                  "good_value",
+                  "helpful",
+                  "not_my_interest",
+                  "too_expensive",
+                  "too_far",
+                  "too_rushed",
+                  "wrong_information",
+                  "not_helpful"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "target": {
+            "discriminator": {
+              "mapping": {
+                "activity": "#/components/schemas/ActivityTarget",
+                "assistant_reply": "#/components/schemas/ReplyTarget",
+                "itinerary": "#/components/schemas/ItineraryTarget"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ActivityTarget"
+              },
+              {
+                "$ref": "#/components/schemas/ItineraryTarget"
+              },
+              {
+                "$ref": "#/components/schemas/ReplyTarget"
+              }
+            ],
+            "title": "Target"
+          },
+          "trip_id": {
+            "title": "Trip Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "target",
+          "trip_id",
+          "rating",
+          "reason",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "Feedback",
+        "type": "object"
+      },
+      "FeedbackList": {
+        "description": "The newest ratings first, at most MAX_LISTED.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Feedback"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "FeedbackList",
+        "type": "object"
+      },
+      "Fx": {
+        "additionalProperties": false,
+        "description": "The rate used to convert local prices to the trip currency, with its date (DATA-06).",
+        "properties": {
+          "from": {
+            "enum": [
+              "AUD",
+              "BRL",
+              "CAD",
+              "CHF",
+              "CNY",
+              "CZK",
+              "DKK",
+              "EUR",
+              "GBP",
+              "HKD",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "ISK",
+              "JPY",
+              "KRW",
+              "MXN",
+              "MYR",
+              "NOK",
+              "NZD",
+              "PHP",
+              "PLN",
+              "RON",
+              "SEK",
+              "SGD",
+              "THB",
+              "TRY",
+              "USD",
+              "ZAR"
+            ],
+            "title": "From",
+            "type": "string"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          },
+          "rate_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Date"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          },
+          "to": {
+            "enum": [
+              "AUD",
+              "BRL",
+              "CAD",
+              "CHF",
+              "CNY",
+              "CZK",
+              "DKK",
+              "EUR",
+              "GBP",
+              "HKD",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "ISK",
+              "JPY",
+              "KRW",
+              "MXN",
+              "MYR",
+              "NOK",
+              "NZD",
+              "PHP",
+              "PLN",
+              "RON",
+              "SEK",
+              "SGD",
+              "THB",
+              "TRY",
+              "USD",
+              "ZAR"
+            ],
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "source"
+        ],
+        "title": "Fx",
+        "type": "object"
+      },
+      "Generation": {
+        "additionalProperties": false,
+        "properties": {
+          "attempts": {
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "provider",
+          "model",
+          "attempts"
+        ],
+        "title": "Generation",
+        "type": "object"
+      },
       "HealthResponse": {
         "properties": {
           "database": {
@@ -338,6 +1320,727 @@
           "database"
         ],
         "title": "HealthResponse",
+        "type": "object"
+      },
+      "Issue": {
+        "additionalProperties": false,
+        "description": "A finding from the deterministic critic (§10.4), shown on the review screen.",
+        "properties": {
+          "check": {
+            "enum": [
+              "invalid_place_id",
+              "schema",
+              "consistency",
+              "duplicate_attraction",
+              "budget",
+              "schedule_feasibility",
+              "excessive_travel",
+              "opening_hours",
+              "meal_period",
+              "why_line"
+            ],
+            "title": "Check",
+            "type": "string"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "maximum": 14.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
+          },
+          "message": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "info",
+              "warning",
+              "critical"
+            ],
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "check",
+          "severity",
+          "message"
+        ],
+        "title": "Issue",
+        "type": "object"
+      },
+      "IssueCounts": {
+        "properties": {
+          "critical": {
+            "title": "Critical",
+            "type": "integer"
+          },
+          "info": {
+            "title": "Info",
+            "type": "integer"
+          },
+          "warning": {
+            "title": "Warning",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "critical",
+          "warning",
+          "info"
+        ],
+        "title": "IssueCounts",
+        "type": "object"
+      },
+      "ItineraryBudget": {
+        "additionalProperties": false,
+        "description": "Totals, all `derived` in Python. Unknown lines are counted, never guessed (§8.5).\n\nIn the trip's currency; in the destination's when there is no rate (§17 \"FX\nunavailable\"), and then `remaining_minor` and `utilisation` are None: the trip's\nbudget can't be compared with it.",
+        "properties": {
+          "currency": {
+            "enum": [
+              "AUD",
+              "BRL",
+              "CAD",
+              "CHF",
+              "CNY",
+              "CZK",
+              "DKK",
+              "EUR",
+              "GBP",
+              "HKD",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "ISK",
+              "JPY",
+              "KRW",
+              "MXN",
+              "MYR",
+              "NOK",
+              "NZD",
+              "PHP",
+              "PLN",
+              "RON",
+              "SEK",
+              "SGD",
+              "THB",
+              "TRY",
+              "USD",
+              "ZAR"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "high_minor": {
+            "minimum": 0.0,
+            "title": "High Minor",
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/BudgetLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "low_minor": {
+            "minimum": 0.0,
+            "title": "Low Minor",
+            "type": "integer"
+          },
+          "per_person_minor": {
+            "minimum": 0.0,
+            "title": "Per Person Minor",
+            "type": "integer"
+          },
+          "remaining_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Minor"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "typical_minor": {
+            "minimum": 0.0,
+            "title": "Typical Minor",
+            "type": "integer"
+          },
+          "unknown_items": {
+            "minimum": 0.0,
+            "title": "Unknown Items",
+            "type": "integer"
+          },
+          "utilisation": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utilisation"
+          }
+        },
+        "required": [
+          "typical_minor",
+          "low_minor",
+          "high_minor",
+          "currency",
+          "per_person_minor",
+          "remaining_minor",
+          "utilisation",
+          "unknown_items"
+        ],
+        "title": "ItineraryBudget",
+        "type": "object"
+      },
+      "ItineraryTarget": {
+        "additionalProperties": false,
+        "description": "A whole plan: one version of it.",
+        "properties": {
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_\\-]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "itinerary",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "title": "ItineraryTarget",
+        "type": "object"
+      },
+      "Job": {
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "cancel_requested": {
+            "default": false,
+            "title": "Cancel Requested",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobError"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/JobEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "trip_id": {
+            "title": "Trip Id",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "generate",
+              "resume_review",
+              "regenerate",
+              "assistant"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "trip_id",
+          "type",
+          "status",
+          "attempts",
+          "error",
+          "result",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "updated_at",
+          "events"
+        ],
+        "title": "Job",
+        "type": "object"
+      },
+      "JobAccepted": {
+        "description": "`202` body of `POST /trips/{id}/generate`: poll `GET /jobs/{job_id}`.",
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "JobAccepted",
+        "type": "object"
+      },
+      "JobError": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "JobError",
+        "type": "object"
+      },
+      "JobEvent": {
+        "description": "One event, as stored, streamed (SSE `data`) and polled (§13.2).",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "node": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "type": {
+            "enum": [
+              "job.queued",
+              "job.started",
+              "node.started",
+              "node.progress",
+              "node.retrying",
+              "node.completed",
+              "node.failed",
+              "job.awaiting_review",
+              "job.succeeded",
+              "job.failed",
+              "job.cancelled",
+              "assistant.delta"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "seq",
+          "type",
+          "node",
+          "message",
+          "data",
+          "at"
+        ],
+        "title": "JobEvent",
+        "type": "object"
+      },
+      "JobLlmCalls": {
+        "description": "`GET /jobs/{id}/llm-calls`: a job's model calls, oldest first, and their totals.",
+        "properties": {
+          "calls": {
+            "items": {
+              "$ref": "#/components/schemas/LlmCallRead"
+            },
+            "title": "Calls",
+            "type": "array"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/LlmSummary"
+          }
+        },
+        "required": [
+          "job_id",
+          "calls",
+          "summary"
+        ],
+        "title": "JobLlmCalls",
+        "type": "object"
+      },
+      "JobResult": {
+        "properties": {
+          "decision": {
+            "anyOf": [
+              {
+                "enum": [
+                  "approve",
+                  "reject"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "message_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message Id"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
+          }
+        },
+        "required": [
+          "version_id"
+        ],
+        "title": "JobResult",
+        "type": "object"
+      },
+      "Leg": {
+        "additionalProperties": false,
+        "description": "The hop from the previous stop (§8.5, MAP-06).",
+        "properties": {
+          "km": {
+            "$ref": "#/components/schemas/Fact_float_"
+          },
+          "min": {
+            "$ref": "#/components/schemas/Fact_int_"
+          },
+          "mode": {
+            "enum": [
+              "walk",
+              "drive",
+              "transit",
+              "taxi"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "km",
+          "min"
+        ],
+        "title": "Leg",
+        "type": "object"
+      },
+      "Link": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 500,
+            "pattern": "^https?://",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "url"
+        ],
+        "title": "Link",
+        "type": "object"
+      },
+      "LlmCallRead": {
+        "description": "One model call of a job (PLAT-04): what was asked of whom, what it cost, how it\nended. Never the prompt or the answer (§16.6).",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "attempt": {
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "input_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Tokens"
+          },
+          "kind": {
+            "enum": [
+              "generate",
+              "repair",
+              "stream"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "latency_ms": {
+            "title": "Latency Ms",
+            "type": "number"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "node": {
+            "title": "Node",
+            "type": "string"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "output_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Tokens"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node",
+          "kind",
+          "attempt",
+          "provider",
+          "model",
+          "input_tokens",
+          "output_tokens",
+          "latency_ms",
+          "outcome",
+          "at"
+        ],
+        "title": "LlmCallRead",
+        "type": "object"
+      },
+      "LlmSummary": {
+        "properties": {
+          "answered": {
+            "description": "Calls the model answered, valid or not",
+            "title": "Answered",
+            "type": "integer"
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "calls_without_tokens": {
+            "description": "Calls with no token count: not in the sums",
+            "title": "Calls Without Tokens",
+            "type": "integer"
+          },
+          "input_tokens": {
+            "description": "Input tokens the provider reported, summed",
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "latency_ms": {
+            "description": "Time spent in the model's calls, in all",
+            "title": "Latency Ms",
+            "type": "number"
+          },
+          "latency_p50_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Median call; None with no calls",
+            "title": "Latency P50 Ms"
+          },
+          "latency_p95_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency P95 Ms"
+          },
+          "outcomes": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Calls per outcome: ok, invalid_output, …",
+            "title": "Outcomes",
+            "type": "object"
+          },
+          "output_tokens": {
+            "description": "Output tokens the provider reported, summed",
+            "title": "Output Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "calls",
+          "answered",
+          "outcomes",
+          "input_tokens",
+          "output_tokens",
+          "calls_without_tokens",
+          "latency_ms",
+          "latency_p50_ms",
+          "latency_p95_ms"
+        ],
+        "title": "LlmSummary",
         "type": "object"
       },
       "LoginRequest": {
@@ -361,6 +2064,305 @@
           "password"
         ],
         "title": "LoginRequest",
+        "type": "object"
+      },
+      "Message": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "failed": {
+            "default": false,
+            "title": "Failed",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "notices": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notices",
+            "type": "array"
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Proposal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "role": {
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 4000,
+            "title": "Text",
+            "type": "string"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/ToolUse"
+            },
+            "title": "Tools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "text",
+          "created_at"
+        ],
+        "title": "Message",
+        "type": "object"
+      },
+      "MessageAccepted": {
+        "description": "`202`: the question as saved, and the job writing the answer. Follow\n`GET /jobs/{job_id}/events`: `assistant.delta` events carry the answer piece by\npiece in `data.text`, then `job.succeeded` (or `job.failed`) ends it.",
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "message": {
+            "$ref": "#/components/schemas/Message"
+          }
+        },
+        "required": [
+          "job_id",
+          "message"
+        ],
+        "title": "MessageAccepted",
+        "type": "object"
+      },
+      "Money": {
+        "additionalProperties": false,
+        "description": "A price as a range, in minor units. `low <= typical <= high` (§8.5).",
+        "properties": {
+          "currency": {
+            "enum": [
+              "AUD",
+              "BRL",
+              "CAD",
+              "CHF",
+              "CNY",
+              "CZK",
+              "DKK",
+              "EUR",
+              "GBP",
+              "HKD",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "ISK",
+              "JPY",
+              "KRW",
+              "MXN",
+              "MYR",
+              "NOK",
+              "NZD",
+              "PHP",
+              "PLN",
+              "RON",
+              "SEK",
+              "SGD",
+              "THB",
+              "TRY",
+              "USD",
+              "ZAR"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "high_minor": {
+            "minimum": 0.0,
+            "title": "High Minor",
+            "type": "integer"
+          },
+          "low_minor": {
+            "minimum": 0.0,
+            "title": "Low Minor",
+            "type": "integer"
+          },
+          "typical_minor": {
+            "minimum": 0.0,
+            "title": "Typical Minor",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "low_minor",
+          "typical_minor",
+          "high_minor",
+          "currency"
+        ],
+        "title": "Money",
+        "type": "object"
+      },
+      "MoveActivity": {
+        "additionalProperties": false,
+        "description": "T-203: put the stop at `index` (from 0) in day `day`, the same day or another.",
+        "properties": {
+          "action": {
+            "const": "move",
+            "title": "Action",
+            "type": "string"
+          },
+          "day": {
+            "maximum": 14.0,
+            "minimum": 1.0,
+            "title": "Day",
+            "type": "integer"
+          },
+          "index": {
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Index",
+            "type": "integer"
+          },
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "action",
+          "day",
+          "index"
+        ],
+        "title": "MoveActivity",
+        "type": "object"
+      },
+      "PasswordCheck": {
+        "additionalProperties": false,
+        "description": "The current password, to confirm something that can't be undone (AUTH-07).",
+        "properties": {
+          "password": {
+            "format": "password",
+            "maxLength": 1024,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "title": "PasswordCheck",
+        "type": "object"
+      },
+      "Photo": {
+        "additionalProperties": false,
+        "description": "A Commons photo whose licence is on the allowlist (DATA-11), with its credit.",
+        "properties": {
+          "author": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Author",
+            "type": "string"
+          },
+          "file_page": {
+            "maxLength": 1000,
+            "pattern": "^https://commons\\.wikimedia\\.org/",
+            "title": "File Page",
+            "type": "string"
+          },
+          "licence": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Licence",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          },
+          "url": {
+            "maxLength": 1000,
+            "pattern": "^https://upload\\.wikimedia\\.org/",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "file_page",
+          "author",
+          "licence",
+          "source"
+        ],
+        "title": "Photo",
+        "type": "object"
+      },
+      "Place": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "pattern": "^[a-z_]+:[A-Za-z0-9/_.\\-]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "lat": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lon",
+            "type": "number"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Fact_str_"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "lat",
+          "lon"
+        ],
+        "title": "Place",
         "type": "object"
       },
       "PlaceCounts": {
@@ -398,6 +2400,588 @@
         "title": "PlaceCounts",
         "type": "object"
       },
+      "Preferences": {
+        "additionalProperties": false,
+        "description": "What the user chose in onboarding or on their profile. Every field is optional:\nskipping a question leaves it empty, and the trip form keeps its own default.",
+        "properties": {
+          "access_flags": {
+            "items": {
+              "enum": [
+                "step_free",
+                "limited_walking"
+              ],
+              "type": "string"
+            },
+            "maxItems": 2,
+            "title": "Access Flags",
+            "type": "array"
+          },
+          "budget_band": {
+            "anyOf": [
+              {
+                "enum": [
+                  "tight",
+                  "moderate",
+                  "generous"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Band"
+          },
+          "interests": {
+            "items": {
+              "enum": [
+                "history",
+                "culture",
+                "art",
+                "food",
+                "nature",
+                "shopping",
+                "photography",
+                "nightlife"
+              ],
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Interests",
+            "type": "array"
+          },
+          "pace": {
+            "anyOf": [
+              {
+                "enum": [
+                  "relaxed",
+                  "balanced",
+                  "packed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pace"
+          },
+          "stay_tier": {
+            "anyOf": [
+              {
+                "enum": [
+                  "budget",
+                  "mid_range",
+                  "premium"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stay Tier"
+          },
+          "styles": {
+            "items": {
+              "enum": [
+                "cultural",
+                "foodie",
+                "outdoors",
+                "budget",
+                "family"
+              ],
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Styles",
+            "type": "array"
+          },
+          "transport": {
+            "anyOf": [
+              {
+                "enum": [
+                  "walking",
+                  "public_transit",
+                  "taxi",
+                  "mixed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transport"
+          }
+        },
+        "title": "Preferences",
+        "type": "object"
+      },
+      "PreferencesRead": {
+        "additionalProperties": false,
+        "properties": {
+          "access_flags": {
+            "items": {
+              "enum": [
+                "step_free",
+                "limited_walking"
+              ],
+              "type": "string"
+            },
+            "maxItems": 2,
+            "title": "Access Flags",
+            "type": "array"
+          },
+          "budget_band": {
+            "anyOf": [
+              {
+                "enum": [
+                  "tight",
+                  "moderate",
+                  "generous"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Band"
+          },
+          "interests": {
+            "items": {
+              "enum": [
+                "history",
+                "culture",
+                "art",
+                "food",
+                "nature",
+                "shopping",
+                "photography",
+                "nightlife"
+              ],
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Interests",
+            "type": "array"
+          },
+          "pace": {
+            "anyOf": [
+              {
+                "enum": [
+                  "relaxed",
+                  "balanced",
+                  "packed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pace"
+          },
+          "saved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When they were last saved; null if never",
+            "title": "Saved At"
+          },
+          "stay_tier": {
+            "anyOf": [
+              {
+                "enum": [
+                  "budget",
+                  "mid_range",
+                  "premium"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stay Tier"
+          },
+          "styles": {
+            "items": {
+              "enum": [
+                "cultural",
+                "foodie",
+                "outdoors",
+                "budget",
+                "family"
+              ],
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Styles",
+            "type": "array"
+          },
+          "transport": {
+            "anyOf": [
+              {
+                "enum": [
+                  "walking",
+                  "public_transit",
+                  "taxi",
+                  "mixed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transport"
+          }
+        },
+        "title": "PreferencesRead",
+        "type": "object"
+      },
+      "ProfileUpdate": {
+        "additionalProperties": false,
+        "description": "PREF-05: the name. The email can't be changed in V1.",
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ProfileUpdate",
+        "type": "object"
+      },
+      "Proposal": {
+        "additionalProperties": false,
+        "description": "A change the assistant suggests. Nothing changes until the traveller presses\nApply: `POST /trips/{id}/assistant/proposals/{proposal_id}/apply`.",
+        "properties": {
+          "applied_version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied Version Id"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ProposedEdit"
+            },
+            "minItems": 1,
+            "title": "Changes",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "status": {
+            "default": "proposed",
+            "enum": [
+              "proposed",
+              "applied"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "typical_after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Typical After"
+          },
+          "typical_before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Typical Before"
+          },
+          "version_id": {
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "version_id",
+          "revision",
+          "changes"
+        ],
+        "title": "Proposal",
+        "type": "object"
+      },
+      "ProposedEdit": {
+        "additionalProperties": false,
+        "description": "One change of a proposal, in the plan's own edit terms (ASST-04, T-304).",
+        "properties": {
+          "action": {
+            "enum": [
+              "remove",
+              "move",
+              "retime",
+              "pin",
+              "unpin"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "activity_id": {
+            "title": "Activity Id",
+            "type": "string"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "activity_id",
+          "action",
+          "summary"
+        ],
+        "title": "ProposedEdit",
+        "type": "object"
+      },
+      "Prose": {
+        "additionalProperties": false,
+        "description": "Words written for the user: a day title or a \"why\" line.\n\nWritten by the model (`llm_generated`) or, when the critic replaces a line that\nbroke the rules, by a template (`derived` or `curated`). Never unavailable.",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "source"
+        ],
+        "title": "Prose",
+        "type": "object"
+      },
+      "Rate": {
+        "additionalProperties": false,
+        "description": "`POST /feedback`: the whole rating. Rating the same thing again replaces it.",
+        "properties": {
+          "rating": {
+            "enum": [
+              "up",
+              "down"
+            ],
+            "title": "Rating",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "my_interest",
+                  "good_value",
+                  "helpful",
+                  "not_my_interest",
+                  "too_expensive",
+                  "too_far",
+                  "too_rushed",
+                  "wrong_information",
+                  "not_helpful"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "target": {
+            "discriminator": {
+              "mapping": {
+                "activity": "#/components/schemas/ActivityTarget",
+                "assistant_reply": "#/components/schemas/ReplyTarget",
+                "itinerary": "#/components/schemas/ItineraryTarget"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ActivityTarget"
+              },
+              {
+                "$ref": "#/components/schemas/ItineraryTarget"
+              },
+              {
+                "$ref": "#/components/schemas/ReplyTarget"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "target",
+          "rating"
+        ],
+        "title": "Rate",
+        "type": "object"
+      },
+      "RatedPlace": {
+        "description": "What a rated stop was, kept with the rating: the plan may change or be deleted.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind"
+        ],
+        "title": "RatedPlace",
+        "type": "object"
+      },
+      "RegenerateRequest": {
+        "additionalProperties": false,
+        "description": "`POST /trips/{id}/regenerate` (§12.2): `day` with `target`, the day number\n(T-205), or `trip` with a `modifier` (T-206). Replacing one activity is\n`PATCH /versions/{vid}/activities/{aid}` (T-204).",
+        "properties": {
+          "modifier": {
+            "anyOf": [
+              {
+                "enum": [
+                  "cheaper",
+                  "more_relaxed",
+                  "more_attractions"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modifier"
+          },
+          "scope": {
+            "enum": [
+              "day",
+              "trip"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "maximum": 14.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "scope"
+        ],
+        "title": "RegenerateRequest",
+        "type": "object"
+      },
       "RegisterRequest": {
         "additionalProperties": false,
         "properties": {
@@ -430,6 +3014,254 @@
         "title": "RegisterRequest",
         "type": "object"
       },
+      "RemoveActivity": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "remove",
+            "title": "Action",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "action"
+        ],
+        "title": "RemoveActivity",
+        "type": "object"
+      },
+      "ReplaceActivity": {
+        "additionalProperties": false,
+        "description": "T-204: put one of the stop's 3 nearby candidates in its place (ITIN-05).",
+        "properties": {
+          "action": {
+            "const": "replace",
+            "title": "Action",
+            "type": "string"
+          },
+          "place_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Place Id",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "action",
+          "place_id"
+        ],
+        "title": "ReplaceActivity",
+        "type": "object"
+      },
+      "ReplyTarget": {
+        "additionalProperties": false,
+        "description": "One of the assistant's replies, in the trip's chat.",
+        "properties": {
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_\\-]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "trip_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_\\-]+$",
+            "title": "Trip Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "assistant_reply",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "trip_id"
+        ],
+        "title": "ReplyTarget",
+        "type": "object"
+      },
+      "ResetPasswordRequest": {
+        "additionalProperties": false,
+        "description": "AUTH-06: the token from the link, and the new password.",
+        "properties": {
+          "new_password": {
+            "format": "password",
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "New Password",
+            "type": "string",
+            "writeOnly": true
+          },
+          "token": {
+            "maxLength": 200,
+            "minLength": 20,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "new_password"
+        ],
+        "title": "ResetPasswordRequest",
+        "type": "object"
+      },
+      "ResetRequest": {
+        "additionalProperties": false,
+        "description": "AUTH-06: ask for a reset link. The answer is the same whether or not the email\nhas an account.",
+        "properties": {
+          "email": {
+            "format": "email",
+            "maxLength": 254,
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "ResetRequest",
+        "type": "object"
+      },
+      "Review": {
+        "additionalProperties": false,
+        "description": "The user's decision on a version (§10.6, ITIN-02, ITIN-03, T-130).",
+        "properties": {
+          "acknowledged_issues": {
+            "default": false,
+            "title": "Acknowledged Issues",
+            "type": "boolean"
+          },
+          "decided_at": {
+            "format": "date-time",
+            "title": "Decided At",
+            "type": "string"
+          },
+          "decision": {
+            "enum": [
+              "approve",
+              "reject",
+              "request_changes"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "thread_expired": {
+            "default": false,
+            "title": "Thread Expired",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "decision",
+          "decided_at",
+          "job_id"
+        ],
+        "title": "Review",
+        "type": "object"
+      },
+      "ReviewRequest": {
+        "additionalProperties": false,
+        "description": "`POST /versions/{vid}/review` (§12.2). `request_changes` (T-212) needs a note.",
+        "properties": {
+          "acknowledge_issues": {
+            "default": false,
+            "title": "Acknowledge Issues",
+            "type": "boolean"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "maxItems": 14,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "decision": {
+            "enum": [
+              "approve",
+              "reject",
+              "request_changes"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "ReviewRequest",
+        "type": "object"
+      },
+      "SendMessage": {
+        "additionalProperties": false,
+        "description": "`POST /trips/{id}/assistant/messages`.",
+        "properties": {
+          "text": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "SendMessage",
+        "type": "object"
+      },
       "SessionResponse": {
         "description": "Returned by login and refresh. The refresh token is not here: it travels\nonly in the httpOnly cookie, out of reach of page JavaScript.",
         "properties": {
@@ -457,6 +3289,266 @@
           "user"
         ],
         "title": "SessionResponse",
+        "type": "object"
+      },
+      "ShareLink": {
+        "description": "A trip's read-only link (ITIN-07). Both fields are null while it isn't shared.",
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          }
+        },
+        "required": [
+          "token",
+          "created_at"
+        ],
+        "title": "ShareLink",
+        "type": "object"
+      },
+      "SharedCost": {
+        "description": "What the plan typically costs, from its own prices. Nothing about the traveller's\nbudget: not the amount, what is left, or how much of it the plan uses.",
+        "properties": {
+          "currency": {
+            "enum": [
+              "AUD",
+              "BRL",
+              "CAD",
+              "CHF",
+              "CNY",
+              "CZK",
+              "DKK",
+              "EUR",
+              "GBP",
+              "HKD",
+              "HUF",
+              "IDR",
+              "ILS",
+              "INR",
+              "ISK",
+              "JPY",
+              "KRW",
+              "MXN",
+              "MYR",
+              "NOK",
+              "NZD",
+              "PHP",
+              "PLN",
+              "RON",
+              "SEK",
+              "SGD",
+              "THB",
+              "TRY",
+              "USD",
+              "ZAR"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "high_minor": {
+            "title": "High Minor",
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/BudgetLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "low_minor": {
+            "title": "Low Minor",
+            "type": "integer"
+          },
+          "per_person_minor": {
+            "title": "Per Person Minor",
+            "type": "integer"
+          },
+          "typical_minor": {
+            "title": "Typical Minor",
+            "type": "integer"
+          },
+          "unknown_items": {
+            "title": "Unknown Items",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "typical_minor",
+          "low_minor",
+          "high_minor",
+          "currency",
+          "per_person_minor",
+          "unknown_items",
+          "lines"
+        ],
+        "title": "SharedCost",
+        "type": "object"
+      },
+      "SharedPlan": {
+        "description": "A trip as its share link shows it (S13): the approved plan and nothing private.\n\nBuilt field by field, so nothing new reaches a stranger by accident. Left out: the\ntraveller and every id, the trip's notes, starting point, budget and preferences,\neach stop's note, the plan's checks, history and how it was made.",
+        "properties": {
+          "cost": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SharedCost"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/TripDestination"
+          },
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "fx": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Fx"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plan": {
+            "items": {
+              "$ref": "#/components/schemas/Day"
+            },
+            "title": "Plan",
+            "type": "array"
+          },
+          "shared_at": {
+            "format": "date-time",
+            "title": "Shared At",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "travellers": {
+            "title": "Travellers",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "destination",
+          "start_date",
+          "end_date",
+          "days",
+          "travellers",
+          "fx",
+          "plan",
+          "cost",
+          "shared_at"
+        ],
+        "title": "SharedPlan",
+        "type": "object"
+      },
+      "Signal": {
+        "description": "One kind of place the ratings agree on (or not yet).",
+        "properties": {
+          "direction": {
+            "anyOf": [
+              {
+                "enum": [
+                  "more",
+                  "less"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction"
+          },
+          "down": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Down",
+            "type": "array"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "up": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Up",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "direction",
+          "up",
+          "down"
+        ],
+        "title": "Signal",
+        "type": "object"
+      },
+      "SignalsRead": {
+        "description": "`GET /users/me/signals` (PERS-03): what new plans use, and what they don't yet.",
+        "properties": {
+          "forming": {
+            "items": {
+              "$ref": "#/components/schemas/Signal"
+            },
+            "title": "Forming",
+            "type": "array"
+          },
+          "learned": {
+            "items": {
+              "$ref": "#/components/schemas/Signal"
+            },
+            "title": "Learned",
+            "type": "array"
+          },
+          "min_places": {
+            "title": "Min Places",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "learned",
+          "forming",
+          "min_places"
+        ],
+        "title": "SignalsRead",
         "type": "object"
       },
       "SourceRef": {
@@ -595,6 +3687,36 @@
         "title": "SourceRef",
         "type": "object"
       },
+      "SupportedDestination": {
+        "properties": {
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "country"
+        ],
+        "title": "SupportedDestination",
+        "type": "object"
+      },
       "TimeZone": {
         "properties": {
           "source": {
@@ -619,8 +3741,51 @@
         "title": "TimeZone",
         "type": "object"
       },
+      "ToolUse": {
+        "additionalProperties": false,
+        "description": "A lookup the answer was written from (ASST-03).",
+        "properties": {
+          "name": {
+            "enum": [
+              "itinerary",
+              "budget",
+              "weather",
+              "nearby_places",
+              "propose_change"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "unavailable"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "status"
+        ],
+        "title": "ToolUse",
+        "type": "object"
+      },
       "Trip": {
         "properties": {
+          "active_job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The trip's queued or running job, so the UI can follow it (§13.4).",
+            "title": "Active Job Id"
+          },
           "approved_version_id": {
             "anyOf": [
               {
@@ -634,6 +3799,16 @@
           },
           "budget": {
             "$ref": "#/components/schemas/Budget"
+          },
+          "cost_assumptions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CostAssumptions"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "created_at": {
             "format": "date-time",
@@ -815,8 +3990,18 @@
           "budget": {
             "$ref": "#/components/schemas/Budget"
           },
+          "cost_assumptions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CostAssumptions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "days": {
-            "maximum": 7.0,
+            "maximum": 14.0,
             "minimum": 1.0,
             "title": "Days",
             "type": "integer"
@@ -1025,6 +4210,35 @@
         "title": "TripDestination",
         "type": "object"
       },
+      "TripLimits": {
+        "description": "GET /trips/limits (T-215): what the trip form checks, as this server sets it.",
+        "properties": {
+          "max_days": {
+            "title": "Max Days",
+            "type": "integer"
+          },
+          "max_travellers": {
+            "title": "Max Travellers",
+            "type": "integer"
+          },
+          "min_days": {
+            "title": "Min Days",
+            "type": "integer"
+          },
+          "min_travellers": {
+            "title": "Min Travellers",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "min_days",
+          "max_days",
+          "min_travellers",
+          "max_travellers"
+        ],
+        "title": "TripLimits",
+        "type": "object"
+      },
       "TripPage": {
         "properties": {
           "items": {
@@ -1053,6 +4267,256 @@
         "title": "TripPage",
         "type": "object"
       },
+      "TripUpdate": {
+        "additionalProperties": false,
+        "description": "`PATCH /trips/{id}`: only the fields sent change, with the same rules as when\nthe trip was made. `origin` and `notes` can be cleared with null.",
+        "properties": {
+          "budget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Budget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cost_assumptions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CostAssumptions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "days": {
+            "anyOf": [
+              {
+                "maximum": 14.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "destination": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DestinationInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "interests": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "history",
+                    "culture",
+                    "art",
+                    "food",
+                    "nature",
+                    "shopping",
+                    "photography",
+                    "nightlife"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 5,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interests"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Display only",
+            "title": "Origin"
+          },
+          "pace": {
+            "anyOf": [
+              {
+                "enum": [
+                  "relaxed",
+                  "balanced",
+                  "packed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pace"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "stay_tier": {
+            "anyOf": [
+              {
+                "enum": [
+                  "budget",
+                  "mid_range",
+                  "premium"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stay Tier"
+          },
+          "style": {
+            "anyOf": [
+              {
+                "enum": [
+                  "cultural",
+                  "foodie",
+                  "outdoors",
+                  "budget",
+                  "family"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Style"
+          },
+          "transport": {
+            "anyOf": [
+              {
+                "enum": [
+                  "walking",
+                  "public_transit",
+                  "taxi",
+                  "mixed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transport"
+          },
+          "travellers": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Travellers"
+          }
+        },
+        "title": "TripUpdate",
+        "type": "object"
+      },
+      "UpdateActivity": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "update",
+            "title": "Action",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "pinned": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned"
+          },
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          }
+        },
+        "required": [
+          "revision",
+          "action"
+        ],
+        "title": "UpdateActivity",
+        "type": "object"
+      },
       "UserPublic": {
         "description": "A user as the API returns it. Never includes the password hash.",
         "properties": {
@@ -1072,15 +4536,425 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "demo"
+            ],
+            "title": "Role",
+            "type": "string"
           }
         },
         "required": [
           "id",
           "name",
           "email",
-          "created_at"
+          "created_at",
+          "role"
         ],
         "title": "UserPublic",
+        "type": "object"
+      },
+      "VersionChanges": {
+        "description": "What a version changed from the one it came from (S12, T-209), worked out in code\nfrom the two plans: never written by the model.",
+        "properties": {
+          "compared_with": {
+            "title": "Compared With",
+            "type": "integer"
+          },
+          "days_changed": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Days Changed",
+            "type": "array"
+          },
+          "stops_added": {
+            "title": "Stops Added",
+            "type": "integer"
+          },
+          "stops_removed": {
+            "title": "Stops Removed",
+            "type": "integer"
+          },
+          "typical_delta_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Typical Delta Minor"
+          }
+        },
+        "required": [
+          "compared_with",
+          "days_changed",
+          "stops_added",
+          "stops_removed",
+          "typical_delta_minor"
+        ],
+        "title": "VersionChanges",
+        "type": "object"
+      },
+      "VersionList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VersionSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "VersionList",
+        "type": "object"
+      },
+      "VersionRead": {
+        "additionalProperties": false,
+        "description": "`GET /versions/{vid}`: the whole version.",
+        "properties": {
+          "budget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItineraryBudget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "created_from": {
+            "default": "generation",
+            "enum": [
+              "generation",
+              "edit",
+              "assistant",
+              "restore"
+            ],
+            "title": "Created From",
+            "type": "string"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/Day"
+            },
+            "maxItems": 14,
+            "minItems": 1,
+            "title": "Days",
+            "type": "array"
+          },
+          "derived_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DerivedFrom"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fx": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Fx"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Generation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Review"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "proposed",
+              "needs_review",
+              "approved",
+              "rejected",
+              "superseded"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "trip_id": {
+            "title": "Trip Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "trip_id",
+          "user_id",
+          "version",
+          "status",
+          "days",
+          "budget",
+          "id"
+        ],
+        "title": "VersionRead",
+        "type": "object"
+      },
+      "VersionSummary": {
+        "description": "One row of `GET /trips/{id}/versions`, newest first.",
+        "properties": {
+          "changes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VersionChanges"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "created_from": {
+            "enum": [
+              "generation",
+              "edit",
+              "assistant",
+              "restore"
+            ],
+            "title": "Created From",
+            "type": "string"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "derived_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DerivedFrom"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "issues": {
+            "$ref": "#/components/schemas/IssueCounts"
+          },
+          "status": {
+            "enum": [
+              "proposed",
+              "needs_review",
+              "approved",
+              "rejected",
+              "superseded"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "stops": {
+            "default": 0,
+            "title": "Stops",
+            "type": "integer"
+          },
+          "typical_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Typical Minor"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "status",
+          "created_from",
+          "created_at",
+          "issues"
+        ],
+        "title": "VersionSummary",
+        "type": "object"
+      },
+      "Weather": {
+        "additionalProperties": false,
+        "properties": {
+          "rain_prob": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rain Prob"
+          },
+          "t_max_c": {
+            "maximum": 60.0,
+            "minimum": -90.0,
+            "title": "T Max C",
+            "type": "number"
+          },
+          "t_min_c": {
+            "anyOf": [
+              {
+                "maximum": 60.0,
+                "minimum": -90.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T Min C"
+          }
+        },
+        "required": [
+          "t_max_c"
+        ],
+        "title": "Weather",
+        "type": "object"
+      },
+      "Why": {
+        "additionalProperties": false,
+        "description": "The one-line reason a place is here. `tag` must be one of the trip's interests.",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          },
+          "tag": {
+            "enum": [
+              "history",
+              "culture",
+              "art",
+              "food",
+              "nature",
+              "shopping",
+              "photography",
+              "nightlife"
+            ],
+            "title": "Tag",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "source",
+          "tag"
+        ],
+        "title": "Why",
         "type": "object"
       }
     },
@@ -1098,6 +4972,38 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/auth/demo": {
+      "post": {
+        "description": "Sign in to the read-only demo account (DISC-04). No credentials: one click.\n\nSets the refresh cookie like login. 503 `demo_unavailable` when it isn't seeded.",
+        "operationId": "demo_api_v1_auth_demo_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Demo",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "description": "Sign in (AUTH-02). Sets the refresh cookie. 401 `invalid_credentials` on mismatch.",
@@ -1236,6 +5142,139 @@
         ]
       }
     },
+    "/api/v1/auth/password/change": {
+      "post": {
+        "description": "Change the password (AUTH-05). Needs the current one: 400 `wrong_password`.\n\nEvery other sign-in ends; this browser's stays (its refresh cookie, which this\nroute can see, names it). 429 `rate_limited` past 5 password checks in 15 minutes.\n403 `demo_read_only` for the demo account.",
+        "operationId": "change_password_api_v1_auth_password_change_post",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "tm_refresh",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tm Refresh"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Change Password",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/password/reset": {
+      "post": {
+        "description": "Set a new password with the link's token (AUTH-06), then every sign-in ends.\n\n400 `reset_invalid` when the link is unknown, used or expired.",
+        "operationId": "reset_password_api_v1_auth_password_reset_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Reset Password",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/password/reset-request": {
+      "post": {
+        "description": "Ask for a reset link (AUTH-06): single-use, valid for 30 minutes.\n\nAlways 202, whether or not the email has an account. In development the link is\nwritten to the server log; production has no mailer yet: 503 `reset_unavailable`.\n429 `rate_limited` past 3 requests an hour for one email.",
+        "operationId": "request_password_reset_api_v1_auth_password_reset_request_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Request Password Reset",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/refresh": {
       "post": {
         "description": "New access token; rotates the refresh cookie (AUTH-02, AUTH-09).\n\nAny failure is 401 `auth_required` and clears the cookie.",
@@ -1344,6 +5383,93 @@
         ]
       }
     },
+    "/api/v1/destinations/cheapest-plan": {
+      "get": {
+        "description": "The cheapest plan a curated destination allows (§19.1, PREF-03, T-106).\n\nThe trip form multiplies it by the user's saved budget band to suggest a budget.\n404 `destination_not_found` for a slug with no curated dataset.",
+        "operationId": "cheapest_plan_api_v1_destinations_cheapest_plan_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[a-z0-9-]+$",
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": true,
+            "schema": {
+              "maximum": 14,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "travellers",
+            "required": true,
+            "schema": {
+              "maximum": 10,
+              "minimum": 1,
+              "title": "Travellers",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "stay_tier",
+            "required": true,
+            "schema": {
+              "enum": [
+                "budget",
+                "mid_range",
+                "premium"
+              ],
+              "title": "Stay Tier",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheapestPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cheapest Plan",
+        "tags": [
+          "destinations"
+        ]
+      }
+    },
     "/api/v1/destinations/coverage": {
       "get": {
         "description": "The coverage tier of a chosen place, with the OSM counts behind it (TRIP-08, §8.7).\n\nCalled once when the user picks a destination. It may query Overpass (cached 7\ndays, and reused when the plan is generated). If Overpass can't answer, the tier\nis `unchecked`; the trip can still be saved and generation checks again.",
@@ -1425,7 +5551,7 @@
     },
     "/api/v1/destinations/search": {
       "get": {
-        "description": "Autocomplete with coverage tier (DATA-01, TRIP-03, TRIP-08).\n\nQueries under 2 characters return no items without calling the geocoder.\n503 `geocoding_unavailable` when Photon fails and nothing is cached.",
+        "description": "Autocomplete with coverage tier (DATA-01, TRIP-03, TRIP-08).\n\nQueries under 2 characters return no items without calling the geocoder.\n429 `rate_limited` with `Retry-After` past AUTOCOMPLETE_LIMIT searches a window per\nuser (default 60 a minute, §16.3).\n503 `geocoding_unavailable` when Photon fails and nothing is cached.",
         "operationId": "search_destinations_api_v1_destinations_search_get",
         "parameters": [
           {
@@ -1486,6 +5612,169 @@
         ]
       }
     },
+    "/api/v1/destinations/supported": {
+      "get": {
+        "description": "The curated destinations, where every feature works, prices included (§8.6).\n\nAn Insufficient trip names them, since it can't be planned (§8.7, T-133).",
+        "operationId": "supported_destinations_api_v1_destinations_supported_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SupportedDestination"
+                  },
+                  "title": "Response Supported Destinations Api V1 Destinations Supported Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Supported Destinations",
+        "tags": [
+          "destinations"
+        ]
+      }
+    },
+    "/api/v1/feedback": {
+      "get": {
+        "description": "Your ratings, newest first (at most 500): of one trip with `trip_id`, of one\nkind of target with `type`.",
+        "operationId": "list_feedback_api_v1_feedback_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "trip_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Trip Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "activity",
+                    "itinerary",
+                    "assistant_reply"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Feedback",
+        "tags": [
+          "feedback"
+        ]
+      },
+      "post": {
+        "description": "Thumbs up or down on a stop, a plan or an assistant reply, with an optional\nreason from its own set (PERS-01). Rating the same thing again replaces the rating.\n\n404 `version_not_found`, `activity_not_found` or `message_not_found` when the\ntarget doesn't exist or isn't yours. 403 `demo_read_only` for the demo account.",
+        "operationId": "rate_api_v1_feedback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Rate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feedback"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rate",
+        "tags": [
+          "feedback"
+        ]
+      }
+    },
     "/api/v1/health": {
       "get": {
         "operationId": "health_api_v1_health_get",
@@ -1517,9 +5806,274 @@
         ]
       }
     },
+    "/api/v1/jobs/{job_id}": {
+      "get": {
+        "description": "A job's status, attempts, result and error (PLAT-01), with its progress events.\n\nThe polling fallback for the event stream (§13.1): every 3 s, pass the last seq you\nhave as `after`. 404 `job_not_found`.",
+        "operationId": "get_job_api_v1_jobs__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only events with a higher seq",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Only events with a higher seq",
+              "minimum": 0,
+              "title": "After",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Job",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/cancel": {
+      "post": {
+        "description": "Stop planning (PLAN-10). A queued job ends `cancelled` at once; a running one\nstops at the next node boundary (`cancel_requested: true` until then) and ends\nwith the event `job.cancelled`. A job that already ended comes back unchanged.\n404 `job_not_found`, 409 `job_not_cancellable`, 403 `demo_read_only`.",
+        "operationId": "cancel_job_api_v1_jobs__job_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cancel Job",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/events": {
+      "get": {
+        "description": "Stream a job's progress (PLAN-07, PLAT-02). Replays the events after\n`Last-Event-ID`, then sends new ones as they happen, so a reconnect resumes with no\ngap and no duplicate. Needs the bearer token like every route, so browsers read it\nwith fetch() rather than EventSource. 404 `job_not_found`.",
+        "operationId": "job_events_api_v1_jobs__job_id__events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Last-Event-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Server-sent events: `id` is the seq, `event` the type, `data` a JobEvent as JSON. Ends after a terminal event."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Job Events",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/llm-calls": {
+      "get": {
+        "description": "A job's model calls, oldest first, with their tokens, latency and outcome, and\nthe totals (PLAT-04). Tokens are what the provider reported; never the prompt or\nthe answer. 404 `job_not_found`.",
+        "operationId": "get_llm_calls_api_v1_jobs__job_id__llm_calls_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobLlmCalls"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Llm Calls",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/v1/shared/{token}": {
+      "get": {
+        "description": "A shared trip, for anyone with its link: no sign-in (S13). Only the approved plan\nand what it costs; nothing about the traveller. 404 `share_not_found` for any link\nthat doesn't lead to one.",
+        "operationId": "shared_trip_api_v1_shared__token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Shared Trip",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
     "/api/v1/trips": {
       "get": {
-        "description": "The user's trips in one group (TRIP-04): `upcoming`, `in_review` or `past`.\n\nCursor-paginated: pass `next_cursor` back as `cursor` for the next page.",
+        "description": "The user's trips in one group (TRIP-04): `upcoming`, `in_review` or `past`.\n\nCursor-paginated: pass `next_cursor` back as `cursor` for the next page. A trip\nbeing planned carries `active_job_id`, so the UI can follow its progress.",
         "operationId": "list_trips_api_v1_trips_get",
         "parameters": [
           {
@@ -1644,7 +6198,78 @@
         ]
       }
     },
+    "/api/v1/trips/limits": {
+      "get": {
+        "description": "The trip rules this server applies (D-24, TRIP-10): 1–7 days, or 1–14 when long\ntrips are on. Public, so the landing search checks the same rule.",
+        "operationId": "trip_limits_api_v1_trips_limits_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripLimits"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Trip Limits",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
     "/api/v1/trips/{trip_id}": {
+      "delete": {
+        "description": "Delete the trip with its versions, jobs, events and model calls (TRIP-06).\n404 `trip_not_found`, 409 `job_running` while a plan is being made, 403\n`demo_read_only`.",
+        "operationId": "delete_trip_api_v1_trips__trip_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Trip",
+        "tags": [
+          "trips"
+        ]
+      },
       "get": {
         "description": "One trip. 404 `trip_not_found` if it doesn't exist or isn't yours.",
         "operationId": "get_trip_api_v1_trips__trip_id__get",
@@ -1689,6 +6314,1126 @@
         "summary": "Get Trip",
         "tags": [
           "trips"
+        ]
+      },
+      "patch": {
+        "description": "Change the trip's details (TRIP-05). Send only what changes. Changing the\ndestination, dates, travellers or budget of a planned trip sets `out_of_date`.\n404 `trip_not_found`, 409 `job_running`, 422 `validation_error`, 403\n`demo_read_only`.",
+        "operationId": "update_trip_api_v1_trips__trip_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TripUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trip"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Trip",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/v1/trips/{trip_id}/assistant/messages": {
+      "get": {
+        "description": "The trip's assistant chat, oldest first (ASST-06). 404 `trip_not_found` if the\ntrip doesn't exist or isn't yours.",
+        "operationId": "get_messages_api_v1_trips__trip_id__assistant_messages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Messages",
+        "tags": [
+          "assistant"
+        ]
+      },
+      "post": {
+        "description": "Ask the trip assistant (ASST-01, ASST-02). Returns at once with the question as\nsaved and the job writing the answer: stream `GET /jobs/{job_id}/events` for\n`assistant.delta` pieces, then `job.succeeded` with the reply's message id.\n\n404 `trip_not_found`, 409 `job_active` (details: the job's id and type), 429\n`rate_limited` with `Retry-After` past CHAT_LIMIT questions an hour (PLAT-09),\n403 `demo_read_only`, 503 `assistant_off` when model calls are off on this server,\n503 `service_unavailable` if the job queue is down.",
+        "operationId": "send_message_api_v1_trips__trip_id__assistant_messages_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendMessage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Send Message",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/api/v1/trips/{trip_id}/assistant/proposals/{proposal_id}/apply": {
+      "post": {
+        "description": "Make a change the assistant proposed (ASST-04): a new version of the plan, made\nand checked by the same functions as an edit by hand (§11.3). The version to review.\n\n404 `trip_not_found`, 404 `proposal_not_found`, 409 `proposal_stale` when the plan\nhas changed since, 409 `proposal_applied` (details.version_id), 409 `job_running`\nwhile a plan is being made, 403 `demo_read_only`.",
+        "operationId": "apply_proposal_api_v1_trips__trip_id__assistant_proposals__proposal_id__apply_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Apply Proposal",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/api/v1/trips/{trip_id}/candidates": {
+      "get": {
+        "description": "Up to 3 places near stop `near` of the trip's current version, of the same kind\nand not already in the plan (ITIN-05). They are the planner's own candidates. An\nempty list says why in `reason`. 404 `trip_not_found`, `version_not_found` or\n`activity_not_found`.",
+        "operationId": "list_candidates_api_v1_trips__trip_id__candidates_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "near",
+            "required": true,
+            "schema": {
+              "maxLength": 40,
+              "minLength": 1,
+              "title": "Near",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Candidates",
+        "tags": [
+          "versions"
+        ]
+      }
+    },
+    "/api/v1/trips/{trip_id}/generate": {
+      "post": {
+        "description": "Start planning the trip in the background (PLAN-01). Returns at once with the job id.\n\n409 `job_active` (details.job_id: the running job), 409 `trip_invalid`,\n409 `coverage_insufficient`, 429 `rate_limited` with `Retry-After` (PLAT-06, or the\nserver's daily cap), 503 `generation_off` when planning is switched off (§20.1),\n503 `service_unavailable` if the job queue is down.",
+        "operationId": "generate_api_v1_trips__trip_id__generate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Generate",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/v1/trips/{trip_id}/regenerate": {
+      "post": {
+        "description": "Plan the trip again (PLAN-09), keeping pinned stops. `scope: \"day\"` re-plans day\n`target` of the current version and keeps every other day as it is (T-205).\n`scope: \"trip\"` re-plans every day for a `modifier`: `cheaper`, `more_relaxed` or\n`more_attractions` (T-206). The result is a new version for review (§11.3).\nThe same limits and errors as `/generate`, plus 409 `no_plan_yet`, 422\n`invalid_day` and 403 `demo_read_only`.",
+        "operationId": "regenerate_api_v1_trips__trip_id__regenerate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegenerateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Regenerate",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/v1/trips/{trip_id}/share": {
+      "delete": {
+        "description": "Stop sharing (ITIN-07): the link stops working at once. 403 `demo_read_only`.",
+        "operationId": "stop_sharing_api_v1_trips__trip_id__share_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Stop Sharing",
+        "tags": [
+          "sharing"
+        ]
+      },
+      "get": {
+        "description": "The trip's link, or nulls while it isn't shared.",
+        "operationId": "get_share_api_v1_trips__trip_id__share_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareLink"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Share",
+        "tags": [
+          "sharing"
+        ]
+      },
+      "post": {
+        "description": "A read-only link to the trip's approved plan (ITIN-07): made on the first ask,\nthe same link after that. 409 `nothing_to_share` before a plan is approved; 404\n`trip_not_found`; 403 `demo_read_only` for the demo account.",
+        "operationId": "share_trip_api_v1_trips__trip_id__share_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareLink"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Share Trip",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/v1/trips/{trip_id}/versions": {
+      "get": {
+        "description": "The trip's itinerary versions, newest first. 404 `trip_not_found`.",
+        "operationId": "list_versions_api_v1_trips__trip_id__versions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Versions",
+        "tags": [
+          "versions"
+        ]
+      }
+    },
+    "/api/v1/users/me": {
+      "delete": {
+        "description": "Delete the account and everything it owns, now (AUTH-07, §16.9).\n\nNeeds the password: 400 `wrong_password`, 429 `rate_limited` past 5 checks in 15\nminutes. 409 `job_running` while a plan is being made. 403 `demo_read_only` for the\ndemo account. Clears the refresh cookie: there is no session left to refresh.",
+        "operationId": "delete_account_api_v1_users_me_delete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordCheck"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Account",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/v1/users/me/preferences": {
+      "get": {
+        "description": "Saved preferences (PREF-02). Never saved: every field empty and `saved_at` null.",
+        "operationId": "get_preferences_api_v1_users_me_preferences_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Preferences",
+        "tags": [
+          "users"
+        ]
+      },
+      "put": {
+        "description": "Save preferences (PREF-01, PREF-02), replacing what was saved before.\n\nThey pre-fill new trips; a trip's own choices override them (PREF-03).\n403 `demo_read_only` for the demo account.",
+        "operationId": "put_preferences_api_v1_users_me_preferences_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Preferences"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Put Preferences",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/v1/users/me/profile": {
+      "get": {
+        "description": "Name, email and when the account was made (PREF-05).",
+        "operationId": "get_profile_api_v1_users_me_profile_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPublic"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Profile",
+        "tags": [
+          "users"
+        ]
+      },
+      "put": {
+        "description": "Change the name (PREF-05). 403 `demo_read_only` for the demo account.",
+        "operationId": "put_profile_api_v1_users_me_profile_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPublic"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Put Profile",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/v1/users/me/signals": {
+      "delete": {
+        "description": "Forget what was learned (PERS-03): deletes your stop ratings, so new plans no\nlonger use them. Ratings of plans and replies stay. 403 `demo_read_only`.",
+        "operationId": "clear_signals_api_v1_users_me_signals_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Clear Signals",
+        "tags": [
+          "feedback"
+        ]
+      },
+      "get": {
+        "description": "What your stop ratings have taught new plans (PERS-02, PERS-03): kinds of place\ntwo or more places agree on, and the ones not learned yet.",
+        "operationId": "get_signals_api_v1_users_me_signals_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignalsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Signals",
+        "tags": [
+          "feedback"
+        ]
+      }
+    },
+    "/api/v1/versions/{version_id}": {
+      "get": {
+        "description": "One itinerary version: days, budget, issues, review (§11.4). 404 `version_not_found`.",
+        "operationId": "get_version_api_v1_versions__version_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "title": "Version Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Version",
+        "tags": [
+          "versions"
+        ]
+      }
+    },
+    "/api/v1/versions/{version_id}/activities/{activity_id}": {
+      "patch": {
+        "description": "Change one stop: its time, note or pin, remove it, move it (T-203) or replace it\nwith one of its 3 nearby candidates (T-204, 422 `not_a_candidate`) (ITIN-04, ITIN-05).\n\nThe budget and the legs are worked out again with no LLM call (BUD-04). A version\nunder review changes in place; an approved one becomes a new version (§11.3). Send\nthe version's `revision`: 409 `version_changed` if it moved on. 409\n`version_not_current` for an older version. 404 for someone else's version, or\n`activity_not_found`. 403 `demo_read_only` for the demo account.",
+        "operationId": "edit_activity_api_v1_versions__version_id__activities__activity_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "title": "Version Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "activity_id",
+            "required": true,
+            "schema": {
+              "title": "Activity Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "move": "#/components/schemas/MoveActivity",
+                    "remove": "#/components/schemas/RemoveActivity",
+                    "replace": "#/components/schemas/ReplaceActivity",
+                    "update": "#/components/schemas/UpdateActivity"
+                  },
+                  "propertyName": "action"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/UpdateActivity"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RemoveActivity"
+                  },
+                  {
+                    "$ref": "#/components/schemas/MoveActivity"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReplaceActivity"
+                  }
+                ],
+                "title": "Edit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit Activity",
+        "tags": [
+          "versions"
+        ]
+      }
+    },
+    "/api/v1/versions/{version_id}/export.ics": {
+      "get": {
+        "description": "The plan as a calendar file (ITIN-08): one event per stop, in UTC. 404\n`version_not_found`.",
+        "operationId": "export_ics_api_v1_versions__version_id__export_ics_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "title": "Version Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/calendar": {}
+            },
+            "description": "An iCalendar file"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Export Ics",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/v1/versions/{version_id}/restore": {
+      "post": {
+        "description": "Bring back an earlier version exactly as it was, as a new version for review\n(ITIN-06, §11.3, T-209). Nothing is planned or priced again. 409\n`version_is_current` for the current version, 409 `job_running` while the trip is\nbeing planned, 404 for someone else's version, 403 `demo_read_only`.",
+        "operationId": "restore_version_api_v1_versions__version_id__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "title": "Version Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Restore Version",
+        "tags": [
+          "versions"
+        ]
+      }
+    },
+    "/api/v1/versions/{version_id}/review": {
+      "post": {
+        "description": "Approve or reject the plan (PLAN-13, ITIN-03), or request changes (PLAN-17).\nReturns at once with a job: follow it on `GET /jobs/{job_id}/events`.\n\nApprove and reject queue a `resume_review` job. `request_changes` needs a `note`\nand may name `days` (default: every day); it queues a regeneration that plans\nthose days again with the note, and the result is a new version to review.\n\n404 `version_not_found`; 409 `version_not_reviewable`, `version_not_current`,\n`job_active` (details.job_id); 422 `acknowledgement_required` (approving a\n`needs_review` plan without `acknowledge_issues`), `note_required`, `invalid_day`;\n429 `rate_limited` for request_changes; 503 `service_unavailable` if the job queue\nis down.",
+        "operationId": "review_version_api_v1_versions__version_id__review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "title": "Version Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Review Version",
+        "tags": [
+          "versions"
         ]
       }
     }

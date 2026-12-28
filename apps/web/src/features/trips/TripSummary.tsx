@@ -1,7 +1,7 @@
 import { format } from "date-fns";
 
-import { CoverageBadge } from "@/features/destinations/CoverageBadge";
-import { COVERAGE } from "@/features/destinations/coverage";
+import { CoverageBadge } from "@/design-system/honest-data/CoverageBadge";
+import { COVERAGE } from "@/design-system/honest-data/coverage";
 import { placeLabel } from "@/features/destinations/place-label";
 
 import {

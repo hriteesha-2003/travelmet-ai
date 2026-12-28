@@ -1,9 +1,11 @@
 """T-102 check: expiry, rotation, reuse revokes the family, logout (AUTH-02/03/09).
+T-131: the one-click demo sign-in (DISC-04).
 
 In-memory fakes stand in for the two collections; the integration test repeats the
 key paths against real MongoDB.
 """
 
+import asyncio
 import logging
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
@@ -12,11 +14,14 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from httpx import Response
+from httpx2 import Response  # Starlette's TestClient uses httpx2 when it is installed
 from pydantic import SecretStr
 
 from app.core.config import Settings, get_app_settings
+from app.core.errors import AppError
+from app.modules.auth import sessions
 from app.modules.auth.passwords import hash_password
+from app.modules.auth.permissions import DEMO_EMAIL, DEMO_NAME
 from app.modules.auth.repository import UserRecord, get_user_repository
 from app.modules.auth.sessions_repository import RefreshTokenRecord, get_refresh_token_repository
 from app.modules.auth.tokens import decode_access_token, hash_refresh_token
@@ -364,3 +369,74 @@ def test_logs_never_contain_tokens_emails_or_passwords(
         PASSWORD,
     ):
         assert secret not in logged
+
+
+# --- The demo account (T-131, DISC-04) -------------------------------------------------
+
+
+def demo_user(password_hash: str, role: Any = "demo") -> UserRecord:
+    return UserRecord(
+        id="d1",
+        name=DEMO_NAME,
+        email=DEMO_EMAIL,
+        password_hash=password_hash,
+        created_at=datetime(2026, 12, 1, tzinfo=UTC),
+        role=role,
+    )
+
+
+def test_the_demo_opens_in_one_click_as_a_read_only_session(
+    client: TestClient, users: FakeUsers, tokens: FakeTokens, password_hash: str
+) -> None:
+    users.users.append(demo_user(password_hash))
+
+    response = client.post("/api/v1/auth/demo")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["user"] == {
+        "id": "d1",
+        "name": DEMO_NAME,
+        "email": DEMO_EMAIL,
+        "created_at": "2026-12-01T00:00:00Z",
+        "role": "demo",
+    }
+    claims = decode_access_token(body["access_token"], SETTINGS)
+    assert (claims.user_id, claims.role) == ("d1", "demo")
+    # A session like any other, so a page reload refreshes it.
+    assert "httponly" in set_cookie_header(response).lower()
+    assert [r.user_id for r in tokens.rows.values()] == ["d1"]
+
+
+def test_the_demo_is_unavailable_until_it_is_seeded(client: TestClient) -> None:
+    response = client.post("/api/v1/auth/demo")
+
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "demo_unavailable"
+
+
+def test_an_ordinary_account_at_the_demo_address_is_not_the_demo(
+    client: TestClient, users: FakeUsers, password_hash: str
+) -> None:
+    users.users.append(demo_user(password_hash, role="user"))
+
+    assert client.post("/api/v1/auth/demo").json()["error"]["code"] == "demo_unavailable"
+
+
+def test_the_demo_account_has_no_password_sign_in(
+    users: FakeUsers, tokens: FakeTokens, password_hash: str
+) -> None:
+    users.users.append(demo_user(password_hash))
+
+    with pytest.raises(AppError) as refused:
+        asyncio.run(
+            sessions.login(users, tokens, SETTINGS, email=DEMO_EMAIL, password=PASSWORD)  # type: ignore[arg-type]
+        )
+    assert refused.value.code == "invalid_credentials"
+    assert tokens.rows == {}
+
+
+def test_the_demo_address_cannot_be_registered_or_typed_in(client: TestClient) -> None:
+    body = {"name": "Mallory", "email": DEMO_EMAIL, "password": PASSWORD}
+    assert client.post("/api/v1/auth/register", json=body).status_code == 422
+    assert login(client, email=DEMO_EMAIL).status_code == 422

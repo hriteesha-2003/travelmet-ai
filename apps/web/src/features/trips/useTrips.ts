@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 
 import { apiFetch } from "@/lib/api/client";
 import type { Trip, TripPage } from "@/lib/api/generated";
@@ -25,5 +25,13 @@ export function useTrips(group: TripGroup) {
     },
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.next_cursor,
+  });
+}
+
+/** One trip (`GET /trips/{id}`). */
+export function useTrip(tripId: string) {
+  return useQuery({
+    queryKey: ["trip", tripId],
+    queryFn: ({ signal }) => apiFetch<Trip>(`/trips/${tripId}`, { signal }),
   });
 }

@@ -130,6 +130,27 @@
   }
   body {
     @apply bg-background font-sans text-body text-foreground antialiased;
+    /* T-407, NFR-012: a long word (a place name, a URL in a note) wraps instead of
+       widening the page at 360 px. Headings may break anywhere: one long name in a
+       display size is wider than a phone. */
+    overflow-wrap: break-word;
+  }
+  h1,
+  h2,
+  h3 {
+    overflow-wrap: anywhere;
+  }
+  /* NFR-007, T-406: a visible focus outline wherever a component has no focus style of
+     its own (links, <summary>, plain buttons). Solid teal-600 is 5:1 on paper and on
+     cards; WCAG 1.4.11 asks 3:1. Components that draw a ring use outline-none. */
+  :focus-visible {
+    outline: 2px solid var(--color-teal-600);
+    outline-offset: 2px;
+  }
+  /* T-407, WCAG 2.4.11: the phone summary bar (S5) and the review bar (S7) are fixed or
+     sticky at the bottom. Focus and anchor jumps stop above them, not under them. */
+  html {
+    scroll-padding-bottom: 6rem;
   }
   /* Numbers line up in columns: prices, times, distances. */
   .tabular {
@@ -144,6 +165,20 @@
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
+    }
+  }
+  /* ITIN-08, T-408: the print page is the PDF export. White paper, and a stop's card
+     or a budget line is never split across two pages. */
+  @media print {
+    @page {
+      margin: 14mm;
+    }
+    body {
+      background: white;
+    }
+    article[data-activity],
+    li[data-line] {
+      break-inside: avoid;
     }
   }
 }

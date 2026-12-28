@@ -167,6 +167,16 @@ def fallback_route(points: list[Point], reason: str) -> Route:
 # --- Legs by mode (§8.3) -----------------------------------------------------------------
 
 
+def travel_minutes(distance_m: float, driving_s: float, mode: LegMode) -> float:
+    """Minutes for one hop by `mode` (§8.3): taxi drives; walking is distance ÷ 4.5 km/h;
+    transit is driving time × 1.5. `leg()` labels the result; planning uses it raw."""
+    if mode == "taxi":
+        return driving_s / 60
+    if mode == "walk":
+        return distance_m / 1000 / WALKING_KMH * 60
+    return driving_s * TRANSIT_FACTOR / 60
+
+
 def leg(matrix: Matrix, i: int, j: int, mode: LegMode) -> Leg:
     """Distance and minutes from stop i to stop j by `mode`.
 
@@ -182,12 +192,12 @@ def leg(matrix: Matrix, i: int, j: int, mode: LegMode) -> Leg:
         else matrix.source
     )
     km = Sourced(value=round(distance / 1000, 2), source=cell_source)
+    minutes = travel_minutes(distance, driving, mode)
     if mode == "taxi":
-        return Leg(mode=mode, km=km, min=Sourced(value=round(driving / 60, 1), source=cell_source))
-    if mode == "walk":
-        minutes, rule = distance / 1000 / WALKING_KMH * 60, f"distance ÷ {WALKING_KMH} km/h"
-    else:
-        minutes, rule = driving * TRANSIT_FACTOR / 60, f"driving time × {TRANSIT_FACTOR}"
+        return Leg(mode=mode, km=km, min=Sourced(value=round(minutes, 1), source=cell_source))
+    rule = (
+        f"distance ÷ {WALKING_KMH} km/h" if mode == "walk" else f"driving time × {TRANSIT_FACTOR}"
+    )
     derived = SourceRef(
         type="derived",
         name=f"Calculated: {rule}",

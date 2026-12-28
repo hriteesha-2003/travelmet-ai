@@ -1,0 +1,128 @@
+"""Ollama adapter: local models through `POST /api/chat` (§10.7, the default provider).
+
+Output is constrained by passing the JSON schema as `format`, which Ollama enforces
+while decoding. The assistant's plain-text answers stream as NDJSON lines (T-302).
+`think: false` turns off the reasoning preamble of thinking models
+such as qwen3, which would otherwise spend minutes of CPU time before the JSON
+(spike A-08). Docs: https://github.com/ollama/ollama/blob/main/docs/api.md
+"""
+
+import json
+from typing import Any
+
+from app.llm.base import (
+    FinishReason,
+    GenerateOptions,
+    JsonSchema,
+    LlmError,
+    LlmResponse,
+    Message,
+    OnDelta,
+    Transport,
+    Usage,
+    finish_reason,
+    post_json,
+    stream_lines,
+    token_count,
+)
+
+NAME = "ollama"
+
+
+class OllamaProvider:
+    def __init__(self, transport: Transport, *, base_url: str, model: str) -> None:
+        self._transport = transport
+        self._url = f"{base_url.rstrip('/')}/api/chat"
+        self._model = model
+
+    @property
+    def name(self) -> str:
+        return NAME
+
+    @property
+    def model(self) -> str:
+        return self._model
+
+    async def generate_structured(
+        self,
+        messages: list[Message],
+        output_schema: JsonSchema,
+        options: GenerateOptions | None = None,
+    ) -> LlmResponse:
+        body = {**self._body(messages, options), "format": output_schema, "stream": False}
+        data, latency_ms = await post_json(self._transport, self._url, body, provider=NAME)
+
+        message = data.get("message") if isinstance(data, dict) else None
+        content = message.get("content") if isinstance(message, dict) else None
+        if not isinstance(content, str):
+            raise LlmError("llm_bad_response", "Ollama sent no message content.", NAME, latency_ms)
+        return LlmResponse(
+            content=content,
+            finish_reason=finish_reason(data.get("done_reason")),
+            usage=Usage(
+                provider=NAME,
+                model=str(data.get("model") or self._model),
+                input_tokens=token_count(data.get("prompt_eval_count")),
+                output_tokens=token_count(data.get("eval_count")),
+                latency_ms=latency_ms,
+            ),
+        )
+
+    async def stream_text(
+        self, messages: list[Message], options: GenerateOptions | None, on_delta: OnDelta
+    ) -> LlmResponse:
+        """Each line is a JSON object with the next piece in `message.content`; the
+        last has `done: true`, the stop reason and the token counts."""
+        parts: list[str] = []
+        last: dict[str, Any] = {}
+
+        async def on_line(line: str) -> bool:
+            nonlocal last
+            try:
+                chunk = json.loads(line)
+            except ValueError:
+                raise LlmError(
+                    "llm_bad_response", "Ollama sent a line that isn't JSON.", NAME
+                ) from None
+            if not isinstance(chunk, dict):
+                raise LlmError("llm_bad_response", "Ollama sent an unexpected line.", NAME)
+            message = chunk.get("message")
+            piece = message.get("content") if isinstance(message, dict) else None
+            if isinstance(piece, str) and piece:
+                parts.append(piece)
+                await on_delta(piece)
+            if chunk.get("done"):
+                last = chunk
+                return False
+            return True
+
+        body = {**self._body(messages, options), "stream": True}
+        latency_ms = await stream_lines(
+            self._transport, self._url, body, provider=NAME, on_line=on_line
+        )
+        reason: FinishReason = finish_reason(last.get("done_reason")) if last else "other"
+        return LlmResponse(
+            content="".join(parts),
+            finish_reason=reason,
+            usage=Usage(
+                provider=NAME,
+                model=str(last.get("model") or self._model),
+                input_tokens=token_count(last.get("prompt_eval_count")),
+                output_tokens=token_count(last.get("eval_count")),
+                latency_ms=latency_ms,
+            ),
+        )
+
+    def _body(self, messages: list[Message], options: GenerateOptions | None) -> dict[str, Any]:
+        opts = options or GenerateOptions()
+        model_options: dict[str, Any] = {"temperature": opts.temperature}
+        if opts.seed is not None:
+            model_options["seed"] = opts.seed
+        if opts.max_output_tokens is not None:
+            model_options["num_predict"] = opts.max_output_tokens
+        return {
+            "model": self._model,
+            "messages": [{"role": m.role, "content": m.content} for m in messages],
+            "think": False,
+            "options": model_options,
+        }

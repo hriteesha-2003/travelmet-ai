@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { Button } from "@/design-system/primitives/button";
 import { DateRangePicker } from "@/design-system/primitives/date-range-picker";
@@ -34,10 +34,16 @@ import { ToggleChip } from "@/design-system/primitives/chip";
 import { DestinationCombobox } from "@/features/destinations/DestinationCombobox";
 import { placeLabel } from "@/features/destinations/place-label";
 import { useCoverageCheck } from "@/features/destinations/useCoverageCheck";
-import { apiFetch } from "@/lib/api/client";
-import type { Trip, TripCreate } from "@/lib/api/generated";
+import { ApiError, apiFetch } from "@/lib/api/client";
+import { ErrorState } from "@/design-system/primitives/states";
+import { useTrip } from "./useTrips";
+import type { PreferencesRead, Trip, TripCreate } from "@/lib/api/generated";
+import { PageLoading } from "@/app/PageLoading";
+import { formFromPreferences, usePreferences } from "@/features/preferences/preferences";
 
+import { BudgetSuggestion } from "./BudgetSuggestion";
 import { ChoiceChips } from "./ChoiceChips";
+import { prefillFrom } from "./handoff";
 import {
   CURRENCIES,
   INTERESTS,
@@ -61,21 +67,21 @@ import {
   STYLE_LABEL,
   TRANSPORT_LABEL,
   byControl,
+  editBody,
+  formFromTrip,
+  localDate,
   serverFieldErrors,
   toRequest,
   tripDays,
   type FormControl,
+  type OwnCosts,
   type TripForm,
+  takesOwnCosts,
 } from "./trip-form";
 import { TripSummary } from "./TripSummary";
+import { useMaxDays } from "./useTripLimits";
 
 const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
-
-/** "2026-12-17" → a local Date for the calendar. */
-function localDate(iso: string): Date {
-  const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
-  return new Date(y, m - 1, d);
-}
 
 function Section({
   title,
@@ -145,15 +151,120 @@ function Field({
   );
 }
 
+const OWN_COSTS: { key: keyof OwnCosts; label: string; hint: string }[] = [
+  { key: "stay", label: "Stay per night", hint: "For everyone, all rooms together" },
+  { key: "food", label: "Food per person per day", hint: "Each traveller" },
+  { key: "transport", label: "Local transport per day", hint: "For everyone" },
+];
+
+/**
+ * TRIP-09 (T-214): a place we have no prices for can still get a budget, from the
+ * traveller's own figures. Each is optional; the budget marks them "Your estimate" and
+ * leaves entry fees unknown, never guessed.
+ */
+function OwnCostFields({
+  costs,
+  currency,
+  error,
+  onChange,
+}: {
+  costs: OwnCosts;
+  currency: Currency;
+  error: string | undefined;
+  onChange: (costs: OwnCosts) => void;
+}) {
+  const id = useId();
+  return (
+    <fieldset
+      data-control="costs"
+      aria-describedby={[`${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ")}
+      className="flex flex-col gap-3 rounded-card border border-line p-4"
+    >
+      <legend className="px-1 text-body font-medium text-ink-900">Your own cost estimates (optional)</legend>
+      <p id={`${id}-hint`} className="text-small text-ink-600">
+        We have no prices for this place. Add what you expect to spend, in {currency}, and the budget will add it
+        up, marked as your estimate. Leave any blank to show it as unknown.
+      </p>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {OWN_COSTS.map(({ key, label, hint }) => (
+          <div key={key} className="flex flex-col gap-1">
+            <Label htmlFor={`${id}-${key}`}>{label}</Label>
+            <Input
+              id={`${id}-${key}`}
+              inputMode="decimal"
+              value={costs[key]}
+              onChange={(e) => onChange({ ...costs, [key]: e.target.value })}
+              aria-describedby={`${id}-${key}-hint`}
+              aria-invalid={error ? true : undefined}
+              className="h-11 tabular"
+              autoComplete="off"
+            />
+            <p id={`${id}-${key}-hint`} className="text-caption text-ink-600">
+              {hint}
+            </p>
+          </div>
+        ))}
+      </div>
+      {error && (
+        <p id={`${id}-error`} className="text-small text-coral-700">
+          {error}
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
 /**
  * S5 Create trip (T-110, TRIP-01, TRIP-02). One page in three sections with a live
  * summary: a sticky card on wide screens, a bottom sheet on phones. The form checks the
  * same rules as the API before sending, and shows the API's field errors if it disagrees.
+ *
+ * It starts from the user's saved preferences (PREF-03, T-106), so it waits for them.
+ * If they can't be read, the form starts from its own defaults.
  */
 export function CreateTripPage() {
-  const [form, setForm] = useState<TripForm>(EMPTY_FORM);
+  const preferences = usePreferences();
+  if (preferences.isPending) return <PageLoading />;
+  return <CreateTripForm preferences={preferences.data?.saved_at ? preferences.data : null} />;
+}
+
+/**
+ * Edit a saved trip's details (TRIP-05, T-210): the same form and rules, starting from
+ * the trip. Changing what a plan was made from marks the plan out of date (the API
+ * decides, from what actually changed).
+ */
+export function EditTripPage() {
+  const { tripId = "" } = useParams();
+  const trip = useTrip(tripId);
+  if (trip.isPending) return <PageLoading />;
+  if (!trip.data) {
+    const notFound = trip.error instanceof ApiError && trip.error.status === 404;
+    return (
+      <main id="main" className="mx-auto max-w-3xl px-6 py-10 outline-none">
+        <ErrorState
+          title={notFound ? "We couldn't find this trip" : "We couldn't load this trip"}
+          description={notFound ? undefined : "Please try again in a moment."}
+          requestId={trip.error instanceof ApiError ? trip.error.requestId : null}
+        />
+      </main>
+    );
+  }
+  return <CreateTripForm preferences={null} editing={trip.data} />;
+}
+
+function CreateTripForm({ preferences, editing }: { preferences: PreferencesRead | null; editing?: Trip }) {
+  const [params] = useSearchParams();
+  // A search handed over from the landing page (S1, T-132), or ?destination= from a suggestion.
+  // It wins over saved preferences: it's what the user just asked for.
+  const [handoff] = useState(() => prefillFrom(params));
+  const [form, setForm] = useState<TripForm>(() =>
+    editing
+      ? formFromTrip(editing)
+      : { ...EMPTY_FORM, ...formFromPreferences(preferences ?? undefined), ...handoff.form },
+  );
   // TRIP-08: the picked place's Map-only / Insufficient tier, counted by the API (T-134).
   const coverage = useCoverageCheck(form.destination);
+  const maxDays = useMaxDays(); // 7, or 14 with long trips on (TRIP-10, T-215)
   const shown: TripForm = { ...form, destination: coverage.place };
   const [submitted, setSubmitted] = useState(false);
   const [serverErrors, setServerErrors] = useState<
@@ -161,8 +272,7 @@ export function CreateTripPage() {
   >({});
   const formRef = useRef<HTMLFormElement>(null);
   const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const suggested = params.get("destination")?.slice(0, 100) ?? undefined;
+  const suggested = handoff.query;
   const queryClient = useQueryClient();
   const ids = {
     origin: useId(),
@@ -178,9 +288,21 @@ export function CreateTripPage() {
 
   const save = useMutation({
     mutationFn: (body: TripCreate) =>
-      apiFetch<Trip>("/trips", { method: "POST", body: JSON.stringify(body) }),
+      editing
+        ? apiFetch<Trip>(`/trips/${editing.id}`, { method: "PATCH", body: JSON.stringify(editBody(body, editing)) })
+        : apiFetch<Trip>("/trips", { method: "POST", body: JSON.stringify(body) }),
     onSuccess: (trip) => {
       void queryClient.invalidateQueries({ queryKey: ["trips"] });
+      if (editing) {
+        queryClient.setQueryData(["trip", trip.id], trip);
+        toast.success(
+          trip.out_of_date && !editing.out_of_date
+            ? "Trip details saved. The plan was made before this change: plan again to match it."
+            : "Trip details saved.",
+        );
+        navigate(`/trips/${trip.id}`);
+        return;
+      }
       toast.success(`Trip to ${trip.destination.name} saved as a draft.`);
       navigate("/dashboard");
     },
@@ -196,7 +318,7 @@ export function CreateTripPage() {
 
   // Errors appear after the first try to save, then follow every change.
   const clientErrors = submitted
-    ? byControl(toRequest(form, new Date()).errors)
+    ? byControl(toRequest(form, new Date(), takesOwnCosts(shown.destination), maxDays).errors)
     : {};
   const errors = { ...serverErrors, ...clientErrors };
   const errorCount = Object.keys(errors).length;
@@ -228,7 +350,7 @@ export function CreateTripPage() {
     event.preventDefault();
     setSubmitted(true);
     setServerErrors({});
-    const { body, errors: found } = toRequest(form, new Date());
+    const { body, errors: found } = toRequest(form, new Date(), takesOwnCosts(shown.destination), maxDays);
     if (Object.keys(found).length) {
       focusFirst(byControl(found));
       return;
@@ -250,27 +372,34 @@ export function CreateTripPage() {
       className="w-full"
       loading={save.isPending}
     >
-      Save trip
+      {editing ? "Save changes" : "Save trip"}
     </Button>
   );
 
   return (
-    <div className="min-h-screen pb-28 lg:pb-0">
+    <div className="min-h-screen">
       <header className="flex items-center gap-4 border-b border-line bg-surface px-6 py-4">
         <Button variant="ghost" size="sm" asChild>
-          <Link to="/dashboard">
+          <Link to={editing ? `/trips/${editing.id}` : "/dashboard"}>
             <ArrowLeft aria-hidden="true" />
-            Dashboard
+            {editing ? "Back to the trip" : "Dashboard"}
           </Link>
         </Button>
         <span className="font-display text-h3 text-ink-900">Travelmet AI</span>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        <h1 className="font-display text-h1 text-ink-900">Plan a trip</h1>
+      <main id="main" className="outline-none mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        <h1 className="font-display text-h1 text-ink-900">{editing ? "Edit your trip" : "Plan a trip"}</h1>
         <p className="mt-2 text-ink-600">
-          Tell us the basics. You'll review the plan before anything is final.
+          {editing
+            ? "Changing the destination, dates, travellers or budget marks the current plan out of date."
+            : "Tell us the basics. You'll review the plan before anything is final."}
         </p>
+        {preferences && (
+          <p className="mt-2 text-small text-ink-600">
+            Started from your saved preferences. Changes here apply to this trip only.
+          </p>
+        )}
 
         {submitted && errorCount > 0 && (
           <p
@@ -313,7 +442,7 @@ export function CreateTripPage() {
                 control="dates"
                 label="Dates"
                 labelId={ids.dates}
-                hint={`${LIMITS.minDays} to ${LIMITS.maxDays} days. Dates follow the destination's calendar.`}
+                hint={`${LIMITS.minDays} to ${maxDays} days. Dates follow the destination's calendar.`}
                 error={errors.dates}
               >
                 {(describedBy) => (
@@ -409,6 +538,22 @@ export function CreateTripPage() {
                   </div>
                 )}
               </Field>
+              <BudgetSuggestion
+                band={preferences?.budget_band}
+                form={shown}
+                onUse={(budget, currency) => {
+                  update("currency", currency);
+                  update("budget", budget);
+                }}
+              />
+              {takesOwnCosts(shown.destination) && (
+                <OwnCostFields
+                  costs={form.costs}
+                  currency={form.currency}
+                  error={errors.costs}
+                  onChange={(costs) => update("costs", costs)}
+                />
+              )}
             </Section>
 
             <Section step={3} title="Style & interests">
@@ -563,42 +708,43 @@ export function CreateTripPage() {
             </div>
           </aside>
         </div>
-      </main>
 
-      {/* Phones and tablets: a bar at the bottom opens the summary as a sheet. */}
-      <div className="fixed inset-x-0 bottom-0 z-10 flex items-center gap-3 border-t border-line bg-surface px-4 py-3 lg:hidden">
-        <p className="min-w-0 flex-1 truncate text-small text-ink-900">
-          {form.destination
-            ? placeLabel(form.destination)
-            : "No destination yet"}
-          {days ? ` · ${days} ${days === 1 ? "day" : "days"}` : ""}
-        </p>
-        <Drawer>
-          <DrawerTrigger asChild>
-            <Button variant="secondary">Review</Button>
-          </DrawerTrigger>
-          <DrawerContent>
-            <DrawerHeader>
-              <DrawerTitle>Your trip</DrawerTitle>
-              <DrawerDescription>
-                Check the details before saving.
-              </DrawerDescription>
-            </DrawerHeader>
-            <div className="max-h-[60vh] overflow-y-auto px-4">
-              <TripSummary form={shown} checkingCoverage={coverage.checking} />
-            </div>
-            <DrawerFooter>{submitButton}</DrawerFooter>
-          </DrawerContent>
-        </Drawer>
-        <Button
-          type="submit"
-          form="create-trip"
-          loading={save.isPending}
-          className="shrink-0"
-        >
-          Save
-        </Button>
-      </div>
+        {/* Phones and tablets: a bar at the bottom opens the summary as a sheet. Sticky,
+            not fixed, so the page's fade-and-rise can't carry it away (T-405). */}
+        <div className="sticky bottom-0 z-10 -mx-4 -mb-8 mt-8 flex items-center gap-3 border-t border-line bg-surface px-4 py-3 sm:-mx-6 sm:px-6 lg:hidden">
+          <p className="min-w-0 flex-1 truncate text-small text-ink-900">
+            {form.destination
+              ? placeLabel(form.destination)
+              : "No destination yet"}
+            {days ? ` · ${days} ${days === 1 ? "day" : "days"}` : ""}
+          </p>
+          <Drawer>
+            <DrawerTrigger asChild>
+              <Button variant="secondary">Review</Button>
+            </DrawerTrigger>
+            <DrawerContent>
+              <DrawerHeader>
+                <DrawerTitle>Your trip</DrawerTitle>
+                <DrawerDescription>
+                  Check the details before saving.
+                </DrawerDescription>
+              </DrawerHeader>
+              <div className="max-h-[60vh] overflow-y-auto px-4">
+                <TripSummary form={shown} checkingCoverage={coverage.checking} />
+              </div>
+              <DrawerFooter>{submitButton}</DrawerFooter>
+            </DrawerContent>
+          </Drawer>
+          <Button
+            type="submit"
+            form="create-trip"
+            loading={save.isPending}
+            className="shrink-0"
+          >
+            Save
+          </Button>
+        </div>
+      </main>
     </div>
   );
 }

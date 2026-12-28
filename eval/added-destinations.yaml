@@ -1,0 +1,84 @@
+# The added destinations' cases (§8.8 step 4, T-413): E34–E39, three for each
+# destination added after launch through §8.8, Mumbai and Bangkok.
+#
+# Not part of §19.2's dataset (eval/cases.yaml), so the M2 baseline stays comparable.
+# They run like the quality suite (the configured model, recorded data, 3 runs each),
+# only with `run_eval.py --suite added`, and only once a person has marked the
+# destination Curated (§8.8 step 5). Until then the runner skips them: the planner
+# treats the destination as Map-only and plans it without prices.
+#
+# Same rules and defaults as eval/cases.yaml.
+
+defaults:
+  style: cultural
+  stay_tier: mid_range
+  transport: mixed
+  start_in_days: 30
+
+cases:
+  # --- Mumbai -------------------------------------------------------------------------
+  - id: E34
+    destination: {slug: mumbai}
+    days: 3
+    travellers: 2
+    budget: moderate
+    interests: [history, food]
+    pace: balanced
+    scenario: Added destination, baseline happy path
+    expect: {status: [proposed], within_budget: true}
+
+  - id: E35
+    destination: {slug: mumbai}
+    days: 4
+    travellers: 4
+    budget: moderate
+    interests: [nature, culture]
+    pace: relaxed
+    style: family
+    scenario: Family, room calculation
+    expect: {status: [proposed], rooms: 2}
+
+  - id: E36
+    destination: {slug: mumbai}
+    days: 2
+    travellers: 1
+    budget: tight
+    interests: [food]
+    pace: packed
+    style: budget
+    stay_tier: budget
+    transport: public_transit
+    scenario: Tight budget, public transport
+    expect: {status: [proposed, needs_review], explained: true}
+
+  # --- Bangkok ------------------------------------------------------------------------
+  - id: E37
+    destination: {slug: bangkok}
+    days: 3
+    travellers: 2
+    budget: moderate
+    currency: INR
+    interests: [food, culture]
+    pace: balanced
+    scenario: International, FX to INR
+    expect: {fx_stored: true}
+
+  - id: E38
+    destination: {slug: bangkok}
+    days: 2
+    travellers: 2
+    budget: moderate
+    interests: [history, culture]
+    pace: balanced
+    scenario: Ticketed palace and temples
+    expect: {fees_from_curated: true}
+
+  - id: E39
+    destination: {slug: bangkok}
+    days: 5
+    travellers: 3
+    budget: tight
+    interests: [shopping, food]
+    pace: packed
+    scenario: Tight budget forces swaps
+    expect: {status: [proposed], auto_fixed: [budget]}

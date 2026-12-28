@@ -34,9 +34,20 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
+      # Real Redis for the job queue and rate-limit integration tests (T-119).
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
     env:
       APP_ENV: test
       MONGODB_URL: mongodb://localhost:27017
+      REDIS_URL: redis://localhost:6379/0
     steps:
       - uses: actions/checkout@v5
 
@@ -49,20 +60,35 @@ jobs:
       - name: Install
         run: pip install -e ".[dev]"
 
+      # T-412, §16.10: no known advisory in any installed package, the tools included.
+      # A new advisory can fail a commit that changed nothing: see docs/security.md.
+      - name: Dependency audit (pip-audit)
+        run: pip-audit --skip-editable --progress-spinner off
+
       - name: Lint (ruff)
         run: ruff check .
+
+      - name: Format (ruff)
+        run: ruff format --check .
 
       - name: Type check (mypy)
         run: mypy
 
-      - name: Tests (pytest, unit + integration)
-        run: pytest
+      - name: Tests (pytest, unit + integration against MongoDB and Redis)
+        run: pytest --ignore=tests/eval
+
+      # §19.1: fault injection with a fake model and fake services, on every push.
+      - name: Evaluation robustness suite, E19–E30 (T-401)
+        run: pytest tests/eval -v
 
       - name: OpenAPI spec is up to date (T-008)
         run: python scripts/export_openapi.py --check
 
       - name: Destination datasets valid, every value cited (T-116)
         run: python scripts/seed_destinations.py --check
+
+      - name: Demo recordings valid, real approved generations (T-131)
+        run: python scripts/seed_demo.py --check
 
   web:
     name: web (eslint, tsc, vitest)
@@ -82,6 +108,15 @@ jobs:
 
       - name: Install
         run: npm ci
+
+      # T-412, §16.10. What ships to browsers may have no known advisory at all; the
+      # build tools may have none rated high or critical. A new advisory can fail a
+      # commit that changed nothing: see docs/security.md for what to do.
+      - name: Dependency audit, shipped packages (npm audit)
+        run: npm audit --omit=dev --audit-level=low
+
+      - name: Dependency audit, all packages (npm audit)
+        run: npm audit --audit-level=high
 
       # Regenerate from the committed spec; fail if the committed types differ (T-008).
       - name: Generated API types are up to date
@@ -105,3 +140,34 @@ jobs:
 
       - name: Build
         run: npx vite build
+
+      # Headless Chrome (preinstalled on GitHub's Ubuntu runners) opens every P0 screen
+      # of the build at 360 px against a fake API in the page; none may scroll sideways.
+      - name: No horizontal scroll at 360 px, nothing blocked by the CSP (T-407, T-412)
+        run: npm run check:layout
+
+  web-image:
+    name: web image (security headers)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Build the web image
+        run: docker build -t travelmet-web apps/web
+
+      # nginx needs an upstream it can resolve at start. No API runs here: only the
+      # app's own pages and files are checked.
+      - name: Security headers on every page and file (T-412, §16.7)
+        run: |
+          docker run -d --name web -p 127.0.0.1:8080:8080 -e API_UPSTREAM=http://127.0.0.1:9 travelmet-web
+          for i in $(seq 30); do curl -fsS -o /dev/null http://127.0.0.1:8080/ && break; sleep 1; done
+          node apps/web/scripts/check-headers.mjs http://127.0.0.1:8080
+
+      - name: nginx log
+        if: failure()
+        run: docker logs web

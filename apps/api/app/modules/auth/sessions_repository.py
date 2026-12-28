@@ -101,6 +101,15 @@ class RefreshTokenRepository:
         )
         return result.modified_count
 
+    async def revoke_all(self, *, user_id: str, keep_family: str | None = None) -> int:
+        """Every sign-in of this user but `keep_family`: after a password change, the
+        other devices sign in again (AUTH-05); after a reset, all of them (AUTH-06)."""
+        query: Document = {"user_id": user_id, "revoked": False}
+        if keep_family is not None:
+            query["family_id"] = {"$ne": keep_family}
+        result = await self._tokens.update_many(query, {"$set": {"revoked": True}})
+        return result.modified_count
+
 
 def get_refresh_token_repository(db: DbDep) -> RefreshTokenRepository:
     return RefreshTokenRepository(db)

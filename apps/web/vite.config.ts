@@ -5,6 +5,8 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
+import { securityHeaders } from "./scripts/security-headers.mjs";
+
 // Where the dev server forwards API calls. Local: the API on your PC.
 // In Docker Compose the web container sets this to http://api:8000.
 const apiTarget = process.env.API_PROXY_TARGET ?? "http://localhost:8000";
@@ -26,8 +28,17 @@ export default defineConfig({
       "/health": apiTarget,
     },
   },
+  // The production build is served with the web image's security headers, so the
+  // layout check runs every P0 screen under the real CSP (T-412). Not the dev
+  // server: Vite's hot reload needs inline scripts.
+  preview: {
+    headers: securityHeaders(),
+  },
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
+    // The whole suite on a busy machine, or a CI runner, is slower than one file alone:
+    // with src/test/setup.ts's 4 s for findBy/waitFor, a test needs more than 5 s.
+    testTimeout: 15_000,
   },
 });

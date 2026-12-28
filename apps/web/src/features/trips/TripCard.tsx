@@ -1,7 +1,12 @@
 import { CalendarDays, Users, Wallet } from "lucide-react";
+import { Link } from "react-router";
 
+import { CoverageBadge } from "@/design-system/honest-data/CoverageBadge";
 import { Badge } from "@/design-system/primitives/badge";
-import { CoverageBadge } from "@/features/destinations/CoverageBadge";
+import { buttonVariants } from "@/design-system/primitives/button";
+import { useIsDemo } from "@/features/auth/auth-context";
+import { PlanTripButton } from "@/features/planning/PlanTripButton";
+import { planningPath } from "@/features/planning/usePlanning";
 import type { Trip } from "@/lib/api/generated";
 
 import { tripBudget, tripDates } from "./trip-format";
@@ -15,6 +20,7 @@ const STATUS: Record<Trip["status"], { label: string; variant: "sand" | "info" |
 
 /** One trip on the dashboard (S4 TripCard): where, when, who, budget, status and coverage. */
 export function TripCard({ trip }: { trip: Trip }) {
+  const demo = useIsDemo(); // read-only: no planning (T-131)
   const status = STATUS[trip.status];
   const { name, region, country } = trip.destination;
   // City-states ("Singapore, Singapore") need no second line.
@@ -53,6 +59,38 @@ export function TripCard({ trip }: { trip: Trip }) {
       <div className="flex flex-wrap items-center gap-2">
         <CoverageBadge tier={trip.destination.tier} />
         {trip.out_of_date && <Badge variant="warning">Plan out of date</Badge>}
+        {!demo && trip.status === "draft" && trip.group !== "past" && trip.destination.tier !== "insufficient" && (
+          <span className="ml-auto">
+            <PlanTripButton tripId={trip.id} destination={trip.destination.name} />
+          </span>
+        )}
+        {trip.status === "planning" && trip.active_job_id && (
+          <Link
+            to={planningPath(trip.id, trip.active_job_id)}
+            aria-label={`See planning progress for ${trip.destination.name}`}
+            className={buttonVariants({ variant: "secondary", size: "sm", className: "ml-auto" })}
+          >
+            See progress
+          </Link>
+        )}
+        {trip.status === "approved" && trip.approved_version_id && (
+          <Link
+            to={`/trips/${trip.id}`}
+            aria-label={`Open the itinerary for ${trip.destination.name}`}
+            className={buttonVariants({ variant: "secondary", size: "sm", className: "ml-auto" })}
+          >
+            Open itinerary
+          </Link>
+        )}
+        {trip.status === "in_review" && trip.current_version_id && (
+          <Link
+            to={`/trips/${trip.id}/review`}
+            aria-label={`Review the plan for ${trip.destination.name}`}
+            className={buttonVariants({ variant: "secondary", size: "sm", className: "ml-auto" })}
+          >
+            Review plan
+          </Link>
+        )}
       </div>
     </article>
   );

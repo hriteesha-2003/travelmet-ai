@@ -19,6 +19,7 @@ const USER = {
   name: "Asha",
   email: "asha@example.com",
   created_at: "2026-12-01T00:00:00Z",
+  role: "user",
 };
 const session = (token = "access-1", expires_in = 900) => ({
   status: 200,
@@ -174,7 +175,7 @@ describe("register", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
   }
 
-  it("creates the account, signs in and lands on the dashboard", async () => {
+  it("creates the account, signs in, offers onboarding, then lands on the dashboard", async () => {
     const api = fakeApi({
       "POST /auth/refresh": SIGNED_OUT,
       "POST /auth/register": { status: 201, body: USER },
@@ -184,6 +185,9 @@ describe("register", () => {
 
     await fillAndSubmit();
 
+    // S3 (T-106): a few questions first, which can be skipped.
+    expect(await screen.findByRole("heading", { name: "What kind of trips do you enjoy?" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: "Skip for now" }));
     expect(await screen.findByRole("heading", { name: "Hello, Asha" })).toBeInTheDocument();
     const sent = JSON.parse(api.calls.find((c) => c.key === "POST /auth/register")!.init.body as string);
     expect(sent).toEqual({ name: "Asha", email: "asha@example.com", password: "correct horse battery" });

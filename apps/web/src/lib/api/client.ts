@@ -56,13 +56,13 @@ function isErrorEnvelope(body: unknown): body is ErrorEnvelope {
 
 /**
  * Every API call goes to /api/v1 + the path from blueprint §12.2 (e.g. "/auth/register").
- * The dev proxy (vite.config.ts) and nginx (nginx.conf) forward it unchanged.
+ * The dev proxy (vite.config.ts) and nginx (nginx.conf.template) forward it unchanged.
  */
 export const API_BASE = "/api/v1";
 
 async function send(path: string, init: RequestInit): Promise<Response> {
   const headers = new Headers(init.headers);
-  headers.set("Accept", "application/json");
+  if (!headers.has("Accept")) headers.set("Accept", "application/json");
   if (init.body !== undefined && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
@@ -70,7 +70,8 @@ async function send(path: string, init: RequestInit): Promise<Response> {
   return fetch(`${API_BASE}${path}`, { ...init, headers, credentials: "include" });
 }
 
-export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+/** Sends the call; on a 401 asks for a new token once and sends it again. */
+async function authorized(path: string, init: RequestInit): Promise<Response> {
   let response = await send(path, init);
 
   // /auth/* calls never trigger a refresh: a wrong password must not cause a
@@ -82,22 +83,52 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
       response = await send(path, init);
     }
   }
+  return response;
+}
 
+function errorFrom(response: Response, body: unknown): ApiError {
+  const envelope = isErrorEnvelope(body)
+    ? body.error
+    : {
+        code: "network_error",
+        message: "The server could not be reached.",
+        details: {},
+        request_id: response.headers.get("x-request-id"),
+      };
+  return new ApiError(response.status, envelope);
+}
+
+export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await authorized(path, init);
   const body: unknown = await response.json().catch(() => null);
-
-  if (!response.ok) {
-    const envelope = isErrorEnvelope(body)
-      ? body.error
-      : {
-          code: "network_error",
-          message: "The server could not be reached.",
-          details: {},
-          request_id: response.headers.get("x-request-id"),
-        };
-    throw new ApiError(response.status, envelope);
-  }
-
+  if (!response.ok) throw errorFrom(response, body);
   return body as T;
+}
+
+/**
+ * A streamed response (server-sent events, T-126). Same auth and errors as apiFetch;
+ * the caller reads `response.body`. EventSource can't send the bearer token, so
+ * streams are read with fetch (ADR 0012).
+ */
+export async function apiStream(path: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  headers.set("Accept", "text/event-stream");
+  const response = await authorized(path, { ...init, headers });
+  if (!response.ok) throw errorFrom(response, await response.json().catch(() => null));
+  return response;
+}
+
+/**
+ * A file the API sends (the .ics export, T-408). Same auth and errors as apiFetch;
+ * `name` is the file name from its Content-Disposition, when it gives one.
+ */
+export async function apiFile(path: string, init: RequestInit = {}): Promise<{ blob: Blob; name: string | null }> {
+  const headers = new Headers(init.headers);
+  headers.set("Accept", "*/*");
+  const response = await authorized(path, { ...init, headers });
+  if (!response.ok) throw errorFrom(response, await response.json().catch(() => null));
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  return { blob: await response.blob(), name: /filename="([^"]+)"/.exec(disposition)?.[1] ?? null };
 }
 
 /**

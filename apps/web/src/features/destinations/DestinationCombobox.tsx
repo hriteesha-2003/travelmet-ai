@@ -1,16 +1,16 @@
 import { Command as CommandPrimitive } from "cmdk";
 import { Loader2, MapPin, SearchIcon } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 
+import { CoverageBadge } from "@/design-system/honest-data/CoverageBadge";
+import { CoverageBanner } from "@/design-system/honest-data/CoverageBanner";
 import { Button } from "@/design-system/primitives/button";
 import { Label } from "@/design-system/primitives/label";
 import { ApiError } from "@/lib/api/client";
 import type { DestinationSuggestion } from "@/lib/api/generated";
 import { cn } from "@/lib/utils";
 
-import { COVERAGE } from "./coverage";
 import { coverageCounts } from "./coverage-counts";
-import { CoverageBadge } from "./CoverageBadge";
 import { placeLabel } from "./place-label";
 import {
   MIN_QUERY_LENGTH,
@@ -61,6 +61,19 @@ export function DestinationCombobox({
   const waiting = search.settling || search.isFetching;
   const showList = open && !value && typedEnough;
 
+  // cmdk 1.1 always marks its input expanded and pointing at its list, after our own
+  // props, but the list here exists only while shown. Keep the input truthful for
+  // screen readers (WCAG 4.1.2; axe aria-valid-attr-value, T-406).
+  const listId = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    listId.current ??= input.getAttribute("aria-controls");
+    input.setAttribute("aria-expanded", String(showList));
+    if (showList && listId.current) input.setAttribute("aria-controls", listId.current);
+    else input.removeAttribute("aria-controls");
+  });
+
   function pick(place: DestinationSuggestion) {
     onChange(place);
     setText(placeLabel(place));
@@ -73,9 +86,11 @@ export function DestinationCombobox({
     if (value) onChange(null); // typing again means choosing again
   }
 
+  // The API's own words when it says why: an outage, or too many searches (§16.3, T-404).
   const errorMessage =
     search.error instanceof ApiError &&
-    search.error.code === "geocoding_unavailable"
+    (search.error.code === "geocoding_unavailable" ||
+      search.error.code === "rate_limited")
       ? search.error.message
       : "Search isn't working right now. Please try again.";
 
@@ -195,25 +210,14 @@ export function DestinationCombobox({
         </p>
       )}
       {value && (
-        <p
-          id={`${id}-coverage`}
-          aria-live="polite"
-          className="flex flex-wrap items-center gap-2 text-sm text-ink-600"
-        >
+        <div id={`${id}-coverage`} aria-live="polite" className="text-sm text-ink-600">
           {checkingCoverage ? (
             <span>Checking map coverage…</span>
           ) : (
-            <>
-              <CoverageBadge tier={value.coverage.tier} />
-              <span>{COVERAGE[value.coverage.tier].meaning}</span>
-              {coverageCounts(value.coverage) && (
-                <span className="basis-full text-caption">
-                  {coverageCounts(value.coverage)}
-                </span>
-              )}
-            </>
+            // §14: the coverage banner, shown when a trip is created.
+            <CoverageBanner tier={value.coverage.tier} detail={coverageCounts(value.coverage)} />
           )}
-        </p>
+        </div>
       )}
     </div>
   );

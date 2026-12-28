@@ -1,0 +1,167 @@
+# Curated dataset: Bangkok (§8.4, DATA-07). All prices in THB.
+# Values are estimates from the public references below, never live prices.
+#
+# A draft added through §8.8 (T-413). It counts as Map-only until a person has read
+# docs/coverage/bangkok.md and the references below, and set audit.status to passed.
+
+slug: bangkok
+name: Bangkok
+country: Thailand
+country_code: TH
+# Between the old town and Siam. The 10 km area reaches Sukhumvit and Chatuchak, and
+# holds the point a search for "Bangkok" returns.
+centre: {lat: 13.7500, lon: 100.5100}
+radius_km: 10
+currency: THB
+time_zone: Asia/Bangkok
+reviewed_at: 2026-12-26
+reviewer: Travelmet first draft (T-413), awaiting the developer's review
+audit:
+  status: pending
+  audited_on: 2026-12-26
+  report: docs/coverage/bangkok.md
+
+stay:
+  # Tiers mapped to star classes: budget = 3-star, mid_range = 4-star,
+  # premium = 5-star. The averages are published in USD and converted at the ECB
+  # reference rate 1 USD = 33.91 THB (24 Dec 2026). Every average the pages state
+  # counts: low = the lowest, high = the highest, typical = their median.
+  # 3-star: KAYAK 41 and 43, Trip.com 84 (weekdays) and 86 (weekends).
+  # 4-star: KAYAK 67, 84, 86 and 97. 5-star: KAYAK 178, 182 and 206.
+  refs: [kayak-3star, tripcom-3star, kayak-4star, kayak-5star, ecb-usd-thb]
+  note: 4- and 5-star rest on KAYAK alone, whose own pages disagree on 4-star (67 to 97 USD).
+  budget: {per_room_night: {low: 1390.31, typical: 2153.29, high: 2916.26}}
+  mid_range: {per_room_night: {low: 2271.97, typical: 2882.35, high: 3289.27}}
+  premium: {per_room_night: {low: 6035.98, typical: 6171.62, high: 6985.46}}
+
+meals:
+  # Per person, per meal. budget = "meal at an inexpensive restaurant";
+  # mid_range = half of "meal for two at a mid-range restaurant (three courses)".
+  refs: [numbeo]
+  budget:
+    breakfast: {unavailable: no_public_source}
+    lunch: {low: 60, typical: 100, high: 250}
+    dinner: {low: 60, typical: 100, high: 250}
+  mid_range:
+    breakfast: {unavailable: no_public_source}
+    lunch: {low: 399.50, typical: 600, high: 1250}
+    dinner: {low: 399.50, typical: 600, high: 1250}
+  premium:
+    breakfast: {unavailable: no_public_source}
+    lunch: {unavailable: no_public_source}
+    dinner: {unavailable: no_public_source}
+
+transport:
+  taxi:
+    # Meter fare since 13 Jan 2023: 35 for the first km in a regular taxi, 40 in a
+    # large one; then 6.50 a km to 10 km and 7.00 a km from 10 to 20 km. Numbeo's
+    # "taxi 1 km" (40) is far above the meter's per-km rate, so it isn't used; its
+    # taxi start (35) is.
+    refs: [th-taxi-fares-2023, th-taxi-proposal-2026, numbeo]
+    base: {low: 35, typical: 35, high: 40}
+    base_km: 1
+    per_km: {low: 6.50, typical: 6.50, high: 7.00}
+  transit:
+    # MRT Blue Line 17-44 from 3 Jul 2026; Numbeo's one-way ticket is 39 (25-61).
+    # No day pass: the BTS one covers the Skytrain only.
+    refs: [mrt-blue-fares-2026, numbeo]
+    per_ride: {low: 17, typical: 39, high: 61}
+
+fees:
+  # domestic = Thai nationals; foreign = everyone else. No fee is given for Wat Arun:
+  # its site didn't answer, and the only notice that could be read (100 from June
+  # 2020) is likely out of date.
+  - name: Grand Palace and Wat Phra Kaew
+    osm_ids: [osm:way/23482754, osm:way/230010054, osm:way/82542417]
+    refs: [grand-palace]
+    note: >-
+      One ticket covers the palace, Wat Phra Kaew and the Queen Sirikit Museum of
+      Textiles. Free for Thai nationals, who show their ID card.
+    domestic: 0
+    foreign: 500
+  - name: Wat Pho
+    osm_ids: [osm:relation/11169995]
+    refs: [wat-pho, wat-pho-th]
+    note: The temple's Thai page says foreign visitors buy a 300 ticket; neither page gives a rate for Thai visitors.
+    domestic: {unavailable: no_public_source}
+    foreign: 300
+  - name: Jim Thompson House
+    osm_ids: [osm:way/341577338, osm:way/341577340]
+    refs: [jim-thompson-house]
+    note: One price for every visitor; ages 10-21 pay 150 with ID, and children under 10 enter free.
+    domestic: 250
+    foreign: 250
+  - name: Bangkok National Museum
+    osm_ids: [osm:relation/20505832]
+    refs: [national-museum-bangkok]
+    note: The guide gives the fee for foreign visitors only.
+    domestic: {unavailable: no_public_source}
+    foreign: 240
+
+refs:
+  - id: kayak-3star
+    url: https://www.kayak.com/Bangkok-Hotels_3-stars.Hts.26166.hotel.ksp
+    accessed: 2026-12-26
+    supports: >-
+      3-star average 41 USD a night (43 in the FAQ; 41 on weeknights and 43 at
+      weekends over the last two weeks).
+  - id: tripcom-3star
+    url: https://us.trip.com/hotels/star3/city/th/bangkok.html
+    accessed: 2026-12-26
+    supports: 3-star average 84 USD on weekdays and 86 USD at weekends (1,529 hotels listed).
+  - id: kayak-4star
+    url: https://www.kayak.com/Bangkok-Hotels_4-stars.Hfos.26166.hotel.ksp
+    accessed: 2026-12-26
+    supports: >-
+      4-star average 97 USD a night (67 in the FAQ; 86 on weeknights and 84 at
+      weekends over the last two weeks).
+  - id: kayak-5star
+    url: https://www.kayak.com/Bangkok-Hotels_5-stars.Hfs.26166.hotel.ksp
+    accessed: 2026-12-26
+    supports: 5-star average 206 USD a night (182 on weeknights and 178 at weekends over the last two weeks).
+  - id: ecb-usd-thb
+    url: https://api.frankfurter.dev/v1/latest?base=USD&symbols=THB
+    accessed: 2026-12-26
+    supports: ECB reference rate 1 USD = 33.91 THB on 24 Dec 2026, used to convert USD hotel prices.
+  - id: numbeo
+    url: https://www.numbeo.com/cost-of-living/in/Bangkok
+    accessed: 2026-12-26
+    supports: >-
+      Meal prices, taxi start and one-way local ticket (crowd-sourced; page
+      updated 22 Dec 2026, 1,559 entries).
+  - id: th-taxi-fares-2023
+    url: https://thailand.go.th/event-detail/009_127
+    accessed: 2026-12-26
+    supports: >-
+      Taxi meter fares from 13 Jan 2023: first km 35 (small taxis) or 40 (large
+      taxis); 6.50 per km to 10 km and 7.00 per km from 10 to 20 km.
+  - id: th-taxi-proposal-2026
+    url: https://www.nationthailand.com/news/general/40072955
+    accessed: 2026-12-26
+    supports: On 31 Oct 2026, fares set by vehicle size were still a proposal needing Cabinet consideration.
+  - id: mrt-blue-fares-2026
+    url: https://www.thaipbs.or.th/verify/en/content/13302
+    accessed: 2026-12-26
+    supports: MRT Blue Line fares 17 to 44 from 3 Jul 2026 (Royal Gazette, confirmed by MRTA).
+  - id: grand-palace
+    url: https://www.royalgrandpalace.th/en/buy-ticket
+    accessed: 2026-12-26
+    supports: >-
+      500 for foreigners, including Wat Phra Kaew and the Queen Sirikit Museum of
+      Textiles; free for Thai people.
+  - id: wat-pho
+    url: https://www.watpho.com/en/contact/plan
+    accessed: 2026-12-26
+    supports: Admission fee 300; children under 120 cm enter free.
+  - id: wat-pho-th
+    url: https://www.watpho.com/th/contact/plan
+    accessed: 2026-12-26
+    supports: Foreign visitors must buy an entry ticket, 300 each (Thai page).
+  - id: jim-thompson-house
+    url: https://jimthompsonhouse.org/
+    accessed: 2026-12-26
+    supports: Adult 250, ages 10-21 150 (ID required), children under 10 free.
+  - id: national-museum-bangkok
+    url: https://www.inyourpocket.com/thailand/bangkok/venues/bangkok-national-museum
+    accessed: 2026-12-26
+    supports: Entry 240 for foreign visitors.

@@ -18,6 +18,7 @@ from functools import lru_cache
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.modules.auth.passwords import hash_password, verify_password_async
+from app.modules.auth.permissions import DEMO_EMAIL
 from app.modules.auth.repository import UserRecord, UserRepository
 from app.modules.auth.schemas import UserPublic
 from app.modules.auth.sessions_repository import RefreshTokenRepository
@@ -73,7 +74,9 @@ async def _issue(
         access_token=access_token,
         expires_in=settings.access_token_ttl_s,
         refresh_token=refresh_token,
-        user=UserPublic(id=user.id, name=user.name, email=user.email, created_at=user.created_at),
+        user=UserPublic(
+            id=user.id, name=user.name, email=user.email, created_at=user.created_at, role=user.role
+        ),
     )
 
 
@@ -97,10 +100,37 @@ async def login(
     if not await verify_password_async(user.password_hash, password):
         logger.info("login_failed", extra={"user_id": user.id})
         raise invalid_credentials()
+    if user.role == "demo":
+        # Its password is random and unknown, but the demo opens only by POST /auth/demo.
+        logger.info("login_failed", extra={"user_id": user.id})
+        raise invalid_credentials()
 
     family_id = uuid.uuid4().hex
     session = await _issue(tokens, settings, user, family_id, now)
     logger.info("login_succeeded", extra={"user_id": user.id, "family_id": family_id})
+    return session
+
+
+async def demo_login(
+    users: UserRepository,
+    tokens: RefreshTokenRepository,
+    settings: Settings,
+    *,
+    now: datetime | None = None,
+) -> IssuedSession:
+    """Sign in to the read-only demo account in one click (DISC-04, T-131).
+
+    503 `demo_unavailable` when `scripts/seed_demo.py` hasn't run, or the account at
+    the demo address isn't the demo one.
+    """
+    now = now or utcnow()
+    user = await users.get_by_email(DEMO_EMAIL)
+    if user is None or user.role != "demo":
+        logger.warning("demo_unavailable", extra={"seeded": user is not None})
+        raise AppError(503, "demo_unavailable", "The demo isn't available right now.")
+    family_id = uuid.uuid4().hex
+    session = await _issue(tokens, settings, user, family_id, now)
+    logger.info("demo_login", extra={"user_id": user.id, "family_id": family_id})
     return session
 
 

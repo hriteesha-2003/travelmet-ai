@@ -74,7 +74,9 @@ describe("the contract and these rules agree", () => {
   });
 
   it("uses the same limits", () => {
-    expect([trip.days.minimum, trip.days.maximum]).toEqual([LIMITS.minDays, LIMITS.maxDays]);
+    // The schema allows the hard cap (TRIP-10); the server applies 7 unless long trips are
+    // on, and says which at GET /trips/limits (T-215).
+    expect([trip.days.minimum, trip.days.maximum]).toEqual([LIMITS.minDays, LIMITS.longestDays]);
     expect([trip.travellers.minimum, trip.travellers.maximum]).toEqual([
       LIMITS.minTravellers,
       LIMITS.maxTravellers,

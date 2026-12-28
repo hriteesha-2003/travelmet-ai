@@ -1,0 +1,130 @@
+# Curated dataset: Mumbai (§8.4, DATA-07). All prices in INR.
+# Values are estimates from the public references below, never live prices.
+#
+# A draft added through §8.8 (T-413). It counts as Map-only until a person has read
+# docs/coverage/mumbai.md and the references below, and set audit.status to passed.
+
+slug: mumbai
+name: Mumbai
+country: India
+country_code: IN
+# The middle of the island city (Parel). The 10 km area reaches Colaba in the south
+# and Bandra in the north, and holds the point a search for "Mumbai" returns.
+centre: {lat: 18.9850, lon: 72.8400}
+radius_km: 10
+currency: INR
+time_zone: Asia/Kolkata
+reviewed_at: 2026-12-26
+reviewer: Travelmet first draft (T-413), awaiting the developer's review
+audit:
+  status: pending
+  audited_on: 2026-12-26
+  report: docs/coverage/mumbai.md
+
+stay:
+  # Tiers mapped to star classes: budget = 3-star, mid_range = 4-star,
+  # premium = 5-star. Average nightly price per room from two aggregators:
+  # low = the lower average, high = the higher, typical = their median.
+  # KAYAK shows the same 4- and 5-star figures as HotelsCombined (one group),
+  # so it confirms them but isn't counted again.
+  refs: [cleartrip-hotels, hotelscombined-hotels, kayak-hotels]
+  budget: {per_room_night: {low: 2457, typical: 3453.50, high: 4450}}
+  mid_range: {per_room_night: {low: 8329, typical: 9798.50, high: 11268}}
+  premium: {per_room_night: {low: 13341, typical: 24791, high: 36241}}
+
+meals:
+  # Per person, per meal. budget = "meal at an inexpensive restaurant";
+  # mid_range = half of "meal for two at a mid-range restaurant (three courses)".
+  refs: [numbeo]
+  budget:
+    breakfast: {unavailable: no_public_source}
+    lunch: {low: 250, typical: 500, high: 1000}
+    dinner: {low: 250, typical: 500, high: 1000}
+  mid_range:
+    breakfast: {unavailable: no_public_source}
+    lunch: {low: 750, typical: 1125, high: 2500}
+    dinner: {low: 750, typical: 1125, high: 2500}
+  premium:
+    breakfast: {unavailable: no_public_source}
+    lunch: {unavailable: no_public_source}
+    dinner: {unavailable: no_public_source}
+
+transport:
+  taxi:
+    # Black-and-yellow taxi meter fare from 1 Sep 2026: 33 for the first 1.5 km,
+    # then 21.90 a km. Numbeo's crowd figures (start 33, 30 a km) give the typical
+    # and high end.
+    refs: [mumbai-taxi-fares-2026, numbeo]
+    base: {low: 33, typical: 33, high: 38}
+    base_km: 1.5
+    per_km: {low: 21.90, typical: 30, high: 40}
+  transit:
+    # BEST buses from 10 (non-AC, up to 5 km) and Metro Line 3 from 10 (up to 3 km);
+    # Numbeo's one-way ticket is 20 (10-40). No day pass: BEST's covers buses only.
+    refs: [best-fares-2025, mumbai-metro-3-fares, numbeo]
+    per_ride: {low: 10, typical: 20, high: 40}
+  # No auto-rickshaw fare: autos may not ply south of Bandra and Sion, which is most
+  # of this area.
+
+fees:
+  # domestic = Indian visitors. No fee is given for the Chhatrapati Shivaji Maharaj
+  # Vastu Sangrahalaya: its site shows prices only in a browser, and travel sites
+  # disagree on them. Nor for the Dr. Bhau Daji Lad Museum (travel sites disagree)
+  # or the Taraporewala Aquarium (no source found). The budget counts those visits
+  # as unknown.
+  - name: Nehru Science Centre
+    osm_ids: [osm:way/979386029]
+    refs: [nehru-science-centre]
+    note: One general rate, with no separate rate for foreign visitors; groups of 15 or more pay 80.
+    domestic: 100
+    foreign: 100
+  - name: Veermata Jijabai Bhosale Zoo (Rani Baug)
+    osm_ids: [osm:way/112796885]
+    refs: [byculla-zoo-2026]
+    note: The guide gives the adult price as approximate, and no rate for foreign visitors.
+    domestic: 60
+    foreign: {unavailable: no_public_source}
+
+refs:
+  - id: cleartrip-hotels
+    url: https://www.cleartrip.com/hotels/india/mumbai
+    accessed: 2026-12-26
+    supports: Average nightly price by star class (3-star 4,450; 4-star 8,329; 5-star 13,341).
+  - id: hotelscombined-hotels
+    url: https://www.hotelscombined.in/Place/Mumbai.htm
+    accessed: 2026-12-26
+    supports: >-
+      Year-round average nightly price by star class (3-star 2,457; 4-star 11,268;
+      5-star 36,241); price data updated 25 Dec 2026.
+  - id: kayak-hotels
+    url: https://www.kayak.co.in/Mumbai-Hotels.31288.hotel.ksp
+    accessed: 2026-12-26
+    supports: >-
+      Around 11,266 a night for a 4-star hotel and 36,234 for a 5-star: the same
+      figures as HotelsCombined, of the same group.
+  - id: numbeo
+    url: https://www.numbeo.com/cost-of-living/in/Mumbai
+    accessed: 2026-12-26
+    supports: >-
+      Meal prices, taxi start and per-km tariff and one-way local ticket
+      (crowd-sourced; page updated 24 Dec 2026, 2,002 entries).
+  - id: mumbai-taxi-fares-2026
+    url: https://www.businesstoday.in/india/story/mumbai-taxi-auto-fares-rise-from-today-check-revised-per-km-rates-minimum-fare-552417-2026-09-01
+    accessed: 2026-12-26
+    supports: Taxi fares from 1 Sep 2026 (MMRTA), 33 for the first 1.5 km and 21.90 per km after it.
+  - id: best-fares-2025
+    url: https://www.freepressjournal.in/mumbai/mumbai-news-best-doubles-minimum-bus-fares-from-may-9-non-ac-starts-at-10-ac-at-12-toll-and-pass-revisions-announced
+    accessed: 2026-12-26
+    supports: BEST bus fares from 9 May 2025, 10 (non-AC) and 12 (AC) for up to 5 km.
+  - id: mumbai-metro-3-fares
+    url: https://swarajyamag.com/amp/story/news-brief/pm-modi-inaugurates-final-phase-of-mumbai-metro-line-3-heres-all-the-information-for-commuters
+    accessed: 2026-12-26
+    supports: Metro Line 3 fares, 10 for up to 3 km and 70 for the whole line (Oct 2025).
+  - id: nehru-science-centre
+    url: https://nehrusciencecentre.gov.in/plan-a-visit/ticket-rates/
+    accessed: 2026-12-26
+    supports: Entry ticket to the Science Centre, 100 for general visitors and 80 in groups of 15 or more.
+  - id: byculla-zoo-2026
+    url: https://www.freepressjournal.in/ampstories/photo-gallery/summer-2026-a-guide-to-visiting-mumbais-rani-baug-or-byculla-zoo
+    accessed: 2026-12-26
+    supports: Byculla zoo tickets about 60 for adults and 25 for children (guide of 16 Mar 2026).

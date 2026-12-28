@@ -30,7 +30,7 @@ function RadioCard({
     <RadioGroupPrimitive.Item
       data-slot="radio-card"
       className={cn(
-        "group flex flex-col items-start gap-1 rounded-card border border-line bg-surface p-4 text-left shadow-sm transition-colors duration-(--duration-micro) ease-soft outline-none hover:bg-paper focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        "group flex flex-col items-start gap-1 rounded-card border border-line bg-surface p-4 text-left shadow-sm transition-colors duration-(--duration-micro) ease-soft outline-none hover:bg-paper focus-visible:ring-[3px] focus-visible:ring-ring",
         "data-[state=checked]:border-teal-600 data-[state=checked]:bg-teal-50",
         className
       )}

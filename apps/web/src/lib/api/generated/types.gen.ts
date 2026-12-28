@@ -5,6 +5,75 @@ export type ClientOptions = {
 };
 
 /**
+ * Activity
+ */
+export type Activity = {
+    cost: FactMoney;
+    description?: Description | null;
+    duration_min: FactInt;
+    /**
+     * Id
+     */
+    id: string;
+    leg_from_previous?: Leg | null;
+    /**
+     * Links
+     */
+    links?: Array<Link>;
+    /**
+     * Note
+     */
+    note?: string | null;
+    photo?: Photo | null;
+    /**
+     * Pinned
+     */
+    pinned?: boolean;
+    place: Place;
+    /**
+     * Slot
+     */
+    slot: 'morning' | 'afternoon' | 'evening';
+    /**
+     * Start
+     */
+    start: string;
+    why: Why;
+};
+
+/**
+ * ActivityTarget
+ *
+ * A stop in one version of a plan: stop ids are unique only within a version.
+ */
+export type ActivityTarget = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Type
+     */
+    type: 'activity';
+    /**
+     * Version Id
+     */
+    version_id: string;
+};
+
+/**
+ * BandAmounts
+ *
+ * Each budget band as an amount: the band × the cheapest plan, rounded up to a whole
+ * unit of the currency. Minor units.
+ */
+export type BandAmounts = {
+    generous: FactInt;
+    moderate: FactInt;
+    tight: FactInt;
+};
+
+/**
  * Budget
  */
 export type Budget = {
@@ -18,6 +87,161 @@ export type Budget = {
      * Currency
      */
     currency: 'AUD' | 'BRL' | 'CAD' | 'CHF' | 'CNY' | 'CZK' | 'DKK' | 'EUR' | 'GBP' | 'HKD' | 'HUF' | 'IDR' | 'ILS' | 'INR' | 'ISK' | 'JPY' | 'KRW' | 'MXN' | 'MYR' | 'NOK' | 'NZD' | 'PHP' | 'PLN' | 'RON' | 'SEK' | 'SGD' | 'THB' | 'TRY' | 'USD' | 'ZAR';
+};
+
+/**
+ * BudgetLine
+ *
+ * One §8.5 line (BUD-01, BUD-03). `amount` is unavailable when nothing in the line
+ * has a price; otherwise it is what is known, with `unknown_items` left out.
+ */
+export type BudgetLine = {
+    amount: FactMoney;
+    /**
+     * Category
+     */
+    category: 'stay' | 'food' | 'transport' | 'activities' | 'buffer';
+    /**
+     * Unknown Items
+     */
+    unknown_items: number;
+};
+
+/**
+ * CandidateList
+ */
+export type CandidateList = {
+    /**
+     * Items
+     */
+    items: Array<CandidateRead>;
+    /**
+     * Near
+     */
+    near: string;
+    /**
+     * Reason
+     */
+    reason?: string | null;
+};
+
+/**
+ * CandidateRead
+ */
+export type CandidateRead = {
+    /**
+     * Category
+     */
+    category: 'attraction' | 'food';
+    distance_m: FactInt;
+    duration_min: FactInt;
+    fee?: FactMoney | null;
+    /**
+     * Links
+     */
+    links?: Array<Link>;
+    place: Place;
+    why: Why;
+};
+
+/**
+ * ChangePasswordRequest
+ *
+ * AUTH-05: the current password, then the new one.
+ */
+export type ChangePasswordRequest = {
+    /**
+     * Current Password
+     */
+    current_password: string;
+    /**
+     * New Password
+     */
+    new_password: string;
+};
+
+/**
+ * CheapestPlan
+ *
+ * The cheapest plan a curated destination allows at a stay tier (§19.1, PREF-03):
+ * stay and food, with the 10% buffer, from its cost index, and each budget band as an
+ * amount. The trip form suggests the saved band's. A suggestion, never a price.
+ */
+export type CheapestPlan = {
+    /**
+     * In `currency`'s minor units; unavailable when the dataset has no price
+     */
+    amount_minor: FactInt;
+    /**
+     * Each band × `amount_minor`; unavailable when `amount_minor` is
+     */
+    by_band: BandAmounts;
+    /**
+     * Currency
+     */
+    currency: 'AUD' | 'BRL' | 'CAD' | 'CHF' | 'CNY' | 'CZK' | 'DKK' | 'EUR' | 'GBP' | 'HKD' | 'HUF' | 'IDR' | 'ILS' | 'INR' | 'ISK' | 'JPY' | 'KRW' | 'MXN' | 'MYR' | 'NOK' | 'NZD' | 'PHP' | 'PLN' | 'RON' | 'SEK' | 'SGD' | 'THB' | 'TRY' | 'USD' | 'ZAR';
+    /**
+     * Days
+     */
+    days: number;
+    /**
+     * Slug
+     */
+    slug: string;
+    /**
+     * Stay Tier
+     */
+    stay_tier: 'budget' | 'mid_range' | 'premium';
+    /**
+     * Travellers
+     */
+    travellers: number;
+};
+
+/**
+ * Conversation
+ *
+ * GET /trips/{id}/assistant/messages: the trip's chat, oldest first.
+ */
+export type Conversation = {
+    /**
+     * Messages
+     */
+    messages: Array<Message>;
+    /**
+     * Trip Id
+     */
+    trip_id: string;
+    /**
+     * Updated At
+     */
+    updated_at: string | null;
+};
+
+/**
+ * CostAssumptions
+ *
+ * TRIP-09 (T-214): the traveller's own estimates for a destination we have no
+ * prices for (Map-only), in minor units of the trip's budget currency. Stored and
+ * shown as `user_input` ("Your estimate"); each may be left out.
+ */
+export type CostAssumptions = {
+    /**
+     * Food Per Person Day Minor
+     */
+    food_per_person_day_minor?: number | null;
+    /**
+     * Stay Per Night Minor
+     *
+     * The whole group
+     */
+    stay_per_night_minor?: number | null;
+    /**
+     * Transport Per Day Minor
+     *
+     * The whole group
+     */
+    transport_per_day_minor?: number | null;
 };
 
 /**
@@ -38,6 +262,81 @@ export type Coverage = {
      * Tier
      */
     tier: 'curated' | 'map_only' | 'insufficient' | 'unchecked';
+};
+
+/**
+ * Day
+ */
+export type Day = {
+    /**
+     * Date
+     */
+    date: string;
+    /**
+     * Day
+     */
+    day: number;
+    /**
+     * Notes
+     */
+    notes?: Array<FactStr | Prose>;
+    route?: DayRoute | null;
+    /**
+     * Slots
+     */
+    slots: Array<Activity>;
+    title: Prose;
+    weather: FactWeather;
+};
+
+/**
+ * DayRoute
+ *
+ * The day's line through its stops in order, for the map (MAP-02, T-125).
+ */
+export type DayRoute = {
+    /**
+     * Approximate
+     */
+    approximate: boolean;
+    /**
+     * Coordinates
+     */
+    coordinates: Array<[
+        number,
+        number
+    ]>;
+    source: SourceRef;
+};
+
+/**
+ * DerivedFrom
+ *
+ * The version an edit, restore or assistant change started from (§11.3, T-201).
+ */
+export type DerivedFrom = {
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Version Id
+     */
+    version_id: string;
+};
+
+/**
+ * Description
+ *
+ * About the place (DATA-03): Wikipedia's excerpt or Wikidata's short description,
+ * never edited by the LLM. Its source carries the licence and link (§8.9).
+ */
+export type Description = {
+    source: SourceRef;
+    /**
+     * Text
+     */
+    text: string;
 };
 
 /**
@@ -164,6 +463,155 @@ export type ErrorEnvelope = {
 };
 
 /**
+ * Fact[Money]
+ */
+export type FactMoney = {
+    source: SourceRef;
+    value: Money | null;
+};
+
+/**
+ * Fact[Weather]
+ */
+export type FactWeather = {
+    source: SourceRef;
+    value: Weather | null;
+};
+
+/**
+ * Fact[float]
+ */
+export type FactFloat = {
+    source: SourceRef;
+    /**
+     * Value
+     */
+    value: number | null;
+};
+
+/**
+ * Fact[int]
+ */
+export type FactInt = {
+    source: SourceRef;
+    /**
+     * Value
+     */
+    value: number | null;
+};
+
+/**
+ * Fact[str]
+ */
+export type FactStr = {
+    source: SourceRef;
+    /**
+     * Value
+     */
+    value: string | null;
+};
+
+/**
+ * Feedback
+ */
+export type Feedback = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    place?: RatedPlace | null;
+    /**
+     * Rating
+     */
+    rating: 'up' | 'down';
+    /**
+     * Reason
+     */
+    reason: 'my_interest' | 'good_value' | 'helpful' | 'not_my_interest' | 'too_expensive' | 'too_far' | 'too_rushed' | 'wrong_information' | 'not_helpful' | null;
+    /**
+     * Target
+     */
+    target: ({
+        type: 'activity';
+    } & ActivityTarget) | ({
+        type: 'itinerary';
+    } & ItineraryTarget) | ({
+        type: 'assistant_reply';
+    } & ReplyTarget);
+    /**
+     * Trip Id
+     */
+    trip_id: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * FeedbackList
+ *
+ * The newest ratings first, at most MAX_LISTED.
+ */
+export type FeedbackList = {
+    /**
+     * Items
+     */
+    items: Array<Feedback>;
+};
+
+/**
+ * Fx
+ *
+ * The rate used to convert local prices to the trip currency, with its date (DATA-06).
+ */
+export type Fx = {
+    /**
+     * From
+     */
+    from: 'AUD' | 'BRL' | 'CAD' | 'CHF' | 'CNY' | 'CZK' | 'DKK' | 'EUR' | 'GBP' | 'HKD' | 'HUF' | 'IDR' | 'ILS' | 'INR' | 'ISK' | 'JPY' | 'KRW' | 'MXN' | 'MYR' | 'NOK' | 'NZD' | 'PHP' | 'PLN' | 'RON' | 'SEK' | 'SGD' | 'THB' | 'TRY' | 'USD' | 'ZAR';
+    /**
+     * Rate
+     */
+    rate?: string | null;
+    /**
+     * Rate Date
+     */
+    rate_date?: string | null;
+    source: SourceRef;
+    /**
+     * To
+     */
+    to: 'AUD' | 'BRL' | 'CAD' | 'CHF' | 'CNY' | 'CZK' | 'DKK' | 'EUR' | 'GBP' | 'HKD' | 'HUF' | 'IDR' | 'ILS' | 'INR' | 'ISK' | 'JPY' | 'KRW' | 'MXN' | 'MYR' | 'NOK' | 'NZD' | 'PHP' | 'PLN' | 'RON' | 'SEK' | 'SGD' | 'THB' | 'TRY' | 'USD' | 'ZAR';
+};
+
+/**
+ * Generation
+ */
+export type Generation = {
+    /**
+     * Attempts
+     */
+    attempts: number;
+    /**
+     * Job Id
+     */
+    job_id: string;
+    /**
+     * Model
+     */
+    model: string;
+    /**
+     * Provider
+     */
+    provider: string;
+};
+
+/**
  * HealthResponse
  */
 export type HealthResponse = {
@@ -178,6 +626,399 @@ export type HealthResponse = {
 };
 
 /**
+ * Issue
+ *
+ * A finding from the deterministic critic (§10.4), shown on the review screen.
+ */
+export type Issue = {
+    /**
+     * Check
+     */
+    check: 'invalid_place_id' | 'schema' | 'consistency' | 'duplicate_attraction' | 'budget' | 'schedule_feasibility' | 'excessive_travel' | 'opening_hours' | 'meal_period' | 'why_line';
+    /**
+     * Day
+     */
+    day?: number | null;
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Severity
+     */
+    severity: 'info' | 'warning' | 'critical';
+};
+
+/**
+ * IssueCounts
+ */
+export type IssueCounts = {
+    /**
+     * Critical
+     */
+    critical: number;
+    /**
+     * Info
+     */
+    info: number;
+    /**
+     * Warning
+     */
+    warning: number;
+};
+
+/**
+ * ItineraryBudget
+ *
+ * Totals, all `derived` in Python. Unknown lines are counted, never guessed (§8.5).
+ *
+ * In the trip's currency; in the destination's when there is no rate (§17 "FX
+ * unavailable"), and then `remaining_minor` and `utilisation` are None: the trip's
+ * budget can't be compared with it.
+ */
+export type ItineraryBudget = {
+    /**
+     * Currency
+     */
+    currency: 'AUD' | 'BRL' | 'CAD' | 'CHF' | 'CNY' | 'CZK' | 'DKK' | 'EUR' | 'GBP' | 'HKD' | 'HUF' | 'IDR' | 'ILS' | 'INR' | 'ISK' | 'JPY' | 'KRW' | 'MXN' | 'MYR' | 'NOK' | 'NZD' | 'PHP' | 'PLN' | 'RON' | 'SEK' | 'SGD' | 'THB' | 'TRY' | 'USD' | 'ZAR';
+    /**
+     * High Minor
+     */
+    high_minor: number;
+    /**
+     * Lines
+     */
+    lines?: Array<BudgetLine>;
+    /**
+     * Low Minor
+     */
+    low_minor: number;
+    /**
+     * Per Person Minor
+     */
+    per_person_minor: number;
+    /**
+     * Remaining Minor
+     */
+    remaining_minor: number | null;
+    source?: SourceRef | null;
+    /**
+     * Typical Minor
+     */
+    typical_minor: number;
+    /**
+     * Unknown Items
+     */
+    unknown_items: number;
+    /**
+     * Utilisation
+     */
+    utilisation: number | null;
+};
+
+/**
+ * ItineraryTarget
+ *
+ * A whole plan: one version of it.
+ */
+export type ItineraryTarget = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Type
+     */
+    type: 'itinerary';
+};
+
+/**
+ * Job
+ */
+export type Job = {
+    /**
+     * Attempts
+     */
+    attempts: number;
+    /**
+     * Cancel Requested
+     */
+    cancel_requested?: boolean;
+    /**
+     * Created At
+     */
+    created_at: string;
+    error: JobError | null;
+    /**
+     * Events
+     */
+    events: Array<JobEvent>;
+    /**
+     * Finished At
+     */
+    finished_at: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    result: JobResult | null;
+    /**
+     * Started At
+     */
+    started_at: string | null;
+    /**
+     * Status
+     */
+    status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+    /**
+     * Trip Id
+     */
+    trip_id: string;
+    /**
+     * Type
+     */
+    type: 'generate' | 'resume_review' | 'regenerate' | 'assistant';
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * JobAccepted
+ *
+ * `202` body of `POST /trips/{id}/generate`: poll `GET /jobs/{job_id}`.
+ */
+export type JobAccepted = {
+    /**
+     * Job Id
+     */
+    job_id: string;
+};
+
+/**
+ * JobError
+ */
+export type JobError = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Message
+     */
+    message: string;
+};
+
+/**
+ * JobEvent
+ *
+ * One event, as stored, streamed (SSE `data`) and polled (§13.2).
+ */
+export type JobEvent = {
+    /**
+     * At
+     */
+    at: string;
+    /**
+     * Data
+     */
+    data: {
+        [key: string]: unknown;
+    };
+    /**
+     * Job Id
+     */
+    job_id: string;
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Node
+     */
+    node: string | null;
+    /**
+     * Seq
+     */
+    seq: number;
+    /**
+     * Type
+     */
+    type: 'job.queued' | 'job.started' | 'node.started' | 'node.progress' | 'node.retrying' | 'node.completed' | 'node.failed' | 'job.awaiting_review' | 'job.succeeded' | 'job.failed' | 'job.cancelled' | 'assistant.delta';
+};
+
+/**
+ * JobLlmCalls
+ *
+ * `GET /jobs/{id}/llm-calls`: a job's model calls, oldest first, and their totals.
+ */
+export type JobLlmCalls = {
+    /**
+     * Calls
+     */
+    calls: Array<LlmCallRead>;
+    /**
+     * Job Id
+     */
+    job_id: string;
+    summary: LlmSummary;
+};
+
+/**
+ * JobResult
+ */
+export type JobResult = {
+    /**
+     * Decision
+     */
+    decision?: 'approve' | 'reject' | null;
+    /**
+     * Message Id
+     */
+    message_id?: string | null;
+    /**
+     * Version Id
+     */
+    version_id: string | null;
+};
+
+/**
+ * Leg
+ *
+ * The hop from the previous stop (§8.5, MAP-06).
+ */
+export type Leg = {
+    km: FactFloat;
+    min: FactInt;
+    /**
+     * Mode
+     */
+    mode: 'walk' | 'drive' | 'transit' | 'taxi';
+};
+
+/**
+ * Link
+ */
+export type Link = {
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Url
+     */
+    url: string;
+};
+
+/**
+ * LlmCallRead
+ *
+ * One model call of a job (PLAT-04): what was asked of whom, what it cost, how it
+ * ended. Never the prompt or the answer (§16.6).
+ */
+export type LlmCallRead = {
+    /**
+     * At
+     */
+    at: string;
+    /**
+     * Attempt
+     */
+    attempt: number;
+    /**
+     * Input Tokens
+     */
+    input_tokens: number | null;
+    /**
+     * Kind
+     */
+    kind: 'generate' | 'repair' | 'stream';
+    /**
+     * Latency Ms
+     */
+    latency_ms: number;
+    /**
+     * Model
+     */
+    model: string;
+    /**
+     * Node
+     */
+    node: string;
+    /**
+     * Outcome
+     */
+    outcome: string;
+    /**
+     * Output Tokens
+     */
+    output_tokens: number | null;
+    /**
+     * Provider
+     */
+    provider: string;
+};
+
+/**
+ * LlmSummary
+ */
+export type LlmSummary = {
+    /**
+     * Answered
+     *
+     * Calls the model answered, valid or not
+     */
+    answered: number;
+    /**
+     * Calls
+     */
+    calls: number;
+    /**
+     * Calls Without Tokens
+     *
+     * Calls with no token count: not in the sums
+     */
+    calls_without_tokens: number;
+    /**
+     * Input Tokens
+     *
+     * Input tokens the provider reported, summed
+     */
+    input_tokens: number;
+    /**
+     * Latency Ms
+     *
+     * Time spent in the model's calls, in all
+     */
+    latency_ms: number;
+    /**
+     * Latency P50 Ms
+     *
+     * Median call; None with no calls
+     */
+    latency_p50_ms: number | null;
+    /**
+     * Latency P95 Ms
+     */
+    latency_p95_ms: number | null;
+    /**
+     * Outcomes
+     *
+     * Calls per outcome: ok, invalid_output, …
+     */
+    outcomes: {
+        [key: string]: number;
+    };
+    /**
+     * Output Tokens
+     *
+     * Output tokens the provider reported, summed
+     */
+    output_tokens: number;
+};
+
+/**
  * LoginRequest
  */
 export type LoginRequest = {
@@ -185,6 +1026,168 @@ export type LoginRequest = {
      * Email
      */
     email: string;
+};
+
+/**
+ * Message
+ */
+export type Message = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Failed
+     */
+    failed?: boolean;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Job Id
+     */
+    job_id?: string | null;
+    /**
+     * Notices
+     */
+    notices?: Array<string>;
+    proposal?: Proposal | null;
+    /**
+     * Role
+     */
+    role: 'user' | 'assistant';
+    /**
+     * Text
+     */
+    text: string;
+    /**
+     * Tools
+     */
+    tools?: Array<ToolUse>;
+};
+
+/**
+ * MessageAccepted
+ *
+ * `202`: the question as saved, and the job writing the answer. Follow
+ * `GET /jobs/{job_id}/events`: `assistant.delta` events carry the answer piece by
+ * piece in `data.text`, then `job.succeeded` (or `job.failed`) ends it.
+ */
+export type MessageAccepted = {
+    /**
+     * Job Id
+     */
+    job_id: string;
+    message: Message;
+};
+
+/**
+ * Money
+ *
+ * A price as a range, in minor units. `low <= typical <= high` (§8.5).
+ */
+export type Money = {
+    /**
+     * Currency
+     */
+    currency: 'AUD' | 'BRL' | 'CAD' | 'CHF' | 'CNY' | 'CZK' | 'DKK' | 'EUR' | 'GBP' | 'HKD' | 'HUF' | 'IDR' | 'ILS' | 'INR' | 'ISK' | 'JPY' | 'KRW' | 'MXN' | 'MYR' | 'NOK' | 'NZD' | 'PHP' | 'PLN' | 'RON' | 'SEK' | 'SGD' | 'THB' | 'TRY' | 'USD' | 'ZAR';
+    /**
+     * High Minor
+     */
+    high_minor: number;
+    /**
+     * Low Minor
+     */
+    low_minor: number;
+    /**
+     * Typical Minor
+     */
+    typical_minor: number;
+};
+
+/**
+ * MoveActivity
+ *
+ * T-203: put the stop at `index` (from 0) in day `day`, the same day or another.
+ */
+export type MoveActivity = {
+    /**
+     * Action
+     */
+    action: 'move';
+    /**
+     * Day
+     */
+    day: number;
+    /**
+     * Index
+     */
+    index: number;
+    /**
+     * Revision
+     */
+    revision: number;
+};
+
+/**
+ * PasswordCheck
+ *
+ * The current password, to confirm something that can't be undone (AUTH-07).
+ */
+export type PasswordCheck = {
+    /**
+     * Password
+     */
+    password: string;
+};
+
+/**
+ * Photo
+ *
+ * A Commons photo whose licence is on the allowlist (DATA-11), with its credit.
+ */
+export type Photo = {
+    /**
+     * Author
+     */
+    author: string;
+    /**
+     * File Page
+     */
+    file_page: string;
+    /**
+     * Licence
+     */
+    licence: string;
+    source: SourceRef;
+    /**
+     * Url
+     */
+    url: string;
+};
+
+/**
+ * Place
+ */
+export type Place = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Kind
+     */
+    kind?: string | null;
+    /**
+     * Lat
+     */
+    lat: number;
+    /**
+     * Lon
+     */
+    lon: number;
+    name: FactStr;
 };
 
 /**
@@ -215,6 +1218,252 @@ export type PlaceCounts = {
 };
 
 /**
+ * Preferences
+ *
+ * What the user chose in onboarding or on their profile. Every field is optional:
+ * skipping a question leaves it empty, and the trip form keeps its own default.
+ */
+export type Preferences = {
+    /**
+     * Access Flags
+     */
+    access_flags?: Array<'step_free' | 'limited_walking'>;
+    /**
+     * Budget Band
+     */
+    budget_band?: 'tight' | 'moderate' | 'generous' | null;
+    /**
+     * Interests
+     */
+    interests?: Array<'history' | 'culture' | 'art' | 'food' | 'nature' | 'shopping' | 'photography' | 'nightlife'>;
+    /**
+     * Pace
+     */
+    pace?: 'relaxed' | 'balanced' | 'packed' | null;
+    /**
+     * Stay Tier
+     */
+    stay_tier?: 'budget' | 'mid_range' | 'premium' | null;
+    /**
+     * Styles
+     */
+    styles?: Array<'cultural' | 'foodie' | 'outdoors' | 'budget' | 'family'>;
+    /**
+     * Transport
+     */
+    transport?: 'walking' | 'public_transit' | 'taxi' | 'mixed' | null;
+};
+
+/**
+ * PreferencesRead
+ */
+export type PreferencesRead = {
+    /**
+     * Access Flags
+     */
+    access_flags?: Array<'step_free' | 'limited_walking'>;
+    /**
+     * Budget Band
+     */
+    budget_band?: 'tight' | 'moderate' | 'generous' | null;
+    /**
+     * Interests
+     */
+    interests?: Array<'history' | 'culture' | 'art' | 'food' | 'nature' | 'shopping' | 'photography' | 'nightlife'>;
+    /**
+     * Pace
+     */
+    pace?: 'relaxed' | 'balanced' | 'packed' | null;
+    /**
+     * Saved At
+     *
+     * When they were last saved; null if never
+     */
+    saved_at?: string | null;
+    /**
+     * Stay Tier
+     */
+    stay_tier?: 'budget' | 'mid_range' | 'premium' | null;
+    /**
+     * Styles
+     */
+    styles?: Array<'cultural' | 'foodie' | 'outdoors' | 'budget' | 'family'>;
+    /**
+     * Transport
+     */
+    transport?: 'walking' | 'public_transit' | 'taxi' | 'mixed' | null;
+};
+
+/**
+ * ProfileUpdate
+ *
+ * PREF-05: the name. The email can't be changed in V1.
+ */
+export type ProfileUpdate = {
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * Proposal
+ *
+ * A change the assistant suggests. Nothing changes until the traveller presses
+ * Apply: `POST /trips/{id}/assistant/proposals/{proposal_id}/apply`.
+ */
+export type Proposal = {
+    /**
+     * Applied Version Id
+     */
+    applied_version_id?: string | null;
+    /**
+     * Changes
+     */
+    changes: Array<ProposedEdit>;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Revision
+     */
+    revision: number;
+    /**
+     * Status
+     */
+    status?: 'proposed' | 'applied';
+    /**
+     * Typical After
+     */
+    typical_after?: string | null;
+    /**
+     * Typical Before
+     */
+    typical_before?: string | null;
+    /**
+     * Version Id
+     */
+    version_id: string;
+};
+
+/**
+ * ProposedEdit
+ *
+ * One change of a proposal, in the plan's own edit terms (ASST-04, T-304).
+ */
+export type ProposedEdit = {
+    /**
+     * Action
+     */
+    action: 'remove' | 'move' | 'retime' | 'pin' | 'unpin';
+    /**
+     * Activity Id
+     */
+    activity_id: string;
+    /**
+     * Day
+     */
+    day?: number | null;
+    /**
+     * Position
+     */
+    position?: number | null;
+    /**
+     * Start
+     */
+    start?: string | null;
+    /**
+     * Summary
+     */
+    summary: string;
+};
+
+/**
+ * Prose
+ *
+ * Words written for the user: a day title or a "why" line.
+ *
+ * Written by the model (`llm_generated`) or, when the critic replaces a line that
+ * broke the rules, by a template (`derived` or `curated`). Never unavailable.
+ */
+export type Prose = {
+    source: SourceRef;
+    /**
+     * Value
+     */
+    value: string | null;
+};
+
+/**
+ * Rate
+ *
+ * `POST /feedback`: the whole rating. Rating the same thing again replaces it.
+ */
+export type Rate = {
+    /**
+     * Rating
+     */
+    rating: 'up' | 'down';
+    /**
+     * Reason
+     */
+    reason?: 'my_interest' | 'good_value' | 'helpful' | 'not_my_interest' | 'too_expensive' | 'too_far' | 'too_rushed' | 'wrong_information' | 'not_helpful' | null;
+    /**
+     * Target
+     */
+    target: ({
+        type: 'activity';
+    } & ActivityTarget) | ({
+        type: 'itinerary';
+    } & ItineraryTarget) | ({
+        type: 'assistant_reply';
+    } & ReplyTarget);
+};
+
+/**
+ * RatedPlace
+ *
+ * What a rated stop was, kept with the rating: the plan may change or be deleted.
+ */
+export type RatedPlace = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Kind
+     */
+    kind: string | null;
+    /**
+     * Name
+     */
+    name: string | null;
+};
+
+/**
+ * RegenerateRequest
+ *
+ * `POST /trips/{id}/regenerate` (§12.2): `day` with `target`, the day number
+ * (T-205), or `trip` with a `modifier` (T-206). Replacing one activity is
+ * `PATCH /versions/{vid}/activities/{aid}` (T-204).
+ */
+export type RegenerateRequest = {
+    /**
+     * Modifier
+     */
+    modifier?: 'cheaper' | 'more_relaxed' | 'more_attractions' | null;
+    /**
+     * Scope
+     */
+    scope: 'day' | 'trip';
+    /**
+     * Target
+     */
+    target?: number | null;
+};
+
+/**
  * RegisterRequest
  */
 export type RegisterRequest = {
@@ -226,6 +1475,153 @@ export type RegisterRequest = {
      * Name
      */
     name: string;
+};
+
+/**
+ * RemoveActivity
+ */
+export type RemoveActivity = {
+    /**
+     * Action
+     */
+    action: 'remove';
+    /**
+     * Revision
+     */
+    revision: number;
+};
+
+/**
+ * ReplaceActivity
+ *
+ * T-204: put one of the stop's 3 nearby candidates in its place (ITIN-05).
+ */
+export type ReplaceActivity = {
+    /**
+     * Action
+     */
+    action: 'replace';
+    /**
+     * Place Id
+     */
+    place_id: string;
+    /**
+     * Revision
+     */
+    revision: number;
+};
+
+/**
+ * ReplyTarget
+ *
+ * One of the assistant's replies, in the trip's chat.
+ */
+export type ReplyTarget = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Trip Id
+     */
+    trip_id: string;
+    /**
+     * Type
+     */
+    type: 'assistant_reply';
+};
+
+/**
+ * ResetPasswordRequest
+ *
+ * AUTH-06: the token from the link, and the new password.
+ */
+export type ResetPasswordRequest = {
+    /**
+     * Token
+     */
+    token: string;
+};
+
+/**
+ * ResetRequest
+ *
+ * AUTH-06: ask for a reset link. The answer is the same whether or not the email
+ * has an account.
+ */
+export type ResetRequest = {
+    /**
+     * Email
+     */
+    email: string;
+};
+
+/**
+ * Review
+ *
+ * The user's decision on a version (§10.6, ITIN-02, ITIN-03, T-130).
+ */
+export type Review = {
+    /**
+     * Acknowledged Issues
+     */
+    acknowledged_issues?: boolean;
+    /**
+     * Decided At
+     */
+    decided_at: string;
+    /**
+     * Decision
+     */
+    decision: 'approve' | 'reject' | 'request_changes';
+    /**
+     * Job Id
+     */
+    job_id: string;
+    /**
+     * Note
+     */
+    note?: string | null;
+    /**
+     * Thread Expired
+     */
+    thread_expired?: boolean;
+};
+
+/**
+ * ReviewRequest
+ *
+ * `POST /versions/{vid}/review` (§12.2). `request_changes` (T-212) needs a note.
+ */
+export type ReviewRequest = {
+    /**
+     * Acknowledge Issues
+     */
+    acknowledge_issues?: boolean;
+    /**
+     * Days
+     */
+    days?: Array<number> | null;
+    /**
+     * Decision
+     */
+    decision: 'approve' | 'reject' | 'request_changes';
+    /**
+     * Note
+     */
+    note?: string | null;
+};
+
+/**
+ * SendMessage
+ *
+ * `POST /trips/{id}/assistant/messages`.
+ */
+export type SendMessage = {
+    /**
+     * Text
+     */
+    text: string;
 };
 
 /**
@@ -248,6 +1644,142 @@ export type SessionResponse = {
      */
     token_type?: 'bearer';
     user: UserPublic;
+};
+
+/**
+ * ShareLink
+ *
+ * A trip's read-only link (ITIN-07). Both fields are null while it isn't shared.
+ */
+export type ShareLink = {
+    /**
+     * Created At
+     */
+    created_at: string | null;
+    /**
+     * Token
+     */
+    token: string | null;
+};
+
+/**
+ * SharedCost
+ *
+ * What the plan typically costs, from its own prices. Nothing about the traveller's
+ * budget: not the amount, what is left, or how much of it the plan uses.
+ */
+export type SharedCost = {
+    /**
+     * Currency
+     */
+    currency: 'AUD' | 'BRL' | 'CAD' | 'CHF' | 'CNY' | 'CZK' | 'DKK' | 'EUR' | 'GBP' | 'HKD' | 'HUF' | 'IDR' | 'ILS' | 'INR' | 'ISK' | 'JPY' | 'KRW' | 'MXN' | 'MYR' | 'NOK' | 'NZD' | 'PHP' | 'PLN' | 'RON' | 'SEK' | 'SGD' | 'THB' | 'TRY' | 'USD' | 'ZAR';
+    /**
+     * High Minor
+     */
+    high_minor: number;
+    /**
+     * Lines
+     */
+    lines: Array<BudgetLine>;
+    /**
+     * Low Minor
+     */
+    low_minor: number;
+    /**
+     * Per Person Minor
+     */
+    per_person_minor: number;
+    /**
+     * Typical Minor
+     */
+    typical_minor: number;
+    /**
+     * Unknown Items
+     */
+    unknown_items: number;
+};
+
+/**
+ * SharedPlan
+ *
+ * A trip as its share link shows it (S13): the approved plan and nothing private.
+ *
+ * Built field by field, so nothing new reaches a stranger by accident. Left out: the
+ * traveller and every id, the trip's notes, starting point, budget and preferences,
+ * each stop's note, the plan's checks, history and how it was made.
+ */
+export type SharedPlan = {
+    cost: SharedCost | null;
+    /**
+     * Days
+     */
+    days: number;
+    destination: TripDestination;
+    /**
+     * End Date
+     */
+    end_date: string;
+    fx: Fx | null;
+    /**
+     * Plan
+     */
+    plan: Array<Day>;
+    /**
+     * Shared At
+     */
+    shared_at: string;
+    /**
+     * Start Date
+     */
+    start_date: string;
+    /**
+     * Travellers
+     */
+    travellers: number;
+};
+
+/**
+ * Signal
+ *
+ * One kind of place the ratings agree on (or not yet).
+ */
+export type Signal = {
+    /**
+     * Direction
+     */
+    direction: 'more' | 'less' | null;
+    /**
+     * Down
+     */
+    down: Array<string>;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Up
+     */
+    up: Array<string>;
+};
+
+/**
+ * SignalsRead
+ *
+ * `GET /users/me/signals` (PERS-03): what new plans use, and what they don't yet.
+ */
+export type SignalsRead = {
+    /**
+     * Forming
+     */
+    forming: Array<Signal>;
+    /**
+     * Learned
+     */
+    learned: Array<Signal>;
+    /**
+     * Min Places
+     */
+    min_places: number;
 };
 
 /**
@@ -301,6 +1833,24 @@ export type SourceRef = {
 };
 
 /**
+ * SupportedDestination
+ */
+export type SupportedDestination = {
+    /**
+     * Country
+     */
+    country: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Slug
+     */
+    slug: string;
+};
+
+/**
  * TimeZone
  */
 export type TimeZone = {
@@ -312,14 +1862,37 @@ export type TimeZone = {
 };
 
 /**
+ * ToolUse
+ *
+ * A lookup the answer was written from (ASST-03).
+ */
+export type ToolUse = {
+    /**
+     * Name
+     */
+    name: 'itinerary' | 'budget' | 'weather' | 'nearby_places' | 'propose_change';
+    /**
+     * Status
+     */
+    status: 'ok' | 'unavailable';
+};
+
+/**
  * Trip
  */
 export type Trip = {
+    /**
+     * Active Job Id
+     *
+     * The trip's queued or running job, so the UI can follow it (§13.4).
+     */
+    active_job_id?: string | null;
     /**
      * Approved Version Id
      */
     approved_version_id: string | null;
     budget: Budget;
+    cost_assumptions?: CostAssumptions | null;
     /**
      * Created At
      */
@@ -400,6 +1973,7 @@ export type Trip = {
  */
 export type TripCreate = {
     budget: Budget;
+    cost_assumptions?: CostAssumptions | null;
     /**
      * Days
      */
@@ -497,6 +2071,30 @@ export type TripDestination = {
 };
 
 /**
+ * TripLimits
+ *
+ * GET /trips/limits (T-215): what the trip form checks, as this server sets it.
+ */
+export type TripLimits = {
+    /**
+     * Max Days
+     */
+    max_days: number;
+    /**
+     * Max Travellers
+     */
+    max_travellers: number;
+    /**
+     * Min Days
+     */
+    min_days: number;
+    /**
+     * Min Travellers
+     */
+    min_travellers: number;
+};
+
+/**
  * TripPage
  */
 export type TripPage = {
@@ -508,6 +2106,86 @@ export type TripPage = {
      * Next Cursor
      */
     next_cursor: string | null;
+};
+
+/**
+ * TripUpdate
+ *
+ * `PATCH /trips/{id}`: only the fields sent change, with the same rules as when
+ * the trip was made. `origin` and `notes` can be cleared with null.
+ */
+export type TripUpdate = {
+    budget?: Budget | null;
+    cost_assumptions?: CostAssumptions | null;
+    /**
+     * Days
+     */
+    days?: number | null;
+    destination?: DestinationInput | null;
+    /**
+     * Interests
+     */
+    interests?: Array<'history' | 'culture' | 'art' | 'food' | 'nature' | 'shopping' | 'photography' | 'nightlife'> | null;
+    /**
+     * Notes
+     */
+    notes?: string | null;
+    /**
+     * Origin
+     *
+     * Display only
+     */
+    origin?: string | null;
+    /**
+     * Pace
+     */
+    pace?: 'relaxed' | 'balanced' | 'packed' | null;
+    /**
+     * Start Date
+     */
+    start_date?: string | null;
+    /**
+     * Stay Tier
+     */
+    stay_tier?: 'budget' | 'mid_range' | 'premium' | null;
+    /**
+     * Style
+     */
+    style?: 'cultural' | 'foodie' | 'outdoors' | 'budget' | 'family' | null;
+    /**
+     * Transport
+     */
+    transport?: 'walking' | 'public_transit' | 'taxi' | 'mixed' | null;
+    /**
+     * Travellers
+     */
+    travellers?: number | null;
+};
+
+/**
+ * UpdateActivity
+ */
+export type UpdateActivity = {
+    /**
+     * Action
+     */
+    action: 'update';
+    /**
+     * Note
+     */
+    note?: string | null;
+    /**
+     * Pinned
+     */
+    pinned?: boolean | null;
+    /**
+     * Revision
+     */
+    revision: number;
+    /**
+     * Start
+     */
+    start?: string | null;
 };
 
 /**
@@ -532,6 +2210,184 @@ export type UserPublic = {
      * Name
      */
     name: string;
+    /**
+     * Role
+     */
+    role: 'user' | 'demo';
+};
+
+/**
+ * VersionChanges
+ *
+ * What a version changed from the one it came from (S12, T-209), worked out in code
+ * from the two plans: never written by the model.
+ */
+export type VersionChanges = {
+    /**
+     * Compared With
+     */
+    compared_with: number;
+    /**
+     * Days Changed
+     */
+    days_changed: Array<number>;
+    /**
+     * Stops Added
+     */
+    stops_added: number;
+    /**
+     * Stops Removed
+     */
+    stops_removed: number;
+    /**
+     * Typical Delta Minor
+     */
+    typical_delta_minor: number | null;
+};
+
+/**
+ * VersionList
+ */
+export type VersionList = {
+    /**
+     * Items
+     */
+    items: Array<VersionSummary>;
+};
+
+/**
+ * VersionRead
+ *
+ * `GET /versions/{vid}`: the whole version.
+ */
+export type VersionRead = {
+    budget: ItineraryBudget | null;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+    /**
+     * Created From
+     */
+    created_from?: 'generation' | 'edit' | 'assistant' | 'restore';
+    /**
+     * Days
+     */
+    days: Array<Day>;
+    derived_from?: DerivedFrom | null;
+    fx?: Fx | null;
+    generation?: Generation | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Issues
+     */
+    issues?: Array<Issue>;
+    review?: Review | null;
+    /**
+     * Revision
+     */
+    revision?: number;
+    /**
+     * Status
+     */
+    status: 'proposed' | 'needs_review' | 'approved' | 'rejected' | 'superseded';
+    /**
+     * Trip Id
+     */
+    trip_id: string;
+    /**
+     * Updated At
+     */
+    updated_at?: string | null;
+    /**
+     * User Id
+     */
+    user_id: string;
+    /**
+     * Version
+     */
+    version: number;
+};
+
+/**
+ * VersionSummary
+ *
+ * One row of `GET /trips/{id}/versions`, newest first.
+ */
+export type VersionSummary = {
+    changes?: VersionChanges | null;
+    /**
+     * Created At
+     */
+    created_at: string | null;
+    /**
+     * Created From
+     */
+    created_from: 'generation' | 'edit' | 'assistant' | 'restore';
+    /**
+     * Currency
+     */
+    currency?: string | null;
+    derived_from?: DerivedFrom | null;
+    /**
+     * Id
+     */
+    id: string;
+    issues: IssueCounts;
+    /**
+     * Status
+     */
+    status: 'proposed' | 'needs_review' | 'approved' | 'rejected' | 'superseded';
+    /**
+     * Stops
+     */
+    stops?: number;
+    /**
+     * Typical Minor
+     */
+    typical_minor?: number | null;
+    /**
+     * Version
+     */
+    version: number;
+};
+
+/**
+ * Weather
+ */
+export type Weather = {
+    /**
+     * Rain Prob
+     */
+    rain_prob?: number | null;
+    /**
+     * T Max C
+     */
+    t_max_c: number;
+    /**
+     * T Min C
+     */
+    t_min_c?: number | null;
+};
+
+/**
+ * Why
+ *
+ * The one-line reason a place is here. `tag` must be one of the trip's interests.
+ */
+export type Why = {
+    source: SourceRef;
+    /**
+     * Tag
+     */
+    tag: 'history' | 'culture' | 'art' | 'food' | 'nature' | 'shopping' | 'photography' | 'nightlife';
+    /**
+     * Value
+     */
+    value: string | null;
 };
 
 /**
@@ -565,6 +2421,47 @@ export type RegisterRequestWritable = {
      */
     password: string;
 };
+
+/**
+ * ResetPasswordRequest
+ *
+ * AUTH-06: the token from the link, and the new password.
+ */
+export type ResetPasswordRequestWritable = {
+    /**
+     * New Password
+     */
+    new_password: string;
+    /**
+     * Token
+     */
+    token: string;
+};
+
+export type DemoApiV1AuthDemoPostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/demo';
+};
+
+export type DemoApiV1AuthDemoPostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type DemoApiV1AuthDemoPostError = DemoApiV1AuthDemoPostErrors[keyof DemoApiV1AuthDemoPostErrors];
+
+export type DemoApiV1AuthDemoPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: SessionResponse;
+};
+
+export type DemoApiV1AuthDemoPostResponse = DemoApiV1AuthDemoPostResponses[keyof DemoApiV1AuthDemoPostResponses];
 
 export type LoginApiV1AuthLoginPostData = {
     body: LoginRequestWritable;
@@ -647,6 +2544,79 @@ export type MeApiV1AuthMeGetResponses = {
 
 export type MeApiV1AuthMeGetResponse = MeApiV1AuthMeGetResponses[keyof MeApiV1AuthMeGetResponses];
 
+export type ChangePasswordApiV1AuthPasswordChangePostData = {
+    body: ChangePasswordRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/password/change';
+};
+
+export type ChangePasswordApiV1AuthPasswordChangePostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type ChangePasswordApiV1AuthPasswordChangePostError = ChangePasswordApiV1AuthPasswordChangePostErrors[keyof ChangePasswordApiV1AuthPasswordChangePostErrors];
+
+export type ChangePasswordApiV1AuthPasswordChangePostResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type ChangePasswordApiV1AuthPasswordChangePostResponse = ChangePasswordApiV1AuthPasswordChangePostResponses[keyof ChangePasswordApiV1AuthPasswordChangePostResponses];
+
+export type ResetPasswordApiV1AuthPasswordResetPostData = {
+    body: ResetPasswordRequestWritable;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/password/reset';
+};
+
+export type ResetPasswordApiV1AuthPasswordResetPostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type ResetPasswordApiV1AuthPasswordResetPostError = ResetPasswordApiV1AuthPasswordResetPostErrors[keyof ResetPasswordApiV1AuthPasswordResetPostErrors];
+
+export type ResetPasswordApiV1AuthPasswordResetPostResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type ResetPasswordApiV1AuthPasswordResetPostResponse = ResetPasswordApiV1AuthPasswordResetPostResponses[keyof ResetPasswordApiV1AuthPasswordResetPostResponses];
+
+export type RequestPasswordResetApiV1AuthPasswordResetRequestPostData = {
+    body: ResetRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/password/reset-request';
+};
+
+export type RequestPasswordResetApiV1AuthPasswordResetRequestPostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type RequestPasswordResetApiV1AuthPasswordResetRequestPostError = RequestPasswordResetApiV1AuthPasswordResetRequestPostErrors[keyof RequestPasswordResetApiV1AuthPasswordResetRequestPostErrors];
+
+export type RequestPasswordResetApiV1AuthPasswordResetRequestPostResponses = {
+    /**
+     * Successful Response
+     */
+    202: unknown;
+};
+
 export type RefreshApiV1AuthRefreshPostData = {
     body?: never;
     headers?: {
@@ -702,6 +2672,48 @@ export type RegisterApiV1AuthRegisterPostResponses = {
 };
 
 export type RegisterApiV1AuthRegisterPostResponse = RegisterApiV1AuthRegisterPostResponses[keyof RegisterApiV1AuthRegisterPostResponses];
+
+export type CheapestPlanApiV1DestinationsCheapestPlanGetData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Slug
+         */
+        slug: string;
+        /**
+         * Days
+         */
+        days: number;
+        /**
+         * Travellers
+         */
+        travellers: number;
+        /**
+         * Stay Tier
+         */
+        stay_tier: 'budget' | 'mid_range' | 'premium';
+    };
+    url: '/api/v1/destinations/cheapest-plan';
+};
+
+export type CheapestPlanApiV1DestinationsCheapestPlanGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type CheapestPlanApiV1DestinationsCheapestPlanGetError = CheapestPlanApiV1DestinationsCheapestPlanGetErrors[keyof CheapestPlanApiV1DestinationsCheapestPlanGetErrors];
+
+export type CheapestPlanApiV1DestinationsCheapestPlanGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: CheapestPlan;
+};
+
+export type CheapestPlanApiV1DestinationsCheapestPlanGetResponse = CheapestPlanApiV1DestinationsCheapestPlanGetResponses[keyof CheapestPlanApiV1DestinationsCheapestPlanGetResponses];
 
 export type DestinationCoverageApiV1DestinationsCoverageGetData = {
     body?: never;
@@ -777,6 +2789,92 @@ export type SearchDestinationsApiV1DestinationsSearchGetResponses = {
 
 export type SearchDestinationsApiV1DestinationsSearchGetResponse = SearchDestinationsApiV1DestinationsSearchGetResponses[keyof SearchDestinationsApiV1DestinationsSearchGetResponses];
 
+export type SupportedDestinationsApiV1DestinationsSupportedGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/destinations/supported';
+};
+
+export type SupportedDestinationsApiV1DestinationsSupportedGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type SupportedDestinationsApiV1DestinationsSupportedGetError = SupportedDestinationsApiV1DestinationsSupportedGetErrors[keyof SupportedDestinationsApiV1DestinationsSupportedGetErrors];
+
+export type SupportedDestinationsApiV1DestinationsSupportedGetResponses = {
+    /**
+     * Response Supported Destinations Api V1 Destinations Supported Get
+     *
+     * Successful Response
+     */
+    200: Array<SupportedDestination>;
+};
+
+export type SupportedDestinationsApiV1DestinationsSupportedGetResponse = SupportedDestinationsApiV1DestinationsSupportedGetResponses[keyof SupportedDestinationsApiV1DestinationsSupportedGetResponses];
+
+export type ListFeedbackApiV1FeedbackGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Trip Id
+         */
+        trip_id?: string | null;
+        /**
+         * Type
+         */
+        type?: 'activity' | 'itinerary' | 'assistant_reply' | null;
+    };
+    url: '/api/v1/feedback';
+};
+
+export type ListFeedbackApiV1FeedbackGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListFeedbackApiV1FeedbackGetError = ListFeedbackApiV1FeedbackGetErrors[keyof ListFeedbackApiV1FeedbackGetErrors];
+
+export type ListFeedbackApiV1FeedbackGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: FeedbackList;
+};
+
+export type ListFeedbackApiV1FeedbackGetResponse = ListFeedbackApiV1FeedbackGetResponses[keyof ListFeedbackApiV1FeedbackGetResponses];
+
+export type RateApiV1FeedbackPostData = {
+    body: Rate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/feedback';
+};
+
+export type RateApiV1FeedbackPostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type RateApiV1FeedbackPostError = RateApiV1FeedbackPostErrors[keyof RateApiV1FeedbackPostErrors];
+
+export type RateApiV1FeedbackPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: Feedback;
+};
+
+export type RateApiV1FeedbackPostResponse = RateApiV1FeedbackPostResponses[keyof RateApiV1FeedbackPostResponses];
+
 export type HealthApiV1HealthGetData = {
     body?: never;
     path?: never;
@@ -801,6 +2899,169 @@ export type HealthApiV1HealthGetResponses = {
 };
 
 export type HealthApiV1HealthGetResponse = HealthApiV1HealthGetResponses[keyof HealthApiV1HealthGetResponses];
+
+export type GetJobApiV1JobsJobIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: string;
+    };
+    query?: {
+        /**
+         * After
+         *
+         * Only events with a higher seq
+         */
+        after?: number;
+    };
+    url: '/api/v1/jobs/{job_id}';
+};
+
+export type GetJobApiV1JobsJobIdGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetJobApiV1JobsJobIdGetError = GetJobApiV1JobsJobIdGetErrors[keyof GetJobApiV1JobsJobIdGetErrors];
+
+export type GetJobApiV1JobsJobIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: Job;
+};
+
+export type GetJobApiV1JobsJobIdGetResponse = GetJobApiV1JobsJobIdGetResponses[keyof GetJobApiV1JobsJobIdGetResponses];
+
+export type CancelJobApiV1JobsJobIdCancelPostData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: string;
+    };
+    query?: never;
+    url: '/api/v1/jobs/{job_id}/cancel';
+};
+
+export type CancelJobApiV1JobsJobIdCancelPostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type CancelJobApiV1JobsJobIdCancelPostError = CancelJobApiV1JobsJobIdCancelPostErrors[keyof CancelJobApiV1JobsJobIdCancelPostErrors];
+
+export type CancelJobApiV1JobsJobIdCancelPostResponses = {
+    /**
+     * Successful Response
+     */
+    202: Job;
+};
+
+export type CancelJobApiV1JobsJobIdCancelPostResponse = CancelJobApiV1JobsJobIdCancelPostResponses[keyof CancelJobApiV1JobsJobIdCancelPostResponses];
+
+export type JobEventsApiV1JobsJobIdEventsGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Last-Event-Id
+         */
+        'Last-Event-ID'?: string | null;
+    };
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: string;
+    };
+    query?: never;
+    url: '/api/v1/jobs/{job_id}/events';
+};
+
+export type JobEventsApiV1JobsJobIdEventsGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type JobEventsApiV1JobsJobIdEventsGetError = JobEventsApiV1JobsJobIdEventsGetErrors[keyof JobEventsApiV1JobsJobIdEventsGetErrors];
+
+export type JobEventsApiV1JobsJobIdEventsGetResponses = {
+    /**
+     * Server-sent events: `id` is the seq, `event` the type, `data` a JobEvent as JSON. Ends after a terminal event.
+     */
+    200: string;
+};
+
+export type JobEventsApiV1JobsJobIdEventsGetResponse = JobEventsApiV1JobsJobIdEventsGetResponses[keyof JobEventsApiV1JobsJobIdEventsGetResponses];
+
+export type GetLlmCallsApiV1JobsJobIdLlmCallsGetData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: string;
+    };
+    query?: never;
+    url: '/api/v1/jobs/{job_id}/llm-calls';
+};
+
+export type GetLlmCallsApiV1JobsJobIdLlmCallsGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetLlmCallsApiV1JobsJobIdLlmCallsGetError = GetLlmCallsApiV1JobsJobIdLlmCallsGetErrors[keyof GetLlmCallsApiV1JobsJobIdLlmCallsGetErrors];
+
+export type GetLlmCallsApiV1JobsJobIdLlmCallsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: JobLlmCalls;
+};
+
+export type GetLlmCallsApiV1JobsJobIdLlmCallsGetResponse = GetLlmCallsApiV1JobsJobIdLlmCallsGetResponses[keyof GetLlmCallsApiV1JobsJobIdLlmCallsGetResponses];
+
+export type SharedTripApiV1SharedTokenGetData = {
+    body?: never;
+    path: {
+        /**
+         * Token
+         */
+        token: string;
+    };
+    query?: never;
+    url: '/api/v1/shared/{token}';
+};
+
+export type SharedTripApiV1SharedTokenGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type SharedTripApiV1SharedTokenGetError = SharedTripApiV1SharedTokenGetErrors[keyof SharedTripApiV1SharedTokenGetErrors];
+
+export type SharedTripApiV1SharedTokenGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: SharedPlan;
+};
+
+export type SharedTripApiV1SharedTokenGetResponse = SharedTripApiV1SharedTokenGetResponses[keyof SharedTripApiV1SharedTokenGetResponses];
 
 export type ListTripsApiV1TripsGetData = {
     body?: never;
@@ -865,6 +3126,61 @@ export type CreateTripApiV1TripsPostResponses = {
 
 export type CreateTripApiV1TripsPostResponse = CreateTripApiV1TripsPostResponses[keyof CreateTripApiV1TripsPostResponses];
 
+export type TripLimitsApiV1TripsLimitsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/trips/limits';
+};
+
+export type TripLimitsApiV1TripsLimitsGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type TripLimitsApiV1TripsLimitsGetError = TripLimitsApiV1TripsLimitsGetErrors[keyof TripLimitsApiV1TripsLimitsGetErrors];
+
+export type TripLimitsApiV1TripsLimitsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: TripLimits;
+};
+
+export type TripLimitsApiV1TripsLimitsGetResponse = TripLimitsApiV1TripsLimitsGetResponses[keyof TripLimitsApiV1TripsLimitsGetResponses];
+
+export type DeleteTripApiV1TripsTripIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+    };
+    query?: never;
+    url: '/api/v1/trips/{trip_id}';
+};
+
+export type DeleteTripApiV1TripsTripIdDeleteErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type DeleteTripApiV1TripsTripIdDeleteError = DeleteTripApiV1TripsTripIdDeleteErrors[keyof DeleteTripApiV1TripsTripIdDeleteErrors];
+
+export type DeleteTripApiV1TripsTripIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteTripApiV1TripsTripIdDeleteResponse = DeleteTripApiV1TripsTripIdDeleteResponses[keyof DeleteTripApiV1TripsTripIdDeleteResponses];
+
 export type GetTripApiV1TripsTripIdGetData = {
     body?: never;
     path: {
@@ -894,3 +3210,680 @@ export type GetTripApiV1TripsTripIdGetResponses = {
 };
 
 export type GetTripApiV1TripsTripIdGetResponse = GetTripApiV1TripsTripIdGetResponses[keyof GetTripApiV1TripsTripIdGetResponses];
+
+export type UpdateTripApiV1TripsTripIdPatchData = {
+    body: TripUpdate;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+    };
+    query?: never;
+    url: '/api/v1/trips/{trip_id}';
+};
+
+export type UpdateTripApiV1TripsTripIdPatchErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdateTripApiV1TripsTripIdPatchError = UpdateTripApiV1TripsTripIdPatchErrors[keyof UpdateTripApiV1TripsTripIdPatchErrors];
+
+export type UpdateTripApiV1TripsTripIdPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: Trip;
+};
+
+export type UpdateTripApiV1TripsTripIdPatchResponse = UpdateTripApiV1TripsTripIdPatchResponses[keyof UpdateTripApiV1TripsTripIdPatchResponses];
+
+export type GetMessagesApiV1TripsTripIdAssistantMessagesGetData = {
+    body?: never;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+    };
+    query?: never;
+    url: '/api/v1/trips/{trip_id}/assistant/messages';
+};
+
+export type GetMessagesApiV1TripsTripIdAssistantMessagesGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetMessagesApiV1TripsTripIdAssistantMessagesGetError = GetMessagesApiV1TripsTripIdAssistantMessagesGetErrors[keyof GetMessagesApiV1TripsTripIdAssistantMessagesGetErrors];
+
+export type GetMessagesApiV1TripsTripIdAssistantMessagesGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: Conversation;
+};
+
+export type GetMessagesApiV1TripsTripIdAssistantMessagesGetResponse = GetMessagesApiV1TripsTripIdAssistantMessagesGetResponses[keyof GetMessagesApiV1TripsTripIdAssistantMessagesGetResponses];
+
+export type SendMessageApiV1TripsTripIdAssistantMessagesPostData = {
+    body: SendMessage;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+    };
+    query?: never;
+    url: '/api/v1/trips/{trip_id}/assistant/messages';
+};
+
+export type SendMessageApiV1TripsTripIdAssistantMessagesPostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type SendMessageApiV1TripsTripIdAssistantMessagesPostError = SendMessageApiV1TripsTripIdAssistantMessagesPostErrors[keyof SendMessageApiV1TripsTripIdAssistantMessagesPostErrors];
+
+export type SendMessageApiV1TripsTripIdAssistantMessagesPostResponses = {
+    /**
+     * Successful Response
+     */
+    202: MessageAccepted;
+};
+
+export type SendMessageApiV1TripsTripIdAssistantMessagesPostResponse = SendMessageApiV1TripsTripIdAssistantMessagesPostResponses[keyof SendMessageApiV1TripsTripIdAssistantMessagesPostResponses];
+
+export type ApplyProposalApiV1TripsTripIdAssistantProposalsProposalIdApplyPostData = {
+    body?: never;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+        /**
+         * Proposal Id
+         */
+        proposal_id: string;
+    };
+    query?: never;
+    url: '/api/v1/trips/{trip_id}/assistant/proposals/{proposal_id}/apply';
+};
+
+export type ApplyProposalApiV1TripsTripIdAssistantProposalsProposalIdApplyPostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type ApplyProposalApiV1TripsTripIdAssistantProposalsProposalIdApplyPostError = ApplyProposalApiV1TripsTripIdAssistantProposalsProposalIdApplyPostErrors[keyof ApplyProposalApiV1TripsTripIdAssistantProposalsProposalIdApplyPostErrors];
+
+export type ApplyProposalApiV1TripsTripIdAssistantProposalsProposalIdApplyPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: VersionRead;
+};
+
+export type ApplyProposalApiV1TripsTripIdAssistantProposalsProposalIdApplyPostResponse = ApplyProposalApiV1TripsTripIdAssistantProposalsProposalIdApplyPostResponses[keyof ApplyProposalApiV1TripsTripIdAssistantProposalsProposalIdApplyPostResponses];
+
+export type ListCandidatesApiV1TripsTripIdCandidatesGetData = {
+    body?: never;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+    };
+    query: {
+        /**
+         * Near
+         */
+        near: string;
+    };
+    url: '/api/v1/trips/{trip_id}/candidates';
+};
+
+export type ListCandidatesApiV1TripsTripIdCandidatesGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListCandidatesApiV1TripsTripIdCandidatesGetError = ListCandidatesApiV1TripsTripIdCandidatesGetErrors[keyof ListCandidatesApiV1TripsTripIdCandidatesGetErrors];
+
+export type ListCandidatesApiV1TripsTripIdCandidatesGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: CandidateList;
+};
+
+export type ListCandidatesApiV1TripsTripIdCandidatesGetResponse = ListCandidatesApiV1TripsTripIdCandidatesGetResponses[keyof ListCandidatesApiV1TripsTripIdCandidatesGetResponses];
+
+export type GenerateApiV1TripsTripIdGeneratePostData = {
+    body?: never;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+    };
+    query?: never;
+    url: '/api/v1/trips/{trip_id}/generate';
+};
+
+export type GenerateApiV1TripsTripIdGeneratePostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type GenerateApiV1TripsTripIdGeneratePostError = GenerateApiV1TripsTripIdGeneratePostErrors[keyof GenerateApiV1TripsTripIdGeneratePostErrors];
+
+export type GenerateApiV1TripsTripIdGeneratePostResponses = {
+    /**
+     * Successful Response
+     */
+    202: JobAccepted;
+};
+
+export type GenerateApiV1TripsTripIdGeneratePostResponse = GenerateApiV1TripsTripIdGeneratePostResponses[keyof GenerateApiV1TripsTripIdGeneratePostResponses];
+
+export type RegenerateApiV1TripsTripIdRegeneratePostData = {
+    body: RegenerateRequest;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+    };
+    query?: never;
+    url: '/api/v1/trips/{trip_id}/regenerate';
+};
+
+export type RegenerateApiV1TripsTripIdRegeneratePostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type RegenerateApiV1TripsTripIdRegeneratePostError = RegenerateApiV1TripsTripIdRegeneratePostErrors[keyof RegenerateApiV1TripsTripIdRegeneratePostErrors];
+
+export type RegenerateApiV1TripsTripIdRegeneratePostResponses = {
+    /**
+     * Successful Response
+     */
+    202: JobAccepted;
+};
+
+export type RegenerateApiV1TripsTripIdRegeneratePostResponse = RegenerateApiV1TripsTripIdRegeneratePostResponses[keyof RegenerateApiV1TripsTripIdRegeneratePostResponses];
+
+export type StopSharingApiV1TripsTripIdShareDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+    };
+    query?: never;
+    url: '/api/v1/trips/{trip_id}/share';
+};
+
+export type StopSharingApiV1TripsTripIdShareDeleteErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type StopSharingApiV1TripsTripIdShareDeleteError = StopSharingApiV1TripsTripIdShareDeleteErrors[keyof StopSharingApiV1TripsTripIdShareDeleteErrors];
+
+export type StopSharingApiV1TripsTripIdShareDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type StopSharingApiV1TripsTripIdShareDeleteResponse = StopSharingApiV1TripsTripIdShareDeleteResponses[keyof StopSharingApiV1TripsTripIdShareDeleteResponses];
+
+export type GetShareApiV1TripsTripIdShareGetData = {
+    body?: never;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+    };
+    query?: never;
+    url: '/api/v1/trips/{trip_id}/share';
+};
+
+export type GetShareApiV1TripsTripIdShareGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetShareApiV1TripsTripIdShareGetError = GetShareApiV1TripsTripIdShareGetErrors[keyof GetShareApiV1TripsTripIdShareGetErrors];
+
+export type GetShareApiV1TripsTripIdShareGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ShareLink;
+};
+
+export type GetShareApiV1TripsTripIdShareGetResponse = GetShareApiV1TripsTripIdShareGetResponses[keyof GetShareApiV1TripsTripIdShareGetResponses];
+
+export type ShareTripApiV1TripsTripIdSharePostData = {
+    body?: never;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+    };
+    query?: never;
+    url: '/api/v1/trips/{trip_id}/share';
+};
+
+export type ShareTripApiV1TripsTripIdSharePostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type ShareTripApiV1TripsTripIdSharePostError = ShareTripApiV1TripsTripIdSharePostErrors[keyof ShareTripApiV1TripsTripIdSharePostErrors];
+
+export type ShareTripApiV1TripsTripIdSharePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ShareLink;
+};
+
+export type ShareTripApiV1TripsTripIdSharePostResponse = ShareTripApiV1TripsTripIdSharePostResponses[keyof ShareTripApiV1TripsTripIdSharePostResponses];
+
+export type ListVersionsApiV1TripsTripIdVersionsGetData = {
+    body?: never;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+    };
+    query?: never;
+    url: '/api/v1/trips/{trip_id}/versions';
+};
+
+export type ListVersionsApiV1TripsTripIdVersionsGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListVersionsApiV1TripsTripIdVersionsGetError = ListVersionsApiV1TripsTripIdVersionsGetErrors[keyof ListVersionsApiV1TripsTripIdVersionsGetErrors];
+
+export type ListVersionsApiV1TripsTripIdVersionsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: VersionList;
+};
+
+export type ListVersionsApiV1TripsTripIdVersionsGetResponse = ListVersionsApiV1TripsTripIdVersionsGetResponses[keyof ListVersionsApiV1TripsTripIdVersionsGetResponses];
+
+export type DeleteAccountApiV1UsersMeDeleteData = {
+    body: PasswordCheck;
+    path?: never;
+    query?: never;
+    url: '/api/v1/users/me';
+};
+
+export type DeleteAccountApiV1UsersMeDeleteErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type DeleteAccountApiV1UsersMeDeleteError = DeleteAccountApiV1UsersMeDeleteErrors[keyof DeleteAccountApiV1UsersMeDeleteErrors];
+
+export type DeleteAccountApiV1UsersMeDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteAccountApiV1UsersMeDeleteResponse = DeleteAccountApiV1UsersMeDeleteResponses[keyof DeleteAccountApiV1UsersMeDeleteResponses];
+
+export type GetPreferencesApiV1UsersMePreferencesGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/users/me/preferences';
+};
+
+export type GetPreferencesApiV1UsersMePreferencesGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetPreferencesApiV1UsersMePreferencesGetError = GetPreferencesApiV1UsersMePreferencesGetErrors[keyof GetPreferencesApiV1UsersMePreferencesGetErrors];
+
+export type GetPreferencesApiV1UsersMePreferencesGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PreferencesRead;
+};
+
+export type GetPreferencesApiV1UsersMePreferencesGetResponse = GetPreferencesApiV1UsersMePreferencesGetResponses[keyof GetPreferencesApiV1UsersMePreferencesGetResponses];
+
+export type PutPreferencesApiV1UsersMePreferencesPutData = {
+    body: Preferences;
+    path?: never;
+    query?: never;
+    url: '/api/v1/users/me/preferences';
+};
+
+export type PutPreferencesApiV1UsersMePreferencesPutErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type PutPreferencesApiV1UsersMePreferencesPutError = PutPreferencesApiV1UsersMePreferencesPutErrors[keyof PutPreferencesApiV1UsersMePreferencesPutErrors];
+
+export type PutPreferencesApiV1UsersMePreferencesPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: PreferencesRead;
+};
+
+export type PutPreferencesApiV1UsersMePreferencesPutResponse = PutPreferencesApiV1UsersMePreferencesPutResponses[keyof PutPreferencesApiV1UsersMePreferencesPutResponses];
+
+export type GetProfileApiV1UsersMeProfileGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/users/me/profile';
+};
+
+export type GetProfileApiV1UsersMeProfileGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetProfileApiV1UsersMeProfileGetError = GetProfileApiV1UsersMeProfileGetErrors[keyof GetProfileApiV1UsersMeProfileGetErrors];
+
+export type GetProfileApiV1UsersMeProfileGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: UserPublic;
+};
+
+export type GetProfileApiV1UsersMeProfileGetResponse = GetProfileApiV1UsersMeProfileGetResponses[keyof GetProfileApiV1UsersMeProfileGetResponses];
+
+export type PutProfileApiV1UsersMeProfilePutData = {
+    body: ProfileUpdate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/users/me/profile';
+};
+
+export type PutProfileApiV1UsersMeProfilePutErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type PutProfileApiV1UsersMeProfilePutError = PutProfileApiV1UsersMeProfilePutErrors[keyof PutProfileApiV1UsersMeProfilePutErrors];
+
+export type PutProfileApiV1UsersMeProfilePutResponses = {
+    /**
+     * Successful Response
+     */
+    200: UserPublic;
+};
+
+export type PutProfileApiV1UsersMeProfilePutResponse = PutProfileApiV1UsersMeProfilePutResponses[keyof PutProfileApiV1UsersMeProfilePutResponses];
+
+export type ClearSignalsApiV1UsersMeSignalsDeleteData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/users/me/signals';
+};
+
+export type ClearSignalsApiV1UsersMeSignalsDeleteErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type ClearSignalsApiV1UsersMeSignalsDeleteError = ClearSignalsApiV1UsersMeSignalsDeleteErrors[keyof ClearSignalsApiV1UsersMeSignalsDeleteErrors];
+
+export type ClearSignalsApiV1UsersMeSignalsDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type ClearSignalsApiV1UsersMeSignalsDeleteResponse = ClearSignalsApiV1UsersMeSignalsDeleteResponses[keyof ClearSignalsApiV1UsersMeSignalsDeleteResponses];
+
+export type GetSignalsApiV1UsersMeSignalsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/users/me/signals';
+};
+
+export type GetSignalsApiV1UsersMeSignalsGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetSignalsApiV1UsersMeSignalsGetError = GetSignalsApiV1UsersMeSignalsGetErrors[keyof GetSignalsApiV1UsersMeSignalsGetErrors];
+
+export type GetSignalsApiV1UsersMeSignalsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: SignalsRead;
+};
+
+export type GetSignalsApiV1UsersMeSignalsGetResponse = GetSignalsApiV1UsersMeSignalsGetResponses[keyof GetSignalsApiV1UsersMeSignalsGetResponses];
+
+export type GetVersionApiV1VersionsVersionIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Version Id
+         */
+        version_id: string;
+    };
+    query?: never;
+    url: '/api/v1/versions/{version_id}';
+};
+
+export type GetVersionApiV1VersionsVersionIdGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetVersionApiV1VersionsVersionIdGetError = GetVersionApiV1VersionsVersionIdGetErrors[keyof GetVersionApiV1VersionsVersionIdGetErrors];
+
+export type GetVersionApiV1VersionsVersionIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: VersionRead;
+};
+
+export type GetVersionApiV1VersionsVersionIdGetResponse = GetVersionApiV1VersionsVersionIdGetResponses[keyof GetVersionApiV1VersionsVersionIdGetResponses];
+
+export type EditActivityApiV1VersionsVersionIdActivitiesActivityIdPatchData = {
+    /**
+     * Edit
+     */
+    body: ({
+        action: 'update';
+    } & UpdateActivity) | ({
+        action: 'remove';
+    } & RemoveActivity) | ({
+        action: 'move';
+    } & MoveActivity) | ({
+        action: 'replace';
+    } & ReplaceActivity);
+    path: {
+        /**
+         * Version Id
+         */
+        version_id: string;
+        /**
+         * Activity Id
+         */
+        activity_id: string;
+    };
+    query?: never;
+    url: '/api/v1/versions/{version_id}/activities/{activity_id}';
+};
+
+export type EditActivityApiV1VersionsVersionIdActivitiesActivityIdPatchErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type EditActivityApiV1VersionsVersionIdActivitiesActivityIdPatchError = EditActivityApiV1VersionsVersionIdActivitiesActivityIdPatchErrors[keyof EditActivityApiV1VersionsVersionIdActivitiesActivityIdPatchErrors];
+
+export type EditActivityApiV1VersionsVersionIdActivitiesActivityIdPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: VersionRead;
+};
+
+export type EditActivityApiV1VersionsVersionIdActivitiesActivityIdPatchResponse = EditActivityApiV1VersionsVersionIdActivitiesActivityIdPatchResponses[keyof EditActivityApiV1VersionsVersionIdActivitiesActivityIdPatchResponses];
+
+export type ExportIcsApiV1VersionsVersionIdExportIcsGetData = {
+    body?: never;
+    path: {
+        /**
+         * Version Id
+         */
+        version_id: string;
+    };
+    query?: never;
+    url: '/api/v1/versions/{version_id}/export.ics';
+};
+
+export type ExportIcsApiV1VersionsVersionIdExportIcsGetErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type ExportIcsApiV1VersionsVersionIdExportIcsGetError = ExportIcsApiV1VersionsVersionIdExportIcsGetErrors[keyof ExportIcsApiV1VersionsVersionIdExportIcsGetErrors];
+
+export type ExportIcsApiV1VersionsVersionIdExportIcsGetResponses = {
+    /**
+     * An iCalendar file
+     */
+    200: unknown;
+};
+
+export type RestoreVersionApiV1VersionsVersionIdRestorePostData = {
+    body?: never;
+    path: {
+        /**
+         * Version Id
+         */
+        version_id: string;
+    };
+    query?: never;
+    url: '/api/v1/versions/{version_id}/restore';
+};
+
+export type RestoreVersionApiV1VersionsVersionIdRestorePostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type RestoreVersionApiV1VersionsVersionIdRestorePostError = RestoreVersionApiV1VersionsVersionIdRestorePostErrors[keyof RestoreVersionApiV1VersionsVersionIdRestorePostErrors];
+
+export type RestoreVersionApiV1VersionsVersionIdRestorePostResponses = {
+    /**
+     * Successful Response
+     */
+    201: VersionRead;
+};
+
+export type RestoreVersionApiV1VersionsVersionIdRestorePostResponse = RestoreVersionApiV1VersionsVersionIdRestorePostResponses[keyof RestoreVersionApiV1VersionsVersionIdRestorePostResponses];
+
+export type ReviewVersionApiV1VersionsVersionIdReviewPostData = {
+    body: ReviewRequest;
+    path: {
+        /**
+         * Version Id
+         */
+        version_id: string;
+    };
+    query?: never;
+    url: '/api/v1/versions/{version_id}/review';
+};
+
+export type ReviewVersionApiV1VersionsVersionIdReviewPostErrors = {
+    /**
+     * Error
+     */
+    default: ErrorEnvelope;
+};
+
+export type ReviewVersionApiV1VersionsVersionIdReviewPostError = ReviewVersionApiV1VersionsVersionIdReviewPostErrors[keyof ReviewVersionApiV1VersionsVersionIdReviewPostErrors];
+
+export type ReviewVersionApiV1VersionsVersionIdReviewPostResponses = {
+    /**
+     * Successful Response
+     */
+    202: JobAccepted;
+};
+
+export type ReviewVersionApiV1VersionsVersionIdReviewPostResponse = ReviewVersionApiV1VersionsVersionIdReviewPostResponses[keyof ReviewVersionApiV1VersionsVersionIdReviewPostResponses];

@@ -6,6 +6,7 @@ import { Button } from "@/design-system/primitives/button";
 import { Skeleton } from "@/design-system/primitives/skeleton";
 import { EmptyState, ErrorState } from "@/design-system/primitives/states";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/design-system/primitives/tabs";
+import { useIsDemo } from "@/features/auth/auth-context";
 import { ApiError } from "@/lib/api/client";
 
 import { TripCard } from "./TripCard";
@@ -16,7 +17,7 @@ const SUGGESTIONS = ["Kolkata", "Jaipur", "Singapore"];
 
 function Loading() {
   return (
-    <div aria-busy="true" aria-label="Loading trips" className="flex flex-col gap-4">
+    <div role="status" aria-label="Loading trips" className="flex flex-col gap-4">
       {[0, 1].map((i) => (
         <div key={i} className="flex flex-col gap-3 rounded-card border border-line bg-surface p-5">
           <Skeleton className="h-6 w-40" />
@@ -29,6 +30,17 @@ function Loading() {
 }
 
 function Empty({ group }: { group: TripGroup }) {
+  const demo = useIsDemo();
+  if (demo) {
+    // The demo's trips are seeded (T-131); it can't plan one of its own.
+    return (
+      <EmptyState
+        icon={<CalendarCheck aria-hidden="true" />}
+        title="No demo trips here"
+        description="The demo's trips are in another tab, or haven't been loaded on this server yet."
+      />
+    );
+  }
   if (group === "in_review") {
     return (
       <EmptyState
@@ -77,7 +89,8 @@ function Empty({ group }: { group: TripGroup }) {
   );
 }
 
-function GroupPanel({ group }: { group: TripGroup }) {
+/** One group's trips, a page at a time: a dashboard tab, and S11's travel history (PREF-05). */
+export function TripGroupList({ group }: { group: TripGroup }) {
   const trips = useTrips(group);
 
   if (trips.isPending) return <Loading />;
@@ -140,7 +153,7 @@ export function TripList() {
       </TabsList>
       {GROUPS.map((g) => (
         <TabsContent key={g.value} value={g.value}>
-          {group === g.value && <GroupPanel group={g.value} />}
+          {group === g.value && <TripGroupList group={g.value} />}
         </TabsContent>
       ))}
     </Tabs>

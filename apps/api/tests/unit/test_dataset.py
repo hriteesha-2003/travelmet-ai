@@ -20,13 +20,14 @@ from app.modules.destinations.dataset import (
     DATA_DIR,
     Dataset,
     DatasetError,
+    Defaults,
     load_all,
     load_dataset,
     load_defaults,
 )
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
-from seed_destinations import document  # noqa: E402
+from seed_destinations import defaults_document, document  # noqa: E402
 
 NOW = datetime(2026, 12, 16, 9, 0, tzinfo=UTC)
 
@@ -44,9 +45,17 @@ def write(tmp_path: Path, data: dict[str, Any], name: str = "jaipur") -> Path:
 
 # --- the real files (the T-116 check: "all 3 load; CI fails on a missing ref") ---
 
+LAUNCH = ["jaipur", "kolkata", "singapore"]  # §8.6
+ADDED = ["bangkok", "mumbai"]  # through §8.8 (T-413); Curated once a person approves
 
-def test_the_three_launch_datasets_load() -> None:
-    assert [d.slug for d in load_all()] == ["jaipur", "kolkata", "singapore"]
+
+def test_every_dataset_loads() -> None:
+    assert [d.slug for d in load_all()] == sorted(LAUNCH + ADDED)
+
+
+def test_the_launch_destinations_are_curated() -> None:
+    curated = {d.slug for d in load_all() if d.tier == "curated"}
+    assert set(LAUNCH) <= curated
 
 
 def test_shared_defaults_load_and_cover_every_place_kind() -> None:
@@ -55,7 +64,7 @@ def test_shared_defaults_load_and_cover_every_place_kind() -> None:
         assert kind in minutes
 
 
-@pytest.mark.parametrize("slug", ["jaipur", "kolkata", "singapore"])
+@pytest.mark.parametrize("slug", LAUNCH + ADDED)
 def test_each_dataset_has_an_audit_report(slug: str) -> None:
     ds = load_dataset(DATA_DIR / f"{slug}.yaml")
     report = DATA_DIR.parents[1] / ds.audit.report
@@ -188,6 +197,15 @@ def test_the_seeded_document_keeps_exact_amounts_and_the_tier() -> None:
     assert doc["tier"] == "curated"  # its audit passed (data/destinations/kolkata.yaml)
     assert doc["stay"]["budget"]["per_room_night"]["typical"] == "2750.5"  # a string, never a float
     assert doc["seeded_at"] == NOW
+
+
+def test_the_shared_defaults_are_seeded_as_one_reserved_document() -> None:
+    defaults = load_defaults()
+    doc = defaults_document(defaults, NOW)
+    assert (doc["slug"], doc["kind"], doc["seeded_at"]) == ("_defaults", "defaults", NOW)
+    assert doc["durations"]["minutes"]["fort"] == 150
+    stored = {k: v for k, v in doc.items() if k not in ("slug", "kind", "seeded_at")}
+    assert Defaults.model_validate(stored) == defaults
 
 
 # --- the audit ---

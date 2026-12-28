@@ -5,6 +5,7 @@ a 422 `validation_error` that names the field. Listing, grouping and paging run
 against real MongoDB in tests/integration/test_trips_mongodb.py.
 """
 
+import asyncio
 from collections.abc import Iterator
 from datetime import UTC, date, datetime
 from typing import Any
@@ -21,10 +22,12 @@ from app.core.db import Document
 from app.integrations.places import PlacesResult, get_places
 from app.integrations.timezones import get_time_zones
 from app.modules.auth.repository import UserRecord, get_user_repository
-from app.modules.auth.tokens import create_access_token
+from app.modules.auth.tokens import Role, create_access_token
 from app.modules.destinations.repository import CuratedArea, get_destination_repo
+from app.modules.jobs.repository import get_job_repo
 from app.modules.trips.repository import PageKey, get_trip_repo
 from app.modules.trips.service import add_months, decode_cursor, encode_cursor
+from tests.unit.job_fakes import FakeJobs
 
 SETTINGS = Settings(app_env="test", jwt_secret=SecretStr("t" * 64))
 ALICE, BOB = str(ObjectId()), str(ObjectId())
@@ -77,6 +80,10 @@ class FakeTrips:
             return None
         doc = self.docs.get(ObjectId(trip_id))
         return doc if doc and doc["user_id"] == user_id else None
+
+    async def list(self, *, user_id: str, **_: Any) -> list[Document]:
+        """Every trip of the user, unpaged: paging is tested against MongoDB."""
+        return [d for d in self.docs.values() if d["user_id"] == user_id]
 
 
 class FakeTimeZones:
@@ -133,11 +140,17 @@ def trips() -> FakeTrips:
 
 
 @pytest.fixture
-def client(app: FastAPI, trips: FakeTrips) -> Iterator[TestClient]:
+def jobs() -> FakeJobs:
+    return FakeJobs()
+
+
+@pytest.fixture
+def client(app: FastAPI, trips: FakeTrips, jobs: FakeJobs) -> Iterator[TestClient]:
     app.state.settings = SETTINGS
     app.dependency_overrides[get_app_settings] = lambda: SETTINGS
     app.dependency_overrides[get_user_repository] = lambda: FakeUsers()
     app.dependency_overrides[get_trip_repo] = lambda: trips
+    app.dependency_overrides[get_job_repo] = lambda: jobs
     app.dependency_overrides[get_time_zones] = lambda: FakeTimeZones()
     app.dependency_overrides[get_destination_repo] = lambda: FakeDestinations([])
     app.dependency_overrides[get_places] = lambda: FakePlaces(None)
@@ -145,10 +158,10 @@ def client(app: FastAPI, trips: FakeTrips) -> Iterator[TestClient]:
     yield TestClient(app)
 
 
-def auth(user_id: str = ALICE) -> dict[str, str]:
+def auth(user_id: str = ALICE, role: Role = "user") -> dict[str, str]:
     # Tokens are checked against the real clock, not the fixed one the trip rules use.
     token = create_access_token(
-        user_id=user_id, role="user", settings=SETTINGS, now=datetime.now(UTC)
+        user_id=user_id, role=role, settings=SETTINGS, now=datetime.now(UTC)
     )
     return {"Authorization": f"Bearer {token}"}
 
@@ -374,6 +387,24 @@ def test_owner_can_read_their_trip(client: TestClient) -> None:
     assert response.json()["destination"]["name"] == "Jaipur"
 
 
+def add_job(jobs: FakeJobs, trip_id: str, status: str, user_id: str = ALICE) -> str:
+    doc = {"user_id": user_id, "trip_id": trip_id, "type": "generate", "status": status}
+    return asyncio.run(jobs.insert(doc))
+
+
+def test_a_trip_being_planned_names_its_job(client: TestClient, jobs: FakeJobs) -> None:
+    """§13.4: the dashboard follows a planning trip's job (T-126)."""
+    planning = client.post(URL, json=valid_body(), headers=auth()).json()["id"]
+    idle = client.post(URL, json=valid_body(), headers=auth()).json()["id"]
+    add_job(jobs, idle, "failed")
+    running = add_job(jobs, planning, "running")
+
+    assert client.get(f"{URL}/{planning}", headers=auth()).json()["active_job_id"] == running
+    assert client.get(f"{URL}/{idle}", headers=auth()).json()["active_job_id"] is None
+    listed = client.get(URL, params={"group": "upcoming"}, headers=auth()).json()["items"]
+    assert {t["id"]: t["active_job_id"] for t in listed} == {planning: running, idle: None}
+
+
 @pytest.mark.parametrize("who", ["someone else", "malformed id", "unknown id"])
 def test_other_users_missing_and_malformed_trips_are_all_404(client: TestClient, who: str) -> None:
     trip_id = client.post(URL, json=valid_body(), headers=auth()).json()["id"]
@@ -412,6 +443,18 @@ def test_cursor_round_trip_and_garbage(client: TestClient) -> None:
     for bad in ("garbage!", "e30", encode_cursor(PageKey("2027-13-01", key.trip_id))):
         response = client.get(f"{URL}?cursor={bad}", headers=auth())
         assert field_errors(response) == {"query.cursor": "invalid_cursor"}
+
+
+def test_the_demo_reads_its_trips_but_cannot_create_one(
+    client: TestClient, trips: FakeTrips
+) -> None:
+    """T-131, §16.2: the demo account is read-only."""
+    response = client.post("/api/v1/trips", json=valid_body(), headers=auth(role="demo"))
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "demo_read_only"
+    assert trips.docs == {}
+    assert client.get("/api/v1/trips", headers=auth(role="demo")).status_code == 200
 
 
 def test_list_rejects_unknown_groups_and_limits(client: TestClient) -> None:

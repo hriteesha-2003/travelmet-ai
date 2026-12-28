@@ -1,0 +1,712 @@
+{
+  "trip_id": "6b2a533cf86b6a132e45bdef",
+  "user_id": "6b2a532ef86b6a132e45bded",
+  "version": 2,
+  "status": "needs_review",
+  "created_from": "generation",
+  "created_at": "2027-01-03T10:12:30Z",
+  "days": [
+    {
+      "day": 1,
+      "date": "2027-02-10",
+      "title": {
+        "value": "Forts and old markets",
+        "source": {
+          "type": "llm_generated",
+          "name": "Planner (ollama qwen3:4b)",
+          "status": "estimated"
+        }
+      },
+      "weather": {
+        "value": {
+          "t_max_c": 26.0,
+          "t_min_c": 11.0,
+          "rain_prob": 10
+        },
+        "source": {
+          "type": "api_live",
+          "name": "Open-Meteo",
+          "status": "forecast",
+          "retrieved_at": "2027-01-03T10:12:00Z",
+          "confidence": "high"
+        }
+      },
+      "notes": [
+        {
+          "value": "About 3 km of walking today",
+          "source": {
+            "type": "derived",
+            "name": "Calculated by Travelmet",
+            "status": "estimated"
+          }
+        }
+      ],
+      "slots": [
+        {
+          "id": "act_01",
+          "slot": "morning",
+          "start": "09:30",
+          "pinned": false,
+          "place": {
+            "id": "osm:way/1001",
+            "name": {
+              "value": "Amber Fort",
+              "source": {
+                "type": "osm",
+                "name": "OpenStreetMap",
+                "status": "verified",
+                "licence": "ODbL-1.0",
+                "attribution": "© OpenStreetMap contributors",
+                "retrieved_at": "2027-01-03T10:12:00Z",
+                "confidence": "high"
+              }
+            },
+            "lat": 26.9855,
+            "lon": 75.8513
+          },
+          "duration_min": {
+            "value": 180,
+            "source": {
+              "type": "curated",
+              "name": "Travelmet curated durations — Jaipur",
+              "status": "estimated",
+              "reviewed_at": "2026-12-20",
+              "confidence": "medium"
+            }
+          },
+          "cost": {
+            "value": {
+              "low_minor": 50000,
+              "typical_minor": 50000,
+              "high_minor": 50000,
+              "currency": "INR"
+            },
+            "source": {
+              "type": "cost_index",
+              "name": "Travelmet cost index — Jaipur",
+              "status": "estimated",
+              "reviewed_at": "2026-12-20",
+              "confidence": "medium"
+            }
+          },
+          "why": {
+            "value": "A hilltop fort that fits your interest in history",
+            "tag": "history",
+            "source": {
+              "type": "llm_generated",
+              "name": "Planner (ollama qwen3:4b)",
+              "status": "estimated"
+            }
+          },
+          "links": [
+            {
+              "label": "OpenStreetMap",
+              "url": "https://www.openstreetmap.org/way/1001"
+            }
+          ]
+        },
+        {
+          "id": "act_02",
+          "slot": "afternoon",
+          "start": "13:30",
+          "pinned": false,
+          "place": {
+            "id": "osm:node/1002",
+            "name": {
+              "value": "Johari Bazaar",
+              "source": {
+                "type": "osm",
+                "name": "OpenStreetMap",
+                "status": "verified",
+                "licence": "ODbL-1.0",
+                "attribution": "© OpenStreetMap contributors",
+                "retrieved_at": "2027-01-03T10:12:00Z",
+                "confidence": "high"
+              }
+            },
+            "lat": 26.9189,
+            "lon": 75.8236
+          },
+          "duration_min": {
+            "value": 90,
+            "source": {
+              "type": "curated",
+              "name": "Travelmet curated durations — Jaipur",
+              "status": "estimated",
+              "reviewed_at": "2026-12-20",
+              "confidence": "medium"
+            }
+          },
+          "cost": {
+            "value": null,
+            "source": {
+              "type": "unavailable",
+              "name": "No source",
+              "status": "unavailable",
+              "reason": "no_fee_data"
+            }
+          },
+          "why": {
+            "value": "Colourful market lanes for photography",
+            "tag": "photography",
+            "source": {
+              "type": "llm_generated",
+              "name": "Planner (ollama qwen3:4b)",
+              "status": "estimated"
+            }
+          },
+          "links": [
+            {
+              "label": "OpenStreetMap",
+              "url": "https://www.openstreetmap.org/node/1002"
+            }
+          ],
+          "leg_from_previous": {
+            "mode": "drive",
+            "km": {
+              "value": 4.2,
+              "source": {
+                "type": "api_live",
+                "name": "OSRM",
+                "status": "verified",
+                "retrieved_at": "2027-01-03T10:12:00Z",
+                "confidence": "high"
+              }
+            },
+            "min": {
+              "value": 14,
+              "source": {
+                "type": "derived",
+                "name": "Calculated by Travelmet",
+                "status": "estimated"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "date": "2027-02-11",
+      "title": {
+        "value": "Palaces and observatories",
+        "source": {
+          "type": "llm_generated",
+          "name": "Planner (ollama qwen3:4b)",
+          "status": "estimated"
+        }
+      },
+      "weather": {
+        "value": {
+          "t_max_c": 26.0,
+          "t_min_c": 11.0,
+          "rain_prob": 10
+        },
+        "source": {
+          "type": "api_live",
+          "name": "Open-Meteo",
+          "status": "forecast",
+          "retrieved_at": "2027-01-03T10:12:00Z",
+          "confidence": "high"
+        }
+      },
+      "notes": [
+        {
+          "value": "About 3 km of walking today",
+          "source": {
+            "type": "derived",
+            "name": "Calculated by Travelmet",
+            "status": "estimated"
+          }
+        }
+      ],
+      "slots": [
+        {
+          "id": "act_03",
+          "slot": "evening",
+          "start": "17:30",
+          "pinned": false,
+          "place": {
+            "id": "osm:way/1003",
+            "name": {
+              "value": "City Palace",
+              "source": {
+                "type": "osm",
+                "name": "OpenStreetMap",
+                "status": "verified",
+                "licence": "ODbL-1.0",
+                "attribution": "© OpenStreetMap contributors",
+                "retrieved_at": "2027-01-03T10:12:00Z",
+                "confidence": "high"
+              }
+            },
+            "lat": 26.9258,
+            "lon": 75.8237
+          },
+          "duration_min": {
+            "value": 120,
+            "source": {
+              "type": "curated",
+              "name": "Travelmet curated durations — Jaipur",
+              "status": "estimated",
+              "reviewed_at": "2026-12-20",
+              "confidence": "medium"
+            }
+          },
+          "cost": {
+            "value": {
+              "low_minor": 70000,
+              "typical_minor": 70000,
+              "high_minor": 70000,
+              "currency": "INR"
+            },
+            "source": {
+              "type": "cost_index",
+              "name": "Travelmet cost index — Jaipur",
+              "status": "estimated",
+              "reviewed_at": "2026-12-20",
+              "confidence": "medium"
+            }
+          },
+          "why": {
+            "value": "Royal rooms and courtyards that suit a history trip",
+            "tag": "history",
+            "source": {
+              "type": "llm_generated",
+              "name": "Planner (ollama qwen3:4b)",
+              "status": "estimated"
+            }
+          },
+          "links": [
+            {
+              "label": "OpenStreetMap",
+              "url": "https://www.openstreetmap.org/way/1003"
+            }
+          ]
+        },
+        {
+          "id": "act_04",
+          "slot": "morning",
+          "start": "09:30",
+          "pinned": false,
+          "place": {
+            "id": "osm:way/1004",
+            "name": {
+              "value": "Hawa Mahal",
+              "source": {
+                "type": "osm",
+                "name": "OpenStreetMap",
+                "status": "verified",
+                "licence": "ODbL-1.0",
+                "attribution": "© OpenStreetMap contributors",
+                "retrieved_at": "2027-01-03T10:12:00Z",
+                "confidence": "high"
+              }
+            },
+            "lat": 26.9239,
+            "lon": 75.8267
+          },
+          "duration_min": {
+            "value": 60,
+            "source": {
+              "type": "curated",
+              "name": "Travelmet curated durations — Jaipur",
+              "status": "estimated",
+              "reviewed_at": "2026-12-20",
+              "confidence": "medium"
+            }
+          },
+          "cost": {
+            "value": {
+              "low_minor": 5000,
+              "typical_minor": 5000,
+              "high_minor": 5000,
+              "currency": "INR"
+            },
+            "source": {
+              "type": "cost_index",
+              "name": "Travelmet cost index — Jaipur",
+              "status": "estimated",
+              "reviewed_at": "2026-12-20",
+              "confidence": "medium"
+            }
+          },
+          "why": {
+            "value": "The famous facade is a photographer's stop",
+            "tag": "photography",
+            "source": {
+              "type": "llm_generated",
+              "name": "Planner (ollama qwen3:4b)",
+              "status": "estimated"
+            }
+          },
+          "links": [
+            {
+              "label": "OpenStreetMap",
+              "url": "https://www.openstreetmap.org/way/1004"
+            }
+          ],
+          "leg_from_previous": {
+            "mode": "drive",
+            "km": {
+              "value": 4.2,
+              "source": {
+                "type": "api_live",
+                "name": "OSRM",
+                "status": "verified",
+                "retrieved_at": "2027-01-03T10:12:00Z",
+                "confidence": "high"
+              }
+            },
+            "min": {
+              "value": 14,
+              "source": {
+                "type": "derived",
+                "name": "Calculated by Travelmet",
+                "status": "estimated"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "day": 3,
+      "date": "2027-02-12",
+      "title": {
+        "value": "Food and bazaars",
+        "source": {
+          "type": "llm_generated",
+          "name": "Planner (ollama qwen3:4b)",
+          "status": "estimated"
+        }
+      },
+      "weather": {
+        "value": null,
+        "source": {
+          "type": "unavailable",
+          "name": "No source",
+          "status": "unavailable",
+          "reason": "forecast_out_of_range"
+        }
+      },
+      "notes": [
+        {
+          "value": "About 3 km of walking today",
+          "source": {
+            "type": "derived",
+            "name": "Calculated by Travelmet",
+            "status": "estimated"
+          }
+        }
+      ],
+      "slots": [
+        {
+          "id": "act_05",
+          "slot": "afternoon",
+          "start": "13:30",
+          "pinned": false,
+          "place": {
+            "id": "osm:way/1005",
+            "name": {
+              "value": "Jantar Mantar",
+              "source": {
+                "type": "osm",
+                "name": "OpenStreetMap",
+                "status": "verified",
+                "licence": "ODbL-1.0",
+                "attribution": "© OpenStreetMap contributors",
+                "retrieved_at": "2027-01-03T10:12:00Z",
+                "confidence": "high"
+              }
+            },
+            "lat": 26.9247,
+            "lon": 75.8243
+          },
+          "duration_min": {
+            "value": 75,
+            "source": {
+              "type": "curated",
+              "name": "Travelmet curated durations — Jaipur",
+              "status": "estimated",
+              "reviewed_at": "2026-12-20",
+              "confidence": "medium"
+            }
+          },
+          "cost": {
+            "value": {
+              "low_minor": 20000,
+              "typical_minor": 20000,
+              "high_minor": 20000,
+              "currency": "INR"
+            },
+            "source": {
+              "type": "cost_index",
+              "name": "Travelmet cost index — Jaipur",
+              "status": "estimated",
+              "reviewed_at": "2026-12-20",
+              "confidence": "medium"
+            }
+          },
+          "why": {
+            "value": "An observatory that fits your interest in history",
+            "tag": "history",
+            "source": {
+              "type": "llm_generated",
+              "name": "Planner (ollama qwen3:4b)",
+              "status": "estimated"
+            }
+          },
+          "links": [
+            {
+              "label": "OpenStreetMap",
+              "url": "https://www.openstreetmap.org/way/1005"
+            }
+          ]
+        },
+        {
+          "id": "act_06",
+          "slot": "evening",
+          "start": "17:30",
+          "pinned": false,
+          "place": {
+            "id": "osm:node/1006",
+            "name": {
+              "value": "Rawat Mishthan Bhandar",
+              "source": {
+                "type": "osm",
+                "name": "OpenStreetMap",
+                "status": "verified",
+                "licence": "ODbL-1.0",
+                "attribution": "© OpenStreetMap contributors",
+                "retrieved_at": "2027-01-03T10:12:00Z",
+                "confidence": "high"
+              }
+            },
+            "lat": 26.9158,
+            "lon": 75.8
+          },
+          "duration_min": {
+            "value": 60,
+            "source": {
+              "type": "curated",
+              "name": "Travelmet curated durations — Jaipur",
+              "status": "estimated",
+              "reviewed_at": "2026-12-20",
+              "confidence": "medium"
+            }
+          },
+          "cost": {
+            "value": null,
+            "source": {
+              "type": "unavailable",
+              "name": "No source",
+              "status": "unavailable",
+              "reason": "no_fee_data"
+            }
+          },
+          "why": {
+            "value": "A classic stop for Rajasthani snacks and sweets",
+            "tag": "food",
+            "source": {
+              "type": "llm_generated",
+              "name": "Planner (ollama qwen3:4b)",
+              "status": "estimated"
+            }
+          },
+          "links": [
+            {
+              "label": "OpenStreetMap",
+              "url": "https://www.openstreetmap.org/node/1006"
+            }
+          ],
+          "leg_from_previous": {
+            "mode": "drive",
+            "km": {
+              "value": 4.2,
+              "source": {
+                "type": "api_live",
+                "name": "OSRM",
+                "status": "verified",
+                "retrieved_at": "2027-01-03T10:12:00Z",
+                "confidence": "high"
+              }
+            },
+            "min": {
+              "value": 14,
+              "source": {
+                "type": "derived",
+                "name": "Calculated by Travelmet",
+                "status": "estimated"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "budget": {
+    "typical_minor": 5665000,
+    "low_minor": 4774000,
+    "high_minor": 7051000,
+    "currency": "INR",
+    "per_person_minor": 2832500,
+    "remaining_minor": -665000,
+    "utilisation": 1.133,
+    "unknown_items": 2,
+    "source": {
+      "type": "derived",
+      "name": "Calculated by Travelmet",
+      "status": "estimated"
+    },
+    "lines": [
+      {
+        "category": "stay",
+        "amount": {
+          "value": {
+            "low_minor": 3000000,
+            "typical_minor": 3600000,
+            "high_minor": 4500000,
+            "currency": "INR"
+          },
+          "source": {
+            "type": "derived",
+            "name": "Calculated: nights × rooms × the stay tier's nightly rate",
+            "status": "estimated",
+            "inputs": [
+              {
+                "type": "cost_index",
+                "name": "Travelmet cost index — Jaipur",
+                "status": "estimated",
+                "reviewed_at": "2026-12-20",
+                "confidence": "medium"
+              }
+            ]
+          }
+        },
+        "unknown_items": 0
+      },
+      {
+        "category": "food",
+        "amount": {
+          "value": {
+            "low_minor": 750000,
+            "typical_minor": 900000,
+            "high_minor": 1200000,
+            "currency": "INR"
+          },
+          "source": {
+            "type": "derived",
+            "name": "Calculated: travellers × days × each meal",
+            "status": "estimated",
+            "inputs": [
+              {
+                "type": "cost_index",
+                "name": "Travelmet cost index — Jaipur",
+                "status": "estimated",
+                "reviewed_at": "2026-12-20",
+                "confidence": "medium"
+              }
+            ]
+          }
+        },
+        "unknown_items": 0
+      },
+      {
+        "category": "transport",
+        "amount": {
+          "value": {
+            "low_minor": 300000,
+            "typical_minor": 360000,
+            "high_minor": 420000,
+            "currency": "INR"
+          },
+          "source": {
+            "type": "derived",
+            "name": "Calculated: each leg's fare by road distance; walking is free",
+            "status": "estimated",
+            "inputs": [
+              {
+                "type": "api_live",
+                "name": "OSRM",
+                "status": "verified",
+                "retrieved_at": "2027-01-03T10:12:00Z",
+                "confidence": "high"
+              },
+              {
+                "type": "cost_index",
+                "name": "Travelmet cost index — Jaipur",
+                "status": "estimated",
+                "reviewed_at": "2026-12-20",
+                "confidence": "medium"
+              }
+            ]
+          }
+        },
+        "unknown_items": 0
+      },
+      {
+        "category": "activities",
+        "amount": {
+          "value": {
+            "low_minor": 290000,
+            "typical_minor": 290000,
+            "high_minor": 290000,
+            "currency": "INR"
+          },
+          "source": {
+            "type": "derived",
+            "name": "Calculated: entry fee × travellers",
+            "status": "estimated",
+            "inputs": [
+              {
+                "type": "cost_index",
+                "name": "Travelmet cost index — Jaipur",
+                "status": "estimated",
+                "reviewed_at": "2026-12-20",
+                "confidence": "medium"
+              }
+            ]
+          }
+        },
+        "unknown_items": 2
+      },
+      {
+        "category": "buffer",
+        "amount": {
+          "value": {
+            "low_minor": 434000,
+            "typical_minor": 515000,
+            "high_minor": 641000,
+            "currency": "INR"
+          },
+          "source": {
+            "type": "derived",
+            "name": "Calculated: 10% of the known subtotal",
+            "status": "estimated"
+          }
+        },
+        "unknown_items": 0
+      }
+    ]
+  },
+  "issues": [
+    {
+      "check": "meal_period",
+      "severity": "warning",
+      "day": 2,
+      "message": "Day 2 has no dinner slot; the nearest restaurant is 1.1 km away."
+    },
+    {
+      "check": "budget",
+      "severity": "critical",
+      "message": "The typical cost, about INR 56,650, is over the budget of INR 50,000"
+    }
+  ],
+  "generation": {
+    "job_id": "job_fixture_01",
+    "provider": "ollama",
+    "model": "qwen3:4b",
+    "attempts": 3
+  }
+}

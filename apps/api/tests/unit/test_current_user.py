@@ -92,6 +92,7 @@ def test_me_returns_the_signed_in_user(client: TestClient) -> None:
         "name": "Alice",
         "email": "alice@example.com",
         "created_at": "2026-12-01T00:00:00Z",
+        "role": "user",
     }
 
 

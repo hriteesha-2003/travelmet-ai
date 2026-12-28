@@ -24,18 +24,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // even if two sessions have the same lifetime.
   const [nextRefresh, setNextRefresh] = useState<{ delayMs: number } | null>(null);
 
-  const startSession = useCallback((result: session.SessionResponse) => {
-    setState({ status: "authenticated", user: result.user });
+  const startSession = useCallback((result: session.SessionResponse, newAccount = false) => {
+    setState({ status: "authenticated", user: result.user, newAccount });
     setNextRefresh({
       delayMs: Math.max((result.expires_in - REFRESH_MARGIN_S) * 1000, MIN_DELAY_MS),
     });
   }, []);
 
   const endSession = useCallback(
-    (expired: boolean) => {
+    (expired: boolean, after?: string) => {
       setNextRefresh(null);
       queryClient.clear(); // no previous user's data left in the cache
-      setState({ status: "anonymous", expired });
+      setState({ status: "anonymous", expired, after });
     },
     [queryClient],
   );
@@ -92,19 +92,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         startSession(result);
         return result.user;
       },
-      signUp: async (details) => {
-        await session.register(details);
-        const result = await session.login({ email: details.email, password: details.password });
+      signInDemo: async () => {
+        const result = await session.demoLogin();
         startSession(result);
         return result.user;
       },
-      signOut: async () => {
+      signUp: async (details) => {
+        await session.register(details);
+        const result = await session.login({ email: details.email, password: details.password });
+        startSession(result, true);
+        return result.user;
+      },
+      signOut: async (after) => {
         try {
           await session.logout();
         } finally {
-          endSession(false);
+          endSession(false, after);
         }
       },
+      updateUser: (user) =>
+        setState((current) => (current.status === "authenticated" ? { ...current, user } : current)),
     }),
     [state, startSession, endSession],
   );

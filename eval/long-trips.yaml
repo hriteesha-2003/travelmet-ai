@@ -1,0 +1,46 @@
+# The long-trip suite (TRIP-10, T-215): 8–14 day trips, E31–E33.
+#
+# Not part of §19.2's dataset (eval/cases.yaml): these are the cases the run that may
+# switch long trips on must cover. They run like the quality suite (the configured
+# model, recorded data, 3 runs each), only with `run_eval.py --suite long`. Long trips
+# stay off until such a run is documented in docs/eval-report.md and found good enough
+# (ADR 0055); until then the trip form allows 1–7 days.
+#
+# Same rules and defaults as eval/cases.yaml.
+
+defaults:
+  style: cultural
+  stay_tier: mid_range
+  transport: mixed
+  start_in_days: 30
+
+cases:
+  - id: E31
+    destination: {slug: kolkata}
+    days: 8
+    travellers: 2
+    budget: moderate
+    interests: [history, food]
+    pace: balanced
+    scenario: Long trip, just over a week
+    expect: {status: [proposed], within_budget: true}
+
+  - id: E32
+    destination: {slug: jaipur}
+    days: 10
+    travellers: 2
+    budget: generous
+    interests: [history, culture]
+    pace: relaxed
+    scenario: Long trip, ten days, relaxed
+    expect: {status: [proposed]}
+
+  - id: E33
+    destination: {slug: singapore}
+    days: 14
+    travellers: 2
+    budget: moderate
+    interests: [food, nature]
+    pace: packed
+    scenario: Longest trip, two weeks, packed
+    expect: {status: [proposed]}

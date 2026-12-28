@@ -24,3 +24,13 @@ export const PRIMITIVES = [
   "EmptyState",
   "ErrorState",
 ] as const
+
+/** Blueprint §14 honest-data states (T-133): part of the design system, each with every state. */
+export const HONEST_DATA = [
+  "SourceBadge",
+  "Unavailable value",
+  "Range value",
+  "Completeness note",
+  "Coverage banner",
+  "Issue callout",
+] as const

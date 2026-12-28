@@ -2,19 +2,28 @@
 
 Curated datasets are shared reference data, not user-owned, so there is no
 `user_id`. `scripts/seed_destinations.py` loads them (T-116); a destination
-is Curated only once its audit passed. This module needs only each dataset's
+is Curated only once its audit passed. Coverage needs only each dataset's
 identity (§8.4): slug, centre coordinates, search radius, country and its tier.
+The planning graph reads whole datasets, and the shared defaults (visit durations),
+which the seed stores as one more document with the reserved slug `_defaults`.
 """
 
+import logging
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import Depends
+from pydantic import ValidationError
 from pymongo import ASCENDING, IndexModel
 
 from app.core.db import Database, DbDep
+from app.modules.destinations.dataset import Dataset, Defaults
+
+logger = logging.getLogger(__name__)
 
 COLLECTION = "destinations"
+DEFAULTS_SLUG = "_defaults"  # dataset slugs start with a letter, so this can't clash
+SEED_FIELDS = ("_id", "tier", "seeded_at", "kind")  # added by the seed, not in the files
 
 INDEXES = [IndexModel([("slug", ASCENDING)], unique=True, name="slug_unique")]  # §11.1
 
@@ -65,6 +74,29 @@ class DestinationRepository:
             if isinstance(doc.get("name"), str):
                 names.append((doc["slug"], doc["name"], doc.get("country")))
         return sorted(names, key=lambda n: n[1].casefold())
+
+    async def dataset(self, slug: str) -> Dataset | None:
+        """A destination's whole curated dataset, as seeded. None if it isn't there or no
+        longer reads as a valid dataset: the caller then plans without curated values."""
+        doc = await self._col.find_one({"slug": slug, "kind": {"$ne": "defaults"}})
+        return _validated(Dataset, doc, slug)
+
+    async def defaults(self) -> Defaults | None:
+        """The shared defaults (visit durations by kind of place), as seeded."""
+        doc = await self._col.find_one({"slug": DEFAULTS_SLUG}, {"slug": 0})
+        return _validated(Defaults, doc, DEFAULTS_SLUG)
+
+
+def _validated[M: (Dataset, Defaults)](
+    model: type[M], doc: dict[str, Any] | None, slug: str
+) -> M | None:
+    if doc is None:
+        return None
+    try:
+        return model.model_validate({k: v for k, v in doc.items() if k not in SEED_FIELDS})
+    except ValidationError as exc:
+        logger.warning("dataset_unreadable", extra={"slug": slug, "errors": exc.error_count()})
+        return None
 
 
 def get_destination_repo(db: DbDep) -> DestinationRepository:

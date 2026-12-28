@@ -8,7 +8,7 @@ import { AuthLayout } from "./AuthLayout";
 import { Field } from "./Field";
 import { problemFrom, type FormProblem } from "./form-errors";
 import { HOME_AFTER_SIGN_IN } from "./guards";
-import { safeNext } from "./next";
+import { onboardingThen, safeNext } from "./next";
 import { PASSWORD_MIN, checkEmail, checkName, checkNewPassword } from "./validate";
 
 type RegisterField = "name" | "email" | "password";
@@ -58,7 +58,8 @@ export function RegisterPage() {
     setSubmitting(true);
     try {
       await signUp({ name: values.name.trim(), email: values.email.trim(), password: values.password });
-      navigate(next ?? HOME_AFTER_SIGN_IN, { replace: true });
+      // S3: a new account answers a few questions first (T-106), then goes on.
+      navigate(onboardingThen(next ?? HOME_AFTER_SIGN_IN), { replace: true });
     } catch (error) {
       setProblem(
         problemFrom(error, FIELDS, {

@@ -54,7 +54,8 @@ def test_register_returns_201_with_the_public_user(client: TestClient) -> None:
 
     assert response.status_code == 201
     body = response.json()
-    assert set(body) == {"id", "name", "email", "created_at"}
+    assert set(body) == {"id", "name", "email", "created_at", "role"}
+    assert body["role"] == "user"
     assert body["name"] == "Asha Rao"
     assert body["email"] == "asha@example.com"
 

@@ -19,7 +19,7 @@ export function AuthLayout({
 }) {
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
-      <main className="flex flex-col px-6 py-8 sm:px-10">
+      <main id="main" className="outline-none flex flex-col px-6 py-8 sm:px-10">
         <Link to="/" className="font-display text-h3 text-ink-900">
           Travelmet AI
         </Link>
@@ -38,7 +38,7 @@ export function AuthLayout({
         <p className="relative max-w-md font-display text-display-sm text-white">
           Plan a trip you can check.
         </p>
-        <p className="relative mt-4 max-w-md text-teal-50">
+        <p className="relative mt-4 max-w-md text-white">
           Every opening time, price and route in your itinerary shows where it came from.
         </p>
       </aside>

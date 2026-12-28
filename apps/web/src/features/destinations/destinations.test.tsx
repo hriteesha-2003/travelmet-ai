@@ -140,6 +140,22 @@ describe("DestinationCombobox (T-108)", () => {
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
 
+  it("says whether its list is open, and points to it only while it is (T-406)", async () => {
+    fakeApi(ok([JAIPUR]));
+    const input = renderBox();
+    expect(input).toHaveAttribute("aria-expanded", "false");
+    expect(input).not.toHaveAttribute("aria-controls");
+
+    type(input, "jaipur");
+    await screen.findByText("Rajasthan, India");
+    expect(input).toHaveAttribute("aria-expanded", "true");
+    expect(document.getElementById(input.getAttribute("aria-controls")!)).toHaveAttribute("role", "listbox");
+
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(input).toHaveAttribute("aria-expanded", "false");
+    expect(input).not.toHaveAttribute("aria-controls");
+  });
+
   it("can be used from the keyboard", async () => {
     fakeApi(ok([JAIPUR, JAIPA]));
     const input = renderBox();
@@ -185,6 +201,28 @@ describe("DestinationCombobox (T-108)", () => {
 
     expect(await screen.findByText("Rajasthan, India")).toBeInTheDocument();
     expect(urls).toHaveLength(2);
+  });
+
+  it("says when to search again after too many searches (T-404, §16.3)", async () => {
+    const limited: Reply = {
+      status: 429,
+      body: {
+        error: {
+          code: "rate_limited",
+          message: "Too many searches. You can search again in 40 seconds.",
+          details: { retry_after_s: 40 },
+          request_id: "r2",
+        },
+      },
+    };
+    const urls = fakeApi(limited);
+    const input = renderBox();
+    type(input, "jaipur");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Too many searches. You can search again in 40 seconds.",
+    );
+    expect(urls).toHaveLength(1); // no retry of its own: that would only use up more of the limit
   });
 });
 

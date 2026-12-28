@@ -64,7 +64,8 @@ function fakeApi(
   return posts;
 }
 
-function renderPage() {
+/** Renders S5 and waits for it: it first reads the saved preferences (T-106). */
+async function renderPage() {
   const router = createMemoryRouter(
     [
       { path: "/trips/new", element: <CreateTripPage /> },
@@ -80,6 +81,7 @@ function renderPage() {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  await screen.findByRole("heading", { level: 1, name: "Plan a trip" });
   return router;
 }
 
@@ -121,7 +123,7 @@ afterEach(() => {
 describe("Create Trip (T-110)", () => {
   it("checks the form before sending and points to the first problem", async () => {
     const posts = fakeApi();
-    renderPage();
+    await renderPage();
 
     await save();
 
@@ -141,7 +143,7 @@ describe("Create Trip (T-110)", () => {
 
   it("clears an error as soon as the field is fixed", async () => {
     fakeApi();
-    renderPage();
+    await renderPage();
     await save();
 
     fireEvent.click(screen.getByRole("radio", { name: /Foodie/ }));
@@ -156,7 +158,7 @@ describe("Create Trip (T-110)", () => {
 
   it("sends exactly what the API expects, then goes to the dashboard", async () => {
     const posts = fakeApi();
-    const router = renderPage();
+    const router = await renderPage();
     const start = addDays(new Date(), 20);
 
     await pickDestination();
@@ -209,7 +211,7 @@ describe("Create Trip (T-110)", () => {
         notes: "No early starts.",
       },
     ]);
-  });
+  }, 15_000); // types through the whole form: slow when the suite runs in parallel
 
   it("shows the API's field errors beside the field", async () => {
     fakeApi(
@@ -230,7 +232,7 @@ describe("Create Trip (T-110)", () => {
         },
       }),
     );
-    const router = renderPage();
+    const router = await renderPage();
     const start = addDays(new Date(), 20);
     await pickDestination();
     await pickDates(start, start);
@@ -250,7 +252,7 @@ describe("Create Trip (T-110)", () => {
 
   it("explains budget typing mistakes", async () => {
     fakeApi();
-    renderPage();
+    await renderPage();
     fireEvent.change(screen.getByLabelText("Budget for the whole trip"), {
       target: { value: "10.555" },
     });
@@ -262,9 +264,9 @@ describe("Create Trip (T-110)", () => {
     ).toBeInTheDocument();
   });
 
-  it("warns against personal details in notes and counts characters", () => {
+  it("warns against personal details in notes and counts characters", async () => {
     fakeApi();
-    renderPage();
+    await renderPage();
     fireEvent.change(screen.getByLabelText("Notes (optional)"), {
       target: { value: "abc" },
     });
@@ -286,7 +288,7 @@ describe("Create Trip (T-110)", () => {
       undefined,
       json(200, { tier: "map_only", curated_slug: null, counts }),
     );
-    renderPage();
+    await renderPage();
 
     await pickDestination();
 
@@ -315,7 +317,7 @@ describe("Create Trip (T-110)", () => {
       undefined,
       json(200, { tier: "insufficient", curated_slug: null, counts }),
     );
-    renderPage();
+    await renderPage();
 
     await pickDestination();
 
@@ -330,7 +332,7 @@ describe("Create Trip (T-110)", () => {
 
   it("keeps an honest 'not checked' when the coverage check fails", async () => {
     fakeApi(); // the coverage endpoint answers 503
-    renderPage();
+    await renderPage();
 
     await pickDestination();
 
