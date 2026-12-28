@@ -176,7 +176,13 @@ def enough_places() -> list[Place]:
     return [
         place("osm:relation/2591473", "Amber Fort", "fort", tags={"opening_hours": "08:00-17:30"}),
         place("osm:node/542886858", "Hawa Mahal", "palace"),
-        place("osm:node/1496872519", "Albert Hall Museum", "museum", also_ids=["osm:node/9"]),
+        place(
+            "osm:node/1496872519",
+            "Albert Hall Museum",
+            "museum",
+            also_ids=["osm:node/9"],
+            tags={"museum": "art"},
+        ),
         place("osm:way/1", "Central Park", "park", tags={"fee": "no"}),
         place("osm:node/2", "Hotel Pearl", "hotel", category="stay"),
         *filler("attraction", 30),

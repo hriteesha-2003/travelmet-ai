@@ -91,6 +91,12 @@ places cache from your own machine after seeding, and again every 60 days:
 .venv/bin/python scripts/seed_places.py   # MONGODB_URL and MONGODB_DB as for the seeding
 ```
 
+A city that is not in the cache asks Overpass from Render, and planning it fails with
+"places unavailable" while Overpass refuses that address.
+
+**Web prices** (ADR 0078): set `TAVILY_API_KEY` on travelmet-api (Environment) to estimate
+costs for cities with no price index. Without it those cities show no prices.
+
 ## Settings
 
 **API and worker** (the same values for both; every name is in `.env.example`):

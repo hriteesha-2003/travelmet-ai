@@ -38,7 +38,7 @@ UNKNOWN = "osm:node/999999999"
 TOP = {"trip", "rules", "days"}
 TRIP = {"destination", "days", "travellers", "pace", "style", "interests", "notes"}
 RULES = {"slots", "day_window", "max_activities", "max_activity_minutes"}
-DAY_KEYS = {"day", "date", "weather_hint", "candidates", "meal_candidates"}
+DAY_KEYS = {"day", "date", "weather_hint", "candidates", "meal_candidates", "suggested"}
 SIGHT = {
     "id",
     "name",

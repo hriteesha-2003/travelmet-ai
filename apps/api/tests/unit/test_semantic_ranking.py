@@ -25,7 +25,16 @@ from app.modules.embeddings.repository import MemoryVectorStore, vector_key
 from app.modules.embeddings.service import Embeddings, cosine
 from app.planning.deps import PlanDeps
 from app.planning.nodes.context import load_context
-from app.planning.nodes.research import notability, place_text, research_places, trip_query
+from app.planning.nodes.research import (
+    described,
+    doubtful,
+    not_for_visitors,
+    notability,
+    place_text,
+    research_places,
+    trip_query,
+)
+from app.planning.rules import interests_of
 from app.planning.state import PlanState
 from tests.unit.planning_fakes import FakePlaces, World, filler, place, places_result
 
@@ -174,8 +183,8 @@ class FakeSimilarity:
         return {key: self.scores.get(key, 0.0) for key in documents}
 
 
-FORT = place("osm:way/10", "Old Fort", "attraction", tags={"historic": "fort"})
-STALL = place("osm:way/11", "Corner Stall", "attraction")
+FORT = place("osm:way/10", "Old Fort", "attraction", tags={"description": "fort"})
+STALL = place("osm:way/11", "Clock Lane", "attraction")
 
 
 def world_with(*places: Any, similarity: Any = None) -> World:
@@ -196,12 +205,12 @@ def candidates(world: World) -> dict[str, Any]:
 
 def test_meaning_lifts_the_place_closer_to_the_trip() -> None:
     plain = candidates(world_with(FORT, STALL))
-    assert plain["Old Fort"].score == plain["Corner Stall"].score  # same tags, same spot
+    assert plain["Old Fort"].score == plain["Clock Lane"].score  # same tags, same spot
 
     similarity = FakeSimilarity({FORT.id: 0.8, STALL.id: 0.2})
     ranked = candidates(world_with(FORT, STALL, similarity=similarity))
 
-    assert ranked["Old Fort"].score > ranked["Corner Stall"].score
+    assert ranked["Old Fort"].score > ranked["Clock Lane"].score
     query, documents = similarity.asked[0]
     assert query == trip_query(_context(world_with()))
     assert documents[FORT.id] == "Old Fort. attraction. fort"
@@ -213,9 +222,9 @@ def _context(world: World) -> Any:
 
 
 def test_a_place_with_a_wikipedia_entry_outranks_one_without() -> None:
-    famous = place("osm:way/12", "Famous Gate", "attraction", tags={"wikidata": "Q1"})
+    famous = place("osm:way/12", "Lion Gate", "attraction", tags={"wikidata": "Q1"})
     found = candidates(world_with(famous, STALL))
-    assert found["Famous Gate"].score > found["Corner Stall"].score
+    assert found["Lion Gate"].score > found["Clock Lane"].score
 
 
 def test_without_the_model_places_are_ranked_as_without_one() -> None:
@@ -247,3 +256,79 @@ def test_notability_and_place_text() -> None:
     assert place_text(
         place("osm:n/1", "Kalighat", "temple", tags={"building": "yes", "historic:en": "temple"})
     ) == ("Kalighat. temple")
+
+
+# --- ADR 0079: well-known places, and names that aren't places --------------------------------
+
+
+class FakeFame:
+    def __init__(self, counts: dict[str, int]) -> None:
+        self.counts = counts
+
+    async def about(self, qid: str) -> None:
+        return None
+
+    async def fame(self, qids: list[str]) -> dict[str, int]:
+        return {q: n for q, n in self.counts.items() if q in qids}
+
+
+def test_the_more_widely_known_sight_ranks_first() -> None:
+    known = place("osm:way/20", "Big Fort", "attraction", tags={"wikidata": "Q20"})
+    minor = place("osm:way/21", "Little Fort", "attraction", tags={"wikidata": "Q21"})
+    world = world_with(known, minor)
+    world.wiki = FakeFame({"Q20": 40, "Q21": 1})
+    found = candidates(world)
+    assert found["Big Fort"].score > found["Little Fort"].score
+
+
+def test_a_place_past_the_radius_is_left_out() -> None:
+    # In the search square's corner, but about 12.7 km away: the search is 10 km.
+    corner = place("osm:way/22", "Next Town Park", "attraction", lat=26.9124 + 0.0809,
+                   lon=75.7873 + 0.0907, tags={"wikidata": "Q22"})  # fmt: skip
+    assert "Next Town Park" not in candidates(world_with(corner))
+
+
+@pytest.mark.parametrize(
+    ("name", "poor"),
+    [
+        ("Local Tibetan BLIND DATE top fancy market", True),
+        ("Riva restaurant (30-50 rupees for plate)", True),
+        ("Food Stalls", True),
+        ("Stunning views!", True),
+        ("DVC Headquarters, Kolkata", True),
+        ("Glenary's", False),
+        ("Kunga restaurant", False),
+        ("Topkapi Palace", False),
+        ("Top Station", False),
+        ("Himalayan Java Coffee", False),
+        ("Клуб", False),
+    ],
+)
+def test_names_that_name_no_place(name: str, poor: bool) -> None:
+    assert doubtful(name) is poor
+
+
+def test_offices_and_military_land_are_not_for_visitors() -> None:
+    assert not_for_visitors({"historic": "fort", "landuse": "military"})
+    assert not_for_visitors({"building": "office"})
+    assert not not_for_visitors({"building": "yes", "tourism": "museum"})
+
+
+def test_a_described_local_place_to_eat_beats_a_chain() -> None:
+    tags = {"cuisine": "nepalese", "phone": "1", "website": "https://a.example"}
+    assert described(tags) == 1.0
+    assert described({**tags, "brand": "Subway"}) == 0.0
+    assert described({}) == 0.0
+
+
+def test_a_museum_with_no_subject_serves_history() -> None:
+    assert "history" in interests_of("museum", {})
+    assert "history" not in interests_of("museum", {"museum": "art"})
+    assert "history" in interests_of("museum", {"museum": "art", "historic": "building"})
+
+
+def test_a_name_can_only_lower_a_score() -> None:
+    """Anyone can edit a name (§16.5): no wording may lift a place."""
+    plain = candidates(world_with(place("osm:way/30", "Lake Park", "park")))["Lake Park"].score
+    for name in ("Best park in town", "Famous UNESCO wonder", "Must see! 5 stars!"):
+        assert candidates(world_with(place("osm:way/30", name, "park")))[name].score <= plain

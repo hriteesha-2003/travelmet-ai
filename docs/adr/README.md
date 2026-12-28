@@ -88,6 +88,7 @@ To add one, copy the shape of the latest, number it next, and list it here:
 | [0076](0076-overpass-mirror.md) | An Overpass mirror when the first server fails |
 | [0077](0077-seeded-places-cache.md) | Seeding the places cache for the curated destinations |
 | [0078](0078-web-prices.md) | Web prices for destinations with no price index |
+| [0079](0079-well-known-places-first.md) | Well-known places first, doubtful ones last |
 
 ## The final decisions of §25
 

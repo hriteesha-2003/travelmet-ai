@@ -53,6 +53,7 @@ TIMEOUT_S, RETRIES, BACKOFF_S = 8.0, 1, 0.5
 MIN_INTERVAL_S = 0.3  # 200 a minute at most: Wikimedia's limit for an identified client
 PAUSE_S = 60.0  # after a 429: the limits are per minute; a retry must wait 5 s or more
 QID = re.compile(r"^Q[1-9][0-9]{0,11}$")
+FAME_BATCH = 50  # items Wikidata answers for in one request
 MAX_TEXT = 600  # the excerpt is cut at a sentence end, never rewritten (§8.9)
 # A credit that sends the reader elsewhere ("see above", "see below"): a montage's,
 # whose authors are listed on its own Commons page. Shown beside the photo it credits
@@ -141,6 +142,32 @@ class WikiSource:
         if not attempt.failed:
             value = found.model_dump(mode="json")
             await self._cache.set(key, provider=PROVIDER, value=value, ttl=TTL)
+        return found
+
+    async def fame(self, qids: list[str]) -> dict[str, int]:
+        """How many Wikipedia and sister-site pages each item has, in every language: a
+        measure of how widely known a place is (ADR 0079). An item left out is unknown;
+        after a failure nothing more is asked and the rest are unknown."""
+        wanted = sorted({q for q in qids if QID.match(q)})
+        if not wanted:
+            return {}
+        key = cache_key(PROVIDER, {"kind": "fame", "qids": wanted})
+        cached = await self._cache.get(key)
+        if isinstance(cached, dict):
+            return {q: n for q, n in cached.items() if isinstance(n, int)}
+        attempt, found = _Attempt(), dict[str, int]()
+        for i in range(0, len(wanted), FAME_BATCH):
+            batch = "|".join(wanted[i : i + FAME_BATCH])
+            params = [("action", "query"), ("prop", "pageprops"), ("ppprop", "wb-sitelinks"),
+                      ("titles", batch), ("format", "json")]  # fmt: skip
+            raw = await self._get(WIKIDATA, params, attempt)
+            if raw is None:
+                return found
+            for page in ((raw.get("query") or {}).get("pages") or {}).values():
+                count = str((page.get("pageprops") or {}).get("wb-sitelinks", ""))
+                if count.isdigit():
+                    found[str(page.get("title"))] = int(count)
+        await self._cache.set(key, provider=PROVIDER, value=found, ttl=TTL)
         return found
 
     def _paused(self) -> bool:

@@ -56,6 +56,9 @@ class FakeWiki:
     def __init__(self) -> None:
         self.asked: list[str] = []
 
+    async def fame(self, qids: list[str]) -> dict[str, int]:
+        return {}
+
     async def about(self, qid: str) -> About | None:
         self.asked.append(qid)
         return ABOUT if qid == "Q1348" else None

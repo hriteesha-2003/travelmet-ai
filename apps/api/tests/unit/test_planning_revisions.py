@@ -64,7 +64,7 @@ def test_a_missing_day_is_replanned_alone() -> None:
     assert set(second) == {"trip", "rules", "days", "issues"}
     assert set(second["trip"]) == TRIP and set(second["rules"]) == RULES
     (day,) = second["days"]
-    assert day["day"] == 3 and set(day) == DAY_KEYS
+    assert day["day"] == 3 and set(day) == DAY_KEYS - {"suggested"}
     assert second["issues"] == [
         {"day": 3, "check": "consistency", "message": "Day 3 is missing from the plan"}
     ]

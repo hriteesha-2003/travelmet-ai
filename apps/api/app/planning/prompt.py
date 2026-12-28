@@ -109,6 +109,8 @@ class DayOptions(_Payload):
     weather_hint: str | None
     candidates: list[SightOption]
     meal_candidates: list[MealOption]
+    # ADR 0079: sights that fit the day together, best ones first considered (clusters.py).
+    suggested: list[str] = []  # not sent when empty
     fixed: list[FixedStop] = []  # a regeneration's pinned stops; not sent when empty
 
 
@@ -143,6 +145,8 @@ place's visit_min and for getting from one place to the next.
 - Keep to rules.max_activities sights a day and rules.max_activity_minutes of visits \
 and travel. Candidates are listed best first and lie near each other; prefer the \
 earlier ones.
+- "suggested" lists sights that are well known and fit that day together. Use them, \
+unless the weather, the notes or an issue is a reason to choose another candidate.
 - Every day has lunch (start between 12:00 and 14:00) and dinner (start between \
 19:00 and 20:30) at meal candidates.
 - Follow the weather hint: when rain is likely, prefer places with "indoor": true. \
@@ -255,6 +259,12 @@ def planner_request(state: PlanState, revise: list[int] | None = None) -> Planne
                     if c.visit_min.value is not None  # no visit time: nothing to plan with
                 ],
                 meal_candidates=[_meal(c) for c in meals],
+                # A changed wish, pins or a revision make the day a different one.
+                suggested=(
+                    []
+                    if revise or modifier or cluster.day in fixed
+                    else [i for i in cluster.suggested if i in {s.id for s in sights}]
+                ),
                 fixed=fixed.get(cluster.day, []),
             )
         )

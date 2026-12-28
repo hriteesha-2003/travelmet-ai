@@ -15,6 +15,8 @@ the itinerary cannot be built from data that isn't there.
 """
 
 import logging
+import math
+import re
 from datetime import datetime
 
 from langgraph.runtime import Runtime
@@ -28,6 +30,12 @@ from app.modules.destinations.service import distance_km
 from app.planning.deps import PlanDeps, step
 from app.planning.rules import (
     ATTRACTIONS_PER_DAY,
+    DOUBTFUL_WEIGHT,
+    EATING_FULL,
+    EATING_TAGS,
+    FAME_FLOOR,
+    FAME_FULL,
+    FAME_UNCOUNTED,
     FOOD_PER_DAY,
     INTEREST_WEIGHT,
     MEANING_WEIGHT,
@@ -110,14 +118,26 @@ async def find_candidates(deps: PlanDeps, context: PlanContext) -> Candidates:
 
     durations, duration_source = await _durations(deps, context, services.clock())
     days = len(context.dates)
-    meaning = await _meaning(deps, context, [p for p in result.places if p.category in RANKED])
+    # The map is asked for a square, whose corners reach 1.4 times the radius: a place
+    # there may be in the next town, or state, along mountain roads (ADR 0079).
+    near = [p for p in result.places if _distance(p, context) <= result.radius_m]
+    if sum(p.category == "attraction" for p in near) < MIN_ATTRACTIONS:
+        near = result.places
+    meaning = await _meaning(deps, context, [p for p in near if p.category in RANKED])
+    fame = await _fame(deps, near)
 
     def ranked(category: str, keep: int) -> list[Candidate]:
         pool = [
             _candidate(
-                p, context, result.radius_m, durations, duration_source, meaning.get(p.id, 0.0)
+                p,
+                context,
+                result.radius_m,
+                durations,
+                duration_source,
+                meaning.get(p.id, 0.0),
+                fame.get(p.tags.get("wikidata", ""), FAME_UNCOUNTED if fame else None),
             )
-            for p in result.places
+            for p in near
             if p.category == category
         ]
         pool.sort(key=lambda c: (-c.score, c.distance_m, c.id))
@@ -180,10 +200,70 @@ async def _meaning(deps: PlanDeps, context: PlanContext, places: list[Place]) ->
     return {key: (value - low) / (high - low) for key, value in found.items()}
 
 
-def notability(tags: dict[str, str]) -> float:
-    """1 with a Wikipedia or Wikidata entry, ½ when tagged as a sight or heritage, else 0."""
+def _distance(place: Place, context: PlanContext) -> float:
+    area = context.search
+    return distance_km(area.lat, area.lon, place.lat, place.lon) * 1000
+
+
+MAX_FAME = 200  # items asked about: 4 requests
+
+
+async def _fame(deps: PlanDeps, places: list[Place]) -> dict[str, int]:
+    """ADR 0079: how many languages have a page on each sight with a Wikidata item. Empty
+    without the service; a sight it says nothing of counts as before."""
+    wiki = deps.services.wiki
+    if wiki is None:
+        return {}
+    qids = [
+        p.tags["wikidata"] for p in places if p.category == "attraction" and p.tags.get("wikidata")
+    ]
+    return await wiki.fame(qids[:MAX_FAME])
+
+
+# Words a shop front or a visitor's note has, and a place's name doesn't.
+_ADVERT = re.compile(
+    r"\b(?:rs|inr|rupees?|usd|cheap(?:est)?|best|fancy|blind date|for (?:a )?plate|"
+    r"overlooking|views?!|headquarters|discount|offers?)\b|!\s*$",
+    re.IGNORECASE,
+)
+_GENERIC = frozenset(
+    "fast food foods stall stalls street small restaurant restaurants resturant cafe café "
+    "corner tea shop shops hotel local the a and dhaba canteen snacks bar unnamed".split()
+)
+
+
+def doubtful(name: str) -> bool:
+    """A name that is an advert or a note, or only says what kind of place it is."""
+    words = re.findall(r"\w+", name.lower())
+    return bool(_ADVERT.search(name)) or all(w in _GENERIC for w in words)
+
+
+def not_for_visitors(tags: dict[str, str]) -> bool:
+    """An office, military land or a private place that is tagged as a sight."""
+    return (
+        bool(tags.get("office"))
+        or tags.get("building") == "office"
+        or tags.get("landuse") == "military"
+        or tags.get("access") in ("no", "private", "military")
+    )
+
+
+def described(tags: dict[str, str]) -> float:
+    """How well a place to eat is described, 0–1; 0 for a chain, found in any city."""
+    if tags.get("brand"):
+        return 0.0
+    known = sum(1 for tag in EATING_TAGS if tags.get(tag) or tags.get(f"contact:{tag}"))
+    return min(known / EATING_FULL, 1.0)
+
+
+def notability(tags: dict[str, str], languages: int | None = None) -> float:
+    """With a Wikipedia or Wikidata entry, by how many languages have a page (1 when
+    that is unknown); ½ when tagged as a sight or heritage; else 0."""
     if tags.get("wikidata") or tags.get("wikipedia"):
-        return 1.0
+        if languages is None:
+            return 1.0
+        share = min(math.log1p(languages) / math.log1p(FAME_FULL), 1.0)
+        return FAME_FLOOR + (1 - FAME_FLOOR) * share
     if tags.get("tourism") == "attraction" or tags.get("heritage"):
         return 0.5
     return 0.0
@@ -218,13 +298,16 @@ def _candidate(
     durations: Durations,
     duration_source: SourceRef,
     meaning: float = 0.0,
+    languages: int | None = None,
 ) -> Candidate:
-    area = context.search
-    distance = distance_km(area.lat, area.lon, place.lat, place.lon) * 1000
+    distance = _distance(place, context)
     interests = interests_of(place.kind, place.tags)
     wanted = set(context.interests)
     match = len(wanted.intersection(interests)) / len(wanted) if wanted else 0.0
     closeness = max(0.0, 1.0 - distance / radius_m)
+    known = notability(place.tags, languages)
+    if place.category == "food":
+        known = max(known, described(place.tags))
     learned = (
         SIGNAL_WEIGHT if place.kind in context.more_of
         else -SIGNAL_WEIGHT if place.kind in context.less_of
@@ -247,9 +330,10 @@ def _candidate(
         score=round(
             INTEREST_WEIGHT * match
             + MEANING_WEIGHT * meaning
-            + NOTABLE_WEIGHT * notability(place.tags)
+            + NOTABLE_WEIGHT * known
             + NEAR_WEIGHT * closeness
-            + learned,
+            + learned
+            - (DOUBTFUL_WEIGHT if doubtful(place.name) or not_for_visitors(place.tags) else 0.0),
             4,
         ),
         source=place.source,

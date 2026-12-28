@@ -88,6 +88,7 @@ class Rates(Protocol):
 
 class Wiki(Protocol):
     async def about(self, qid: str) -> About | None: ...
+    async def fame(self, qids: list[str]) -> dict[str, int]: ...
 
 
 class Similarity(Protocol):
